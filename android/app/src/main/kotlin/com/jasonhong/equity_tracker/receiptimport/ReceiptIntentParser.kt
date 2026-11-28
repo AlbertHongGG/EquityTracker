@@ -14,7 +14,7 @@ class ReceiptIntentParser {
 
     companion object {
         private const val TAG = "ReceiptIntentParser"
-        private const val DEFAULT_MERCHANT = "收據消費"
+        private const val DEFAULT_TITLE = "收據消費"
         private const val DEFAULT_ITEM_NAME = "未知名稱"
     }
 
@@ -30,7 +30,6 @@ class ReceiptIntentParser {
     }
 
     fun extractRawJson(intent: Intent): String? {
-        // 1. 處理 ACTION_VIEW (Deep Link: equitytracker://receipt/import?data=...)
         if (Intent.ACTION_VIEW == intent.action) {
             val uri = intent.data ?: return null
             val dataParam = uri.getQueryParameter("data")
@@ -49,7 +48,6 @@ class ReceiptIntentParser {
             }
         }
 
-        // 2. 處理 ACTION_SEND (系統分享選單純文字或 JSON)
         if (Intent.ACTION_SEND == intent.action) {
             val text = intent.getStringExtra(Intent.EXTRA_TEXT)
             if (!text.isNullOrEmpty()) {
@@ -108,30 +106,25 @@ class ReceiptIntentParser {
 
     private fun parseJsonObject(json: JSONObject): ReceiptPayloadDto? {
         return try {
-            val idempotencyKey = if (json.has("idempotencyKey") && !json.isNull("idempotencyKey")) {
-                json.optString("idempotencyKey", "").trim().ifEmpty { null }
+            val idempotencyKey = json.optNullableString("idempotencyKey")
+
+            val merchantInfoObj = json.optJSONObject("merchantInfo")
+            val merchantInfo = if (merchantInfoObj != null) {
+                ReceiptMerchantInfo(
+                    name = merchantInfoObj.optNullableString("name"),
+                    taxId = merchantInfoObj.optNullableString("taxId"),
+                    address = merchantInfoObj.optNullableString("address")
+                ).normalized
             } else {
-                null
+                ReceiptMerchantInfo()
             }
 
-            val rawMerchant = when {
-                json.has("merchant") -> json.optString("merchant")
-                json.has("store") -> json.optString("store")
-                json.has("shop") -> json.optString("shop")
-                else -> ""
-            }
-            val merchant = if (rawMerchant.trim().isNotEmpty()) rawMerchant.trim() else DEFAULT_MERCHANT
+            val title = json.optNullableString("title")
+                ?: merchantInfo.name
+                ?: DEFAULT_TITLE
 
-            val rawDate = when {
-                json.has("date") -> json.optString("date")
-                json.has("time") -> json.optString("time")
-                else -> ""
-            }
-            val dateIso = if (rawDate.trim().isNotEmpty()) {
-                rawDate.trim()
-            } else {
-                synchronized(isoDateFormat) { isoDateFormat.format(Date()) }
-            }
+            val rawDate = json.optNullableString("date") ?: json.optNullableString("time")
+            val dateIso = rawDate ?: synchronized(isoDateFormat) { isoDateFormat.format(Date()) }
 
             val items = mutableListOf<ReceiptItemDto>()
             val itemsArray = json.optJSONArray("items")
@@ -141,13 +134,10 @@ class ReceiptIntentParser {
             if (itemsArray != null) {
                 for (i in 0 until itemsArray.length()) {
                     val itemObj = itemsArray.optJSONObject(i) ?: continue
-                    val rawName = when {
-                        itemObj.has("name") -> itemObj.optString("name")
-                        itemObj.has("title") -> itemObj.optString("title")
-                        itemObj.has("item") -> itemObj.optString("item")
-                        else -> ""
-                    }
-                    val name = if (rawName.trim().isNotEmpty()) rawName.trim() else DEFAULT_ITEM_NAME
+                    val name = itemObj.optNullableString("name")
+                        ?: itemObj.optNullableString("title")
+                        ?: itemObj.optNullableString("item")
+                        ?: DEFAULT_ITEM_NAME
 
                     val rawAmount = when {
                         itemObj.has("amount") -> itemObj.optDouble("amount", 0.0)
@@ -181,7 +171,8 @@ class ReceiptIntentParser {
             }
 
             ReceiptPayloadDto(
-                merchant = merchant,
+                title = title,
+                merchantInfo = merchantInfo,
                 dateIso = dateIso,
                 items = items,
                 idempotencyKey = idempotencyKey
@@ -190,5 +181,10 @@ class ReceiptIntentParser {
             Log.e(TAG, "Failed to parse receipt JSON object", e)
             null
         }
+    }
+
+    private fun JSONObject.optNullableString(key: String): String? {
+        if (!has(key) || isNull(key)) return null
+        return optString(key, "").trim().ifEmpty { null }
     }
 }

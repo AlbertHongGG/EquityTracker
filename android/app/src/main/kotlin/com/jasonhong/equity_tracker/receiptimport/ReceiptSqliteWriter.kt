@@ -52,10 +52,10 @@ class ReceiptSqliteWriter {
                 db.endTransaction()
             }
 
-            Log.i(TAG, "Successfully batch-inserted ${insertedIds.size} receipt items for ${payload.merchant}, total: \$$totalAmount")
+            Log.i(TAG, "Successfully batch-inserted ${insertedIds.size} receipt items for ${payload.title}, total: \$$totalAmount")
             return ReceiptImportResult(
                 count = insertedIds.size,
-                merchant = payload.merchant,
+                merchant = payload.title,
                 totalAmount = totalAmount,
                 insertedIds = insertedIds
             )
@@ -148,7 +148,7 @@ class ReceiptSqliteWriter {
                                 index = index,
                                 idempotencyKey = key,
                                 status = ReceiptItemImportStatus.IMPORTED,
-                                merchant = payload.merchant,
+                                merchant = payload.title,
                                 totalAmount = itemTotalAmount,
                                 insertedCount = insertedIds.size,
                                 insertedIds = insertedIds
@@ -238,14 +238,18 @@ class ReceiptSqliteWriter {
         syncStatus: String
     ): Long {
         val noteStr = "${item.name} x${item.quantity}"
+        val normMerchant = payload.merchantInfo.normalized
         val values = ContentValues().apply {
-            put("title", payload.merchant)
+            put("title", payload.title)
             put("type", "expense")
             put("amount", item.amount)
             put("categoryId", categoryId)
             put("date", payload.dateIso)
             put("createdAt", createdAtStr)
             put("note", noteStr)
+            put("merchantName", normMerchant.name)
+            put("taxId", normMerchant.taxId)
+            put("address", normMerchant.address)
             put("syncStatus", syncStatus)
         }
         val insertedId = db.insert("transactions", null, values)

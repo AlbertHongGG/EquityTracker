@@ -1,5 +1,22 @@
 package com.jasonhong.equity_tracker.receiptimport
 
+data class ReceiptMerchantInfo(
+    val name: String? = null,
+    val taxId: String? = null,
+    val address: String? = null
+) {
+    val normalized: ReceiptMerchantInfo
+        get() = ReceiptMerchantInfo(
+            name = normalizeField(name),
+            taxId = normalizeField(taxId),
+            address = normalizeField(address)
+        )
+
+    companion object {
+        fun normalizeField(raw: String?): String? = raw?.trim()?.ifEmpty { null }
+    }
+}
+
 data class ReceiptItemDto(
     val name: String,
     val amount: Int,
@@ -7,7 +24,8 @@ data class ReceiptItemDto(
 )
 
 data class ReceiptPayloadDto(
-    val merchant: String,
+    val title: String,
+    val merchantInfo: ReceiptMerchantInfo = ReceiptMerchantInfo(),
     val dateIso: String,
     val items: List<ReceiptItemDto>,
     val idempotencyKey: String? = null
