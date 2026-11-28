@@ -15,6 +15,11 @@
     <!-- Notification permissions -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.VIBRATE" />
+
+    <!-- Custom signature-level permission for headless cross-app receipt batch import -->
+    <permission
+        android:name="com.jasonhong.equitytracker.permission.IMPORT_RECEIPTS"
+        android:protectionLevel="signature" />
     
     <application
         android:label="EquityTracker"
@@ -83,6 +88,14 @@
                 android:name="android.support.FILE_PROVIDER_PATHS"
                 android:resource="@xml/file_paths" />
         </provider>
+
+        <!-- Headless Batch Receipt Import ContentProvider (Protocol v2) -->
+        <provider
+            android:name=".receiptimport.ReceiptImportContentProvider"
+            android:authorities="${applicationId}.receipt.import"
+            android:exported="true"
+            android:readPermission="com.jasonhong.equitytracker.permission.IMPORT_RECEIPTS"
+            android:writePermission="com.jasonhong.equitytracker.permission.IMPORT_RECEIPTS" />
 
         <!-- NotificationListenerService for Payment / Credit Card Notifications -->
         <service

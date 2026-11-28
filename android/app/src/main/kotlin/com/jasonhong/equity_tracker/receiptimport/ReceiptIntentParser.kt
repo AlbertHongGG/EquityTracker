@@ -3,6 +3,7 @@ package com.jasonhong.equity_tracker.receiptimport
 import android.content.Intent
 import android.net.Uri
 import android.util.Log
+import org.json.JSONArray
 import org.json.JSONObject
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -36,7 +37,6 @@ class ReceiptIntentParser {
             if (!dataParam.isNullOrEmpty()) {
                 return dataParam
             }
-            // 若整串 URI 為 JSON 封裝或直接附帶在路徑後方
             val uriString = uri.toString()
             val queryIdx = uriString.indexOf("data=")
             if (queryIdx != -1) {
@@ -61,9 +61,8 @@ class ReceiptIntentParser {
     }
 
     fun parseJson(rawJson: String): ReceiptPayloadDto? {
-        try {
+        return try {
             var content = rawJson.trim()
-            // 若為 URL Scheme 帶入且包含 data=
             if (content.startsWith("equitytracker://") || content.startsWith("http://") || content.startsWith("https://")) {
                 val uri = Uri.parse(content)
                 val param = uri.getQueryParameter("data")
@@ -71,10 +70,50 @@ class ReceiptIntentParser {
                     content = param.trim()
                 }
             }
+            parseJsonObject(JSONObject(content))
+        } catch (e: Exception) {
+            Log.e(TAG, "Failed to parse receipt JSON", e)
+            null
+        }
+    }
 
-            val json = JSONObject(content)
+    /**
+     * 解析批次 JSON Array，保留原始輸入索引順序，單筆解析錯誤不會中斷整批解析。
+     */
+    fun parseBatchJson(rawJsonArray: String): Result<List<Result<ReceiptPayloadDto>>> {
+        return try {
+            val array = JSONArray(rawJsonArray)
+            val parsed = ArrayList<Result<ReceiptPayloadDto>>(array.length())
+            for (i in 0 until array.length()) {
+                val obj = array.optJSONObject(i)
+                if (obj == null) {
+                    parsed.add(Result.failure(IllegalArgumentException("Index $i is not a valid JSON object")))
+                    continue
+                }
+                val dto = parseJsonObject(obj)
+                if (dto == null) {
+                    parsed.add(Result.failure(IllegalArgumentException("Index $i failed to parse")))
+                } else if (dto.items.isEmpty()) {
+                    parsed.add(Result.failure(IllegalArgumentException("Index $i contains no items")))
+                } else {
+                    parsed.add(Result.success(dto))
+                }
+            }
+            Result.success(parsed)
+        } catch (e: Exception) {
+            Log.e(TAG, "Failed to parse batch receipt JSON array", e)
+            Result.failure(e)
+        }
+    }
 
-            // 店家名稱
+    private fun parseJsonObject(json: JSONObject): ReceiptPayloadDto? {
+        return try {
+            val idempotencyKey = if (json.has("idempotencyKey") && !json.isNull("idempotencyKey")) {
+                json.optString("idempotencyKey", "").trim().ifEmpty { null }
+            } else {
+                null
+            }
+
             val rawMerchant = when {
                 json.has("merchant") -> json.optString("merchant")
                 json.has("store") -> json.optString("store")
@@ -83,7 +122,6 @@ class ReceiptIntentParser {
             }
             val merchant = if (rawMerchant.trim().isNotEmpty()) rawMerchant.trim() else DEFAULT_MERCHANT
 
-            // 日期時間
             val rawDate = when {
                 json.has("date") -> json.optString("date")
                 json.has("time") -> json.optString("time")
@@ -92,13 +130,12 @@ class ReceiptIntentParser {
             val dateIso = if (rawDate.trim().isNotEmpty()) {
                 rawDate.trim()
             } else {
-                isoDateFormat.format(Date())
+                synchronized(isoDateFormat) { isoDateFormat.format(Date()) }
             }
 
-            // 細項清單
             val items = mutableListOf<ReceiptItemDto>()
-            val itemsArray = json.optJSONArray("items") 
-                ?: json.optJSONArray("details") 
+            val itemsArray = json.optJSONArray("items")
+                ?: json.optJSONArray("details")
                 ?: json.optJSONArray("list")
 
             if (itemsArray != null) {
@@ -132,7 +169,6 @@ class ReceiptIntentParser {
                 }
             }
 
-            // 若無 items 細項但有整筆 totalAmount，自動生成一筆明細兜底
             if (items.isEmpty()) {
                 val totalAmount = when {
                     json.has("totalAmount") -> json.optDouble("totalAmount", 0.0)
@@ -144,14 +180,15 @@ class ReceiptIntentParser {
                 }
             }
 
-            return ReceiptPayloadDto(
+            ReceiptPayloadDto(
                 merchant = merchant,
                 dateIso = dateIso,
-                items = items
+                items = items,
+                idempotencyKey = idempotencyKey
             )
         } catch (e: Exception) {
-            Log.e(TAG, "Failed to parse receipt JSON", e)
-            return null
+            Log.e(TAG, "Failed to parse receipt JSON object", e)
+            null
         }
     }
 }

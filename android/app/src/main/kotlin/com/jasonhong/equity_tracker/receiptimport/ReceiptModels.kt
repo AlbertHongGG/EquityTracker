@@ -9,7 +9,8 @@ data class ReceiptItemDto(
 data class ReceiptPayloadDto(
     val merchant: String,
     val dateIso: String,
-    val items: List<ReceiptItemDto>
+    val items: List<ReceiptItemDto>,
+    val idempotencyKey: String? = null
 )
 
 data class ReceiptImportResult(
@@ -18,3 +19,39 @@ data class ReceiptImportResult(
     val totalAmount: Int,
     val insertedIds: List<Long>
 )
+
+enum class ReceiptItemImportStatus {
+    IMPORTED,
+    ALREADY_EXISTS,
+    FAILED
+}
+
+data class ReceiptBatchItemResult(
+    val index: Int,
+    val idempotencyKey: String?,
+    val status: ReceiptItemImportStatus,
+    val merchant: String = "",
+    val totalAmount: Int = 0,
+    val insertedCount: Int = 0,
+    val insertedIds: List<Long> = emptyList(),
+    val error: String? = null
+)
+
+data class ReceiptBatchImportResult(
+    val results: List<ReceiptBatchItemResult>,
+    val fatalError: String? = null
+) {
+    val firstInsertedId: Long?
+        get() = results.firstOrNull { it.insertedIds.isNotEmpty() }?.insertedIds?.firstOrNull()
+
+    val importedReceiptCount: Int
+        get() = results.count { it.status == ReceiptItemImportStatus.IMPORTED }
+
+    val totalInsertedTransactions: Int
+        get() = results.sumOf { it.insertedCount }
+
+    val totalImportedAmount: Int
+        get() = results
+            .filter { it.status == ReceiptItemImportStatus.IMPORTED }
+            .sumOf { it.totalAmount }
+}

@@ -33,28 +33,23 @@ class ReceiptImportPipeline private constructor(private val appContext: Context)
 
     /**
      * 處理外部收據進件 Intent (ACTION_VIEW 或 ACTION_SEND)
-     * 原生直接於背景完成 SQLite 原子批次寫入並發送系統通知
      */
     fun processIntent(intent: Intent): Boolean {
         try {
-            // 1. 解析 Intent 與 JSON
             val payload = parser.parse(intent)
             if (payload == null || payload.items.isEmpty()) {
                 Log.w(TAG, "Failed to parse receipt payload or items were empty")
                 return false
             }
 
-            // 2. 原生 SQLite 事務批次寫入
             val result = dbWriter.insertReceipt(appContext, payload)
             if (result == null || result.insertedIds.isEmpty()) {
                 Log.e(TAG, "Failed to batch insert receipt items into SQLite")
                 return false
             }
 
-            // 3. 發送 Android 原生系統推播通知 (零 Emoji，精確文案)
             notifier.sendSuccessNotification(appContext, result)
 
-            // 4. 若 Flutter 正在執行中，通知 Flutter 刷新 UI 與推送 Notion
             synchronized(this) {
                 if (result.insertedIds.isNotEmpty()) {
                     transactionListener?.invoke(result.insertedIds.first())
@@ -67,5 +62,42 @@ class ReceiptImportPipeline private constructor(private val appContext: Context)
             Log.e(TAG, "Unexpected error in ReceiptImportPipeline", e)
             return false
         }
+    }
+
+    /**
+     * 處理來自 ContentProvider 的無頭批次收據匯入請求 (Protocol v2)。
+     * 只要有實際新寫入的帳務，即由 EquityTracker 主動發送系統通知並刷新 UI。
+     */
+    fun processBatch(
+        sourceApp: String,
+        payloadsJson: String
+    ): ReceiptBatchImportResult {
+        val parsedBatch = parser.parseBatchJson(payloadsJson).getOrElse { parseErr ->
+            return ReceiptBatchImportResult(
+                results = emptyList(),
+                fatalError = "Invalid payloads_json: ${parseErr.message}"
+            )
+        }
+
+        if (parsedBatch.isEmpty()) {
+            return ReceiptBatchImportResult(results = emptyList())
+        }
+
+        val batchResult = dbWriter.insertReceiptsBatch(appContext, sourceApp, parsedBatch)
+        val firstInsertedId = batchResult.firstInsertedId
+
+        if (firstInsertedId != null && batchResult.importedReceiptCount > 0) {
+            notifier.sendBatchSuccessNotification(appContext, batchResult)
+
+            synchronized(this) {
+                transactionListener?.invoke(firstInsertedId)
+            }
+        }
+
+        Log.i(
+            TAG,
+            "Batch receipt import completed: source=$sourceApp, total=${batchResult.results.size}, imported=${batchResult.importedReceiptCount}"
+        )
+        return batchResult
     }
 }
