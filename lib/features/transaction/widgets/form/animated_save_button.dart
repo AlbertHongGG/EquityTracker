@@ -3,7 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:equity_tracker/core/theme/app_colors.dart';
 import 'package:equity_tracker/core/widgets/scale_button.dart';
-import 'package:equity_tracker/features/transaction/screens/add_edit_transaction/save_button_status.dart';
+import 'package:equity_tracker/features/transaction/widgets/form/save_button_status.dart';
 
 /// 動態儲存純 Icon 膠囊按鈕 (AnimatedSaveButton)
 /// 採用風格 I（沉穩深藍灰微漸層），並由 [SaveButtonStatus] 宣告式驅動：

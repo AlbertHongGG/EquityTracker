@@ -2,10 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:equity_tracker/features/transaction/data/merchant_info.dart';
 import 'package:equity_tracker/features/transaction/data/transaction_details_draft.dart';
-import 'package:equity_tracker/features/transaction/screens/add_edit_transaction/animated_save_button.dart';
-import 'package:equity_tracker/features/transaction/screens/add_edit_transaction/save_button_status.dart';
-import 'package:equity_tracker/features/transaction/screens/add_edit_transaction/transaction_details_bottom_sheet.dart';
-import 'package:equity_tracker/features/transaction/screens/add_edit_transaction/transaction_footer.dart';
+import 'package:equity_tracker/features/transaction/widgets/form/animated_save_button.dart';
+import 'package:equity_tracker/features/transaction/widgets/form/save_button_status.dart';
+import 'package:equity_tracker/features/transaction/widgets/form/transaction_details_bottom_sheet.dart';
+import 'package:equity_tracker/features/transaction/widgets/form/transaction_footer.dart';
 
 void main() {
   group('TransactionFooter (Floating Action Island)', () {

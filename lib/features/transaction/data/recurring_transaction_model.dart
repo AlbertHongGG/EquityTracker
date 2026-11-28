@@ -1,5 +1,6 @@
 import 'package:equity_tracker/core/enums/transaction_type.dart';
 import 'package:equity_tracker/core/enums/frequency.dart';
+import 'package:equity_tracker/features/transaction/data/merchant_info.dart';
 
 class RecurringTransactionModel {
   final int? id;
@@ -13,6 +14,7 @@ class RecurringTransactionModel {
   final bool isEnabled;
   final DateTime createdAt;
   final String note;
+  final MerchantInfo merchantInfo;
 
   const RecurringTransactionModel({
     this.id,
@@ -26,6 +28,7 @@ class RecurringTransactionModel {
     this.isEnabled = true,
     required this.createdAt,
     this.note = '',
+    this.merchantInfo = const MerchantInfo.empty(),
   });
 
   RecurringTransactionModel copyWith({
@@ -40,6 +43,7 @@ class RecurringTransactionModel {
     bool? isEnabled,
     DateTime? createdAt,
     String? note,
+    MerchantInfo? merchantInfo,
   }) {
     return RecurringTransactionModel(
       id: id ?? this.id,
@@ -53,6 +57,7 @@ class RecurringTransactionModel {
       isEnabled: isEnabled ?? this.isEnabled,
       createdAt: createdAt ?? this.createdAt,
       note: note ?? this.note,
+      merchantInfo: merchantInfo ?? this.merchantInfo,
     );
   }
 
@@ -65,10 +70,13 @@ class RecurringTransactionModel {
       categoryId: map['categoryId'],
       frequency: Frequency.values.byName(map['frequency']),
       nextDueDate: DateTime.parse(map['nextDueDate']),
-      lastGeneratedDate: map['lastGeneratedDate'] != null ? DateTime.parse(map['lastGeneratedDate']) : null,
+      lastGeneratedDate: map['lastGeneratedDate'] != null
+          ? DateTime.parse(map['lastGeneratedDate'])
+          : null,
       isEnabled: map['isEnabled'] == 1,
       createdAt: DateTime.parse(map['createdAt']),
       note: map['note'] ?? '',
+      merchantInfo: MerchantInfo.fromMap(map),
     );
   }
 
@@ -85,6 +93,7 @@ class RecurringTransactionModel {
       'isEnabled': isEnabled ? 1 : 0,
       'createdAt': createdAt.toIso8601String(),
       'note': note,
+      ...merchantInfo.toMap(),
     };
   }
 }

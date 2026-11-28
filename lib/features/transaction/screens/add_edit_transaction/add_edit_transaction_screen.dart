@@ -11,9 +11,9 @@ import 'package:equity_tracker/core/notifications/providers/notification_provide
 import 'package:equity_tracker/features/transaction/screens/add_edit_transaction/transaction_header.dart';
 import 'package:equity_tracker/features/transaction/screens/add_edit_transaction/transaction_date_selector.dart';
 import 'package:equity_tracker/core/widgets/segmented_type_tab.dart';
-import 'package:equity_tracker/features/transaction/screens/add_edit_transaction/transaction_footer.dart';
-import 'package:equity_tracker/features/transaction/screens/add_edit_transaction/transaction_details_bottom_sheet.dart';
-import 'package:equity_tracker/features/transaction/screens/add_edit_transaction/save_button_status.dart';
+import 'package:equity_tracker/features/transaction/widgets/form/transaction_footer.dart';
+import 'package:equity_tracker/features/transaction/widgets/form/transaction_details_bottom_sheet.dart';
+import 'package:equity_tracker/features/transaction/widgets/form/save_button_status.dart';
 import 'package:equity_tracker/core/widgets/inline_delete_button.dart';
 import 'package:equity_tracker/features/transaction/data/transaction_model.dart';
 import 'package:equity_tracker/features/transaction/controllers/add_edit_transaction_controller.dart';

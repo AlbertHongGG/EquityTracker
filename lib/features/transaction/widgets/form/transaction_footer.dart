@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:equity_tracker/core/theme/app_colors.dart';
-import 'package:equity_tracker/features/transaction/screens/add_edit_transaction/animated_save_button.dart';
-import 'package:equity_tracker/features/transaction/screens/add_edit_transaction/detail_icon_button.dart';
-import 'package:equity_tracker/features/transaction/screens/add_edit_transaction/save_button_status.dart';
+import 'package:equity_tracker/features/transaction/widgets/form/animated_save_button.dart';
+import 'package:equity_tracker/features/transaction/widgets/form/detail_icon_button.dart';
+import 'package:equity_tracker/features/transaction/widgets/form/save_button_status.dart';
 
 /// 懸浮膠囊島底部操作列 (TransactionFooter)
 /// 僅負責膠囊底座外觀與左右排列，內部包含無邊框 [DetailIconButton] 與 [AnimatedSaveButton]。

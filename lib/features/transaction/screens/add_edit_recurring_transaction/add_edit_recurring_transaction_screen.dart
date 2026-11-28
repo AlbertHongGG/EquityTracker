@@ -1,27 +1,27 @@
-import 'package:equity_tracker/core/enums/frequency.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 
-import 'package:equity_tracker/core/enums/transaction_type.dart';
-import 'package:equity_tracker/features/category/providers/category_notifier.dart';
-import 'package:equity_tracker/features/transaction/providers/recurring_transaction_notifier.dart';
+import 'package:equity_tracker/core/enums/frequency.dart';
+import 'package:equity_tracker/core/notifications/providers/notification_providers.dart';
 import 'package:equity_tracker/core/theme/app_colors.dart';
-import 'package:equity_tracker/features/category/widgets/common/category_grid.dart';
 import 'package:equity_tracker/core/widgets/calculator_pad.dart';
-
+import 'package:equity_tracker/core/widgets/inline_delete_button.dart';
 import 'package:equity_tracker/core/widgets/pickers/date_time_wheel_picker.dart';
 import 'package:equity_tracker/core/widgets/pickers/premium_calendar_picker.dart';
 import 'package:equity_tracker/core/widgets/pickers/string_wheel_picker.dart';
-import 'package:go_router/go_router.dart';
-import 'package:equity_tracker/core/notifications/providers/notification_providers.dart';
 import 'package:equity_tracker/core/widgets/segmented_type_tab.dart';
+import 'package:equity_tracker/features/category/providers/category_notifier.dart';
+import 'package:equity_tracker/features/category/widgets/common/category_grid.dart';
+import 'package:equity_tracker/features/transaction/controllers/add_edit_recurring_transaction_controller.dart';
+import 'package:equity_tracker/features/transaction/data/recurring_transaction_model.dart';
 import 'package:equity_tracker/features/transaction/screens/add_edit_recurring_transaction/frequency_selector.dart';
-import 'package:equity_tracker/core/widgets/inline_delete_button.dart';
-import 'package:equity_tracker/features/transaction/screens/add_edit_recurring_transaction/recurring_transaction_footer.dart';
 import 'package:equity_tracker/features/transaction/screens/add_edit_recurring_transaction/recurring_transaction_header.dart';
 import 'package:equity_tracker/features/transaction/screens/add_edit_recurring_transaction/trigger_date_time_selector.dart';
-import 'package:equity_tracker/features/transaction/data/recurring_transaction_model.dart';
+import 'package:equity_tracker/features/transaction/widgets/form/save_button_status.dart';
+import 'package:equity_tracker/features/transaction/widgets/form/transaction_details_bottom_sheet.dart';
+import 'package:equity_tracker/features/transaction/widgets/form/transaction_footer.dart';
 
 class AddEditRecurringTransactionModelScreen extends ConsumerStatefulWidget {
   final RecurringTransactionModel? transaction;
@@ -35,48 +35,32 @@ class AddEditRecurringTransactionModelScreen extends ConsumerStatefulWidget {
 
 class _AddEditRecurringTransactionModelScreenState
     extends ConsumerState<AddEditRecurringTransactionModelScreen> {
-  late TransactionType _type;
-  late Frequency _frequency;
-  late DateTime _nextDueDate; // Stores the next trigger
-  late int _amount;
-  late TextEditingController _amountController;
-  late TextEditingController _titleController;
-
-  String? _selectedCategoryId;
-  bool _isEnabled = true;
-
+  late final TextEditingController _amountController;
+  late final TextEditingController _titleController;
   final FocusNode _titleFocusNode = FocusNode();
-  final ScrollController _suggestionsScrollController = ScrollController();
 
-  // Helper to store "Time" separately if needed, but we can extract from _nextDueDate
-  TimeOfDay _time = const TimeOfDay(hour: 9, minute: 0);
+  SaveButtonStatus _saveStatus = SaveButtonStatus.idle;
+  int _detailsVersion = 0;
 
   @override
   void initState() {
     super.initState();
     final t = widget.transaction;
-    _type = t?.type ?? TransactionType.expense;
-    _frequency = t?.frequency ?? Frequency.monthly;
-    _nextDueDate = t?.nextDueDate ?? DateTime.now();
-    _amount = t?.amount ?? 0;
     _amountController = TextEditingController(
       text: t != null ? t.amount.toString() : '',
     );
     _titleController = TextEditingController(text: t?.title ?? '');
-    _titleController = TextEditingController(text: t?.title ?? '');
-    _selectedCategoryId = t?.categoryId;
-    _isEnabled = t?.isEnabled ?? true;
-    _time = TimeOfDay.fromDateTime(_nextDueDate);
 
-    _titleFocusNode.addListener(() {
-      setState(() {});
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      ref
+          .read(addEditRecurringTransactionControllerProvider.notifier)
+          .init(widget.transaction);
+      if (widget.transaction == null) {
+        Future.delayed(const Duration(milliseconds: 350), () {
+          if (mounted) _showCalculatorSheet();
+        });
+      }
     });
-
-    if (widget.transaction == null) {
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        _showCalculatorSheet();
-      });
-    }
   }
 
   @override
@@ -84,17 +68,14 @@ class _AddEditRecurringTransactionModelScreenState
     _amountController.dispose();
     _titleController.dispose();
     _titleFocusNode.dispose();
-    _suggestionsScrollController.dispose();
     super.dispose();
   }
 
-  // --- Logic to calculate the "Next Due Date" based on rules ---
-  // When user picks a "Rule" (e.g. Weekly on Monday at 10am), we calculate the immediate next occurrence from NOW.
   DateTime _calculateNextDate({
     required Frequency freq,
-    int? dayOfWeek, // 1-7 for Weekly
-    int? dayOfMonth, // 1-31 for Monthly
-    DateTime? specificDate, // for Yearly
+    int? dayOfWeek,
+    int? dayOfMonth,
+    DateTime? specificDate,
     required TimeOfDay time,
   }) {
     final now = DateTime.now();
@@ -111,43 +92,24 @@ class _AddEditRecurringTransactionModelScreenState
         if (candidate.isBefore(now)) {
           candidate = candidate.add(const Duration(days: 1));
         }
-        break;
       case Frequency.weekly:
-        // Find next specific day of week
-        // dayOfWeek 1=Mon, 7=Sun
         if (dayOfWeek != null) {
           while (candidate.weekday != dayOfWeek || candidate.isBefore(now)) {
             candidate = candidate.add(const Duration(days: 1));
           }
         }
-        break;
       case Frequency.monthly:
-        // Find next specific day of month
         if (dayOfMonth != null) {
-          // Start with current month/year but target day
-          // Handle invalid days (e.g. Feb 30) by clamping or skipping?
-          // Database logic allows "day > daysInMonth -> last day".
-          // Here we just try to set it.
-          // Simple approach: Set to this month's target day. If passed, add month.
-
-          // Logic:
-          // 1. Construct target for this month.
-          // 2. If invalid (e.g. Feb 30), what to do? User likely picked a valid day (1-31).
-          //    We should probably snap to last day if current month doesn't have it.
-          //    OR, simpler: Loop months until we find a valid date? No.
-          //    Standard: If Day > MonthDays, use MonthDays.
-
           DateTime targetForMonth(int year, int month) {
-            int maxDays = DateUtils.getDaysInMonth(year, month);
-            int d = dayOfMonth > maxDays ? maxDays : dayOfMonth;
+            final maxDays = DateUtils.getDaysInMonth(year, month);
+            final d = dayOfMonth > maxDays ? maxDays : dayOfMonth;
             return DateTime(year, month, d, time.hour, time.minute);
           }
 
           candidate = targetForMonth(now.year, now.month);
           if (candidate.isBefore(now)) {
-            // Try next month
-            int nextMonth = now.month + 1;
-            int nextYear = now.year;
+            var nextMonth = now.month + 1;
+            var nextYear = now.year;
             if (nextMonth > 12) {
               nextMonth = 1;
               nextYear++;
@@ -155,10 +117,8 @@ class _AddEditRecurringTransactionModelScreenState
             candidate = targetForMonth(nextYear, nextMonth);
           }
         }
-        break;
       case Frequency.yearly:
         if (specificDate != null) {
-          // Target: specificDate's Month/Day, current Year
           candidate = DateTime(
             now.year,
             specificDate.month,
@@ -176,17 +136,14 @@ class _AddEditRecurringTransactionModelScreenState
             );
           }
         }
-        break;
     }
     return candidate;
   }
 
-  String _getFrequencyLabel() {
-    final dateFormat = DateFormat('HH:mm');
-    final date = _nextDueDate;
-    final timeStr = dateFormat.format(date);
+  String _getFrequencyLabel(Frequency frequency, DateTime date) {
+    final timeStr = DateFormat('HH:mm').format(date);
 
-    switch (_frequency) {
+    switch (frequency) {
       case Frequency.daily:
         return 'Daily at $timeStr';
       case Frequency.weekly:
@@ -201,155 +158,207 @@ class _AddEditRecurringTransactionModelScreenState
   }
 
   Future<void> _pickTrigger() async {
-    // Dismiss keyboard to prevent overflow
     FocusScope.of(context).unfocus();
-
-    // Give time for keyboard to dismiss
     await Future.delayed(const Duration(milliseconds: 200));
-    // Helper to update state
-    void update(DateTime newDate, TimeOfDay newTime) {
-      setState(() {
-        _time = newTime;
-        _nextDueDate = newDate;
-      });
-    }
+    if (!mounted) return;
 
-    if (_frequency == Frequency.daily) {
-      final DateTime? pickedTime = await showCustomDateTimePicker(
-        context: context,
-        initialDate: DateTime(
-          DateTime.now().year,
-          DateTime.now().month,
-          DateTime.now().day,
-          _time.hour,
-          _time.minute,
-        ),
-        showTime: true,
-      );
-      if (pickedTime != null) {
-        update(
-          _calculateNextDate(freq: Frequency.daily, time: TimeOfDay.fromDateTime(pickedTime)),
-          TimeOfDay.fromDateTime(pickedTime),
-        );
-      }
-      return;
-    }
+    final currentState = ref.read(addEditRecurringTransactionControllerProvider);
+    final controller =
+        ref.read(addEditRecurringTransactionControllerProvider.notifier);
+    final currentTime = TimeOfDay.fromDateTime(currentState.nextDueDate);
 
-    // Helper to pick time
     Future<TimeOfDay?> pickTime() async {
-      return showCustomDateTimePicker(
+      final dt = await showCustomDateTimePicker(
         context: context,
         initialDate: DateTime(
           DateTime.now().year,
           DateTime.now().month,
           DateTime.now().day,
-          _time.hour,
-          _time.minute,
+          currentTime.hour,
+          currentTime.minute,
         ),
         showTime: true,
-      ).then((dt) => dt != null ? TimeOfDay(hour: dt.hour, minute: dt.minute) : null);
+      );
+      return dt != null ? TimeOfDay(hour: dt.hour, minute: dt.minute) : null;
     }
 
-    if (_frequency == Frequency.weekly) {
-      // 1. Pick Day of Week
-      final days = List.generate(7, (index) {
-        final dayNum = index + 1; // 1 = Monday
-        // Calculate a dummy date for label
-        final now = DateTime.now();
-        final diff = dayNum - now.weekday;
-        final d = now.add(Duration(days: diff));
-        return DateFormat('EEEE').format(d);
-      });
-
-      final initialIndex = _nextDueDate.weekday - 1;
-
-      final int? selectedIndex = await showCustomWheelPicker(
-        context: context,
-        title: 'Select Day of Week',
-        items: days,
-        initialIndex: initialIndex,
-      );
-
-      if (selectedIndex != null) {
-        // 2. Pick Time
+    switch (currentState.frequency) {
+      case Frequency.daily:
         final t = await pickTime();
         if (t != null) {
-          final dayNum = selectedIndex + 1;
-          update(
-            _calculateNextDate(
-              freq: Frequency.weekly,
-              dayOfWeek: dayNum,
-              time: t,
-            ),
-            t,
+          controller.updateNextDueDate(
+            _calculateNextDate(freq: Frequency.daily, time: t),
           );
         }
-      }
+      case Frequency.weekly:
+        final days = List.generate(7, (index) {
+          final dayNum = index + 1;
+          final now = DateTime.now();
+          final diff = dayNum - now.weekday;
+          return DateFormat('EEEE').format(now.add(Duration(days: diff)));
+        });
+        final selectedIndex = await showCustomWheelPicker(
+          context: context,
+          title: 'Select Day of Week',
+          items: days,
+          initialIndex: currentState.nextDueDate.weekday - 1,
+        );
+        if (selectedIndex != null && mounted) {
+          final t = await pickTime();
+          if (t != null) {
+            controller.updateNextDueDate(
+              _calculateNextDate(
+                freq: Frequency.weekly,
+                dayOfWeek: selectedIndex + 1,
+                time: t,
+              ),
+            );
+          }
+        }
+      case Frequency.monthly:
+        final days = List.generate(31, (index) => '${index + 1}');
+        final selectedIndex = await showCustomWheelPicker(
+          context: context,
+          title: 'Select Day of Month',
+          items: days,
+          initialIndex: (currentState.nextDueDate.day - 1).clamp(0, 30),
+        );
+        if (selectedIndex != null && mounted) {
+          final t = await pickTime();
+          if (t != null) {
+            controller.updateNextDueDate(
+              _calculateNextDate(
+                freq: Frequency.monthly,
+                dayOfMonth: selectedIndex + 1,
+                time: t,
+              ),
+            );
+          }
+        }
+      case Frequency.yearly:
+        final pickedDate = await showPremiumCalendarPicker(
+          context: context,
+          initialDate: currentState.nextDueDate,
+        );
+        if (pickedDate != null && mounted) {
+          final t = await pickTime();
+          if (t != null) {
+            controller.updateNextDueDate(
+              _calculateNextDate(
+                freq: Frequency.yearly,
+                specificDate: pickedDate,
+                time: t,
+              ),
+            );
+          }
+        }
+    }
+  }
+
+  Future<void> _openDetailsSheet() async {
+    FocusScope.of(context).unfocus();
+    final currentDraft =
+        ref.read(addEditRecurringTransactionControllerProvider).detailsDraft;
+    final updatedDraft = await TransactionDetailsBottomSheet.show(
+      context: context,
+      initialDraft: currentDraft,
+    );
+    if (updatedDraft != null && mounted) {
+      ref
+          .read(addEditRecurringTransactionControllerProvider.notifier)
+          .updateExtraDetails(updatedDraft);
+      setState(() => _detailsVersion++);
+    }
+  }
+
+  Future<void> _saveTransaction() async {
+    if (_saveStatus == SaveButtonStatus.saving ||
+        _saveStatus == SaveButtonStatus.success) {
       return;
     }
+    setState(() => _saveStatus = SaveButtonStatus.saving);
 
-    if (_frequency == Frequency.monthly) {
-      // 1. Pick Day 1-31
-      final days = List.generate(31, (index) => '${index + 1}');
-      final initialIndex = (_nextDueDate.day - 1).clamp(0, 30);
+    final success = await ref
+        .read(addEditRecurringTransactionControllerProvider.notifier)
+        .saveTransaction(
+          titleText: _titleController.text,
+          amountText: _amountController.text,
+        );
 
-      final int? selectedIndex = await showCustomWheelPicker(
-        context: context,
-        title: 'Select Day of Month',
-        items: days,
-        initialIndex: initialIndex,
-      );
+    if (!mounted) return;
 
-      if (selectedIndex != null) {
-        // 2. Pick Time
-        final t = await pickTime();
-        if (t != null) {
-          final day = selectedIndex + 1;
-          update(
-            _calculateNextDate(
-              freq: Frequency.monthly,
-              dayOfMonth: day,
-              time: t,
-            ),
-            t,
-          );
-        }
+    if (success) {
+      setState(() => _saveStatus = SaveButtonStatus.success);
+      await Future.delayed(const Duration(milliseconds: 360));
+      if (!mounted) return;
+      ref
+          .read(inAppNotificationServiceProvider)
+          .showSuccess('Recurring rule saved');
+      Navigator.pop(context);
+    } else {
+      setState(() => _saveStatus = SaveButtonStatus.error);
+      final error =
+          ref.read(addEditRecurringTransactionControllerProvider).error;
+      if (error != null) {
+        ref.read(inAppNotificationServiceProvider).showError(error);
       }
-      return;
+      await Future.delayed(const Duration(milliseconds: 350));
+      if (mounted) {
+        setState(() => _saveStatus = SaveButtonStatus.idle);
+      }
     }
+  }
 
-    if (_frequency == Frequency.yearly) {
-      // 1. Pick Date
-      final DateTime? pickedDate = await showPremiumCalendarPicker(
-        context: context,
-        initialDate: _nextDueDate,
-      );
-      if (pickedDate != null) {
-        // 2. Pick Time
-        final t = await pickTime();
-        if (t != null) {
-          update(
-            _calculateNextDate(
-              freq: Frequency.yearly,
-              specificDate: pickedDate,
-              time: t,
-            ),
-            t,
-          );
-        }
-      }
-      return;
+  void _showCalculatorSheet() {
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      barrierColor: Colors.transparent,
+      backgroundColor: Colors.transparent,
+      builder: (ctx) {
+        return StatefulBuilder(
+          builder: (c, setStateSheet) {
+            return CalculatorPad(
+              value: _amountController.text,
+              onChanged: (val) {
+                setState(() {
+                  _amountController.text = val;
+                });
+                setStateSheet(() {});
+              },
+              onSubmit: () {
+                Navigator.pop(context);
+                _titleFocusNode.requestFocus();
+              },
+            );
+          },
+        );
+      },
+    );
+  }
+
+  Future<void> _deleteTransaction() async {
+    await ref
+        .read(addEditRecurringTransactionControllerProvider.notifier)
+        .deleteTransaction();
+    if (mounted) {
+      ref
+          .read(inAppNotificationServiceProvider)
+          .showSuccess('Recurring rule deleted');
+      Navigator.pop(context);
     }
   }
 
   @override
   Widget build(BuildContext context) {
+    final state = ref.watch(addEditRecurringTransactionControllerProvider);
+    final controller =
+        ref.read(addEditRecurringTransactionControllerProvider.notifier);
     final categoriesAsync = ref.watch(categoryListProvider);
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
-    final bgColor = isDark
-        ? AppColors.backgroundDark
-        : AppColors.backgroundLight;
+    final bgColor =
+        isDark ? AppColors.backgroundDark : AppColors.backgroundLight;
     final surfaceColor = isDark ? AppColors.surfaceDark : Colors.white;
     final txtColor = isDark ? Colors.white : Colors.black;
 
@@ -362,52 +371,40 @@ class _AddEditRecurringTransactionModelScreenState
           onTap: () => FocusScope.of(context).unfocus(),
           child: Column(
             children: [
-              // --- HEADER ---
+              // 頂部列：移除左上角關閉按鈕，保留右側開關與刪除確認
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 16.0),
                 child: Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  mainAxisAlignment: MainAxisAlignment.end,
                   children: [
                     IconButton(
-                      icon: Icon(Icons.close, color: txtColor, size: 28),
-                      onPressed: () => Navigator.pop(context),
+                      icon: Icon(
+                        state.isEnabled
+                            ? Icons.alarm_on_rounded
+                            : Icons.alarm_off_rounded,
+                        color: state.isEnabled
+                            ? Theme.of(context).primaryColor
+                            : Colors.grey,
+                        size: 24,
+                      ),
+                      onPressed: controller.toggleEnabled,
                     ),
-                    Row(
-                      children: [
-                        // Active Rule Toggle
-                        IconButton(
-                          icon: Icon(
-                            _isEnabled
-                                ? Icons.alarm_on_rounded
-                                : Icons.alarm_off_rounded,
-                            color: _isEnabled ? Theme.of(context).primaryColor : Colors.grey,
-                            size: 24, // Slightly smaller than close/delete
-                          ),
-                          onPressed: () {
-                            setState(() {
-                              _isEnabled = !_isEnabled;
-                            });
-                          },
-                        ),
-                        if (widget.transaction != null)
-                          InlineDeleteButton(
-                            onDelete: _deleteTransaction,
-                          ),
-                      ],
-                    ),
+                    if (widget.transaction != null)
+                      InlineDeleteButton(
+                        onDelete: _deleteTransaction,
+                      ),
                   ],
                 ),
               ),
 
               RecurringTransactionHeader(
-                type: _type,
+                type: state.type,
                 amountController: _amountController,
                 titleController: _titleController,
                 titleFocusNode: _titleFocusNode,
                 onAmountTap: _showCalculatorSheet,
               ),
 
-              // --- MAIN CARD ---
               Expanded(
                 child: Container(
                   width: double.infinity,
@@ -429,33 +426,26 @@ class _AddEditRecurringTransactionModelScreenState
                       const SizedBox(height: 16),
 
                       FrequencySelector(
-                        selectedFrequency: _frequency,
-                        onChanged: (f) {
-                          setState(() {
-                            _frequency = f;
-                          });
-                        },
+                        selectedFrequency: state.frequency,
+                        onChanged: controller.updateFrequency,
                       ),
 
                       TriggerDateTimeSelector(
-                        label: _getFrequencyLabel(),
+                        label: _getFrequencyLabel(
+                          state.frequency,
+                          state.nextDueDate,
+                        ),
                         onTap: _pickTrigger,
                       ),
 
-                      // --- 3. TYPE TABS & SETTINGS ---
                       Padding(
                         padding: const EdgeInsets.all(16.0),
                         child: Row(
                           children: [
                             Expanded(
                               child: SegmentedTypeTab(
-                                selectedType: _type,
-                                onChanged: (type) {
-                                  setState(() {
-                                    _type = type;
-                                    _selectedCategoryId = null;
-                                  });
-                                },
+                                selectedType: state.type,
+                                onChanged: controller.updateType,
                               ),
                             ),
                             const SizedBox(width: 12),
@@ -472,60 +462,100 @@ class _AddEditRecurringTransactionModelScreenState
                                   size: 20,
                                 ),
                                 color: txtColor,
-                                onPressed: () => context.push('/manage-categories'),
+                                onPressed: () =>
+                                    context.push('/manage-categories'),
                               ),
                             ),
                           ],
                         ),
                       ),
 
-                      // --- 4. CATEGORY GRID ---
                       Expanded(
-                        child: categoriesAsync.when(
-                          data: (categories) {
-                            final filtered = categories
-                                .where((c) => c.type == _type && c.isEnabled)
-                                .toList();
+                        child: Stack(
+                          children: [
+                            Positioned.fill(
+                              child: categoriesAsync.when(
+                                data: (categories) {
+                                  final filtered = categories
+                                      .where((c) =>
+                                          c.type == state.type && c.isEnabled)
+                                      .toList();
 
-                            if (_selectedCategoryId == null &&
-                                filtered.isNotEmpty) {
-                              final defaultCat = filtered.firstWhere(
-                                (c) => c.name == '????',
-                                orElse: () => filtered.first,
-                              );
-                              Future.microtask(() {
-                                if (mounted && _selectedCategoryId == null) {
-                                  setState(
-                                    () => _selectedCategoryId = defaultCat.id,
+                                  if (state.categoryId == null &&
+                                      filtered.isNotEmpty) {
+                                    final defaultCat = filtered.firstWhere(
+                                      (c) => c.name == '伙食',
+                                      orElse: () => filtered.first,
+                                    );
+                                    Future.microtask(() {
+                                      if (mounted &&
+                                          state.categoryId == null) {
+                                        controller
+                                            .updateCategory(defaultCat.id);
+                                      }
+                                    });
+                                  }
+
+                                  if (filtered.isEmpty) {
+                                    return const Center(
+                                      child: Text(
+                                        'No Categories',
+                                        style: TextStyle(color: Colors.grey),
+                                      ),
+                                    );
+                                  }
+
+                                  return SingleChildScrollView(
+                                    padding: const EdgeInsets.fromLTRB(
+                                        16, 0, 16, 96),
+                                    child: CategoryGrid(
+                                      categories: filtered,
+                                      selectedCategoryId: state.categoryId,
+                                      onSelected: controller.updateCategory,
+                                    ),
                                   );
-                                }
-                              });
-                            }
-
-                            if (filtered.isEmpty) {
-                              return const Center(child: Text('No Categories'));
-                            }
-
-                            return SingleChildScrollView(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 16,
+                                },
+                                loading: () => const Center(
+                                    child: CircularProgressIndicator()),
+                                error: (_, _) =>
+                                    const Center(child: Text('Error')),
                               ),
-                              child: CategoryGrid(
-                                categories: filtered,
-                                selectedCategoryId: _selectedCategoryId,
-                                onSelected: (id) =>
-                                    setState(() => _selectedCategoryId = id),
+                            ),
+                            Positioned(
+                              left: 0,
+                              right: 0,
+                              bottom: 0,
+                              height: 84,
+                              child: IgnorePointer(
+                                child: DecoratedBox(
+                                  decoration: BoxDecoration(
+                                    gradient: LinearGradient(
+                                      begin: Alignment.topCenter,
+                                      end: Alignment.bottomCenter,
+                                      colors: [
+                                        surfaceColor.withValues(alpha: 0.0),
+                                        surfaceColor.withValues(alpha: 0.85),
+                                        surfaceColor,
+                                      ],
+                                    ),
+                                  ),
+                                ),
                               ),
-                            );
-                          },
-                          loading: () =>
-                              const Center(child: CircularProgressIndicator()),
-                          error: (_, __) => const Center(child: Text('Error')),
+                            ),
+                            Positioned(
+                              left: 24,
+                              right: 24,
+                              bottom: 16,
+                              child: TransactionFooter(
+                                hasDetails: state.hasExtraDetails,
+                                detailsVersion: _detailsVersion,
+                                saveStatus: _saveStatus,
+                                onDetailsTap: _openDetailsSheet,
+                                onSave: _saveTransaction,
+                              ),
+                            ),
+                          ],
                         ),
-                      ),
-
-                      RecurringTransactionFooter(
-                        onSave: _saveTransaction,
                       ),
                     ],
                   ),
@@ -536,101 +566,5 @@ class _AddEditRecurringTransactionModelScreenState
         ),
       ),
     );
-  }
-
-
-
-  void _saveTransaction() {
-    int finalAmount = _amount;
-    final val = _amountController.text;
-    final parsed = int.tryParse(val);
-    if (parsed == null) {
-      ref.read(inAppNotificationServiceProvider).showError('Invalid Amount');
-      return;
-    }
-    finalAmount = parsed;
-
-    if (finalAmount <= 0) {
-      ref.read(inAppNotificationServiceProvider).showError('Amount must be > 0');
-      return;
-    }
-    if (_selectedCategoryId == null) {
-      ref.read(inAppNotificationServiceProvider).showError('Please select a category');
-      return;
-    }
-
-    final title = _titleController.text.trim();
-    // Default title if empty
-    final finalTitle = title.isEmpty ? _frequency.label : title;
-
-    final newTx = RecurringTransactionModel(
-      id: widget.transaction?.id,
-      title: finalTitle,
-      amount: finalAmount,
-      type: _type,
-      categoryId: _selectedCategoryId!,
-      frequency: _frequency,
-      nextDueDate: _nextDueDate,
-      lastGeneratedDate: widget.transaction?.lastGeneratedDate,
-      isEnabled: _isEnabled,
-      note: '',
-      createdAt: widget.transaction?.createdAt ?? DateTime.now(),
-    );
-
-    if (widget.transaction == null) {
-      ref
-          .read(recurringTransactionListProvider.notifier)
-          .addRecurringTransaction(newTx);
-    } else {
-      ref
-          .read(recurringTransactionListProvider.notifier)
-          .updateRecurringTransaction(newTx);
-    }
-
-    ref.read(inAppNotificationServiceProvider).showSuccess('Recurring rule saved');
-    Navigator.pop(context);
-  }
-
-  void _showCalculatorSheet() {
-    showModalBottomSheet(
-      context: context,
-      isScrollControlled: true,
-      barrierColor: Colors.transparent,
-      backgroundColor: Colors.transparent,
-      builder: (ctx) {
-        return StatefulBuilder(
-          builder: (c, setStateSheet) {
-            return CalculatorPad(
-              value: _amountController.text,
-              onChanged: (val) {
-                setState(() {
-                  _amountController.text = val;
-                  final p = int.tryParse(val);
-                  if (p != null) _amount = p;
-                });
-                setStateSheet(() {});
-              },
-              onSubmit: () {
-                Navigator.pop(context);
-                _titleFocusNode.requestFocus();
-              },
-            );
-          },
-        );
-      },
-    );
-  }
-
-  void _deleteTransaction() async {
-    if (widget.transaction?.id != null) {
-      ref
-          .read(recurringTransactionListProvider.notifier)
-          .deleteRecurringTransaction(widget.transaction!.id!);
-      if (mounted) {
-        ref.read(inAppNotificationServiceProvider).showSuccess('Recurring rule deleted');
-        Navigator.pop(context);
-        Navigator.pop(context);
-      }
-    }
   }
 }

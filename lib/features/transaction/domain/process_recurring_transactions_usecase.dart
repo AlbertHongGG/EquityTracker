@@ -28,6 +28,7 @@ class ProcessRecurringTransactionsUseCase {
       while ((nextDue.isBefore(now) || nextDue.isAtSameMomentAs(now)) && iterations < 50) {
         iterations++;
 
+        final trimmedNote = recurring.note.trim();
         final newTransaction = TransactionModel(
           title: recurring.title,
           type: recurring.type,
@@ -35,7 +36,8 @@ class ProcessRecurringTransactionsUseCase {
           categoryId: recurring.categoryId,
           date: nextDue,
           createdAt: DateTime.now(),
-          note: recurring.note ?? '',
+          note: trimmedNote.isNotEmpty ? trimmedNote : null,
+          merchantInfo: recurring.merchantInfo.normalized,
         );
 
         final insertedId = await _repository.insertTransaction(newTransaction);
