@@ -1,7 +1,9 @@
 import 'package:sqflite/sqflite.dart';
 import 'package:equity_tracker/core/database/database_helper.dart';
+import 'package:equity_tracker/features/transaction/data/frequent_suggestion_query_builder.dart';
 import 'package:equity_tracker/features/transaction/data/transaction_model.dart';
 import 'package:equity_tracker/features/transaction/data/recurring_transaction_model.dart';
+import 'package:equity_tracker/features/transaction/domain/frequent_suggestion.dart';
 import 'package:equity_tracker/core/enums/transaction_type.dart';
 
 import 'package:equity_tracker/core/enums/sync_status.dart';
@@ -558,36 +560,15 @@ class TransactionRepository {
     );
   }
 
-  Future<List<String>> getRecentTitles({int limit = 100}) async {
+  /// 依「出現天數（同日多筆僅計 1 天）」查詢常用項目推薦清單
+  Future<List<FrequentSuggestion>> searchFrequentSuggestions(
+    SuggestionQuery query,
+  ) async {
     final db = await _dbHelper.database;
-    final List<Map<String, dynamic>> maps = await db.query(
-      'transactions',
-      columns: ['title'],
-      orderBy: 'id DESC',
-      limit: limit,
-    );
-    return maps.map((m) => m['title'] as String).where((t) => t.isNotEmpty).toSet().toList();
-  }
-
-  Future<List<String>> searchFrequentTitles(String query, {int limit = 10}) async {
-    final db = await _dbHelper.database;
-    final String safeQuery = query.trim();
-
-    if (safeQuery.isEmpty) {
-      // 如果查詢字串為空，回傳全域最常記帳的前 N 筆標題
-      final List<Map<String, dynamic>> maps = await db.rawQuery(
-        "SELECT title, COUNT(title) as count FROM transactions WHERE title IS NOT NULL AND title != '' GROUP BY title ORDER BY count DESC LIMIT ?",
-        [limit]
-      );
-      return maps.map((m) => m['title'] as String).toList();
-    } else {
-      // 若有查詢字串，則全域搜索包含該字串的標題，並依頻率排序
-      final List<Map<String, dynamic>> maps = await db.rawQuery(
-        "SELECT title, COUNT(title) as count FROM transactions WHERE title IS NOT NULL AND title != '' AND title LIKE ? GROUP BY title ORDER BY count DESC LIMIT ?",
-        ['%$safeQuery%', limit]
-      );
-      return maps.map((m) => m['title'] as String).toList();
-    }
+    const builder = FrequentSuggestionQueryBuilder();
+    final spec = builder.build(query);
+    final maps = await db.rawQuery(spec.sql, spec.args);
+    return maps.map(FrequentSuggestion.fromRow).toList();
   }
 
   Future<List<RecurringTransactionModel>> getAllRecurringTransactions() async {

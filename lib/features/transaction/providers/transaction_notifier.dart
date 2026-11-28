@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:equity_tracker/core/enums/transaction_type.dart';
 import 'package:equity_tracker/core/providers/repository_providers.dart';
+import 'package:equity_tracker/features/transaction/domain/frequent_suggestion.dart';
 import 'package:equity_tracker/features/transaction/domain/transaction_usecases.dart';
 
 import 'package:equity_tracker/features/transaction/data/transaction_model.dart';
@@ -258,13 +259,11 @@ final dailyTotalProvider = Provider.family<AsyncValue<int>, DateTime>((ref, date
   });
 });
 
-final titleSuggestionProvider = FutureProvider.autoDispose.family<List<String>, String>((ref, query) async {
-  // Add a small delay for debouncing in case the user is typing fast
+final frequentSuggestionsProvider = FutureProvider.autoDispose
+    .family<List<FrequentSuggestion>, SuggestionQuery>((ref, query) async {
+  // 150ms debounce 避免快速打字時重複查詢 SQLite
   await Future.delayed(const Duration(milliseconds: 150));
-  
-  // If the provider gets disposed (e.g. user types another letter before 150ms), this will throw and abort the request.
-  // We can use Riverpod's ref.onDispose or just rely on the future cancelling if the widget unmounts,
-  // but just adding a small delay naturally acts as a debounce in Riverpod UI.
+
   final repo = ref.watch(transactionRepositoryProvider);
-  return repo.searchFrequentTitles(query, limit: 10);
+  return repo.searchFrequentSuggestions(query);
 });

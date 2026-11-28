@@ -2,6 +2,7 @@ import 'dart:ui';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:equity_tracker/features/transaction/domain/frequent_suggestion.dart';
 import 'package:equity_tracker/features/transaction/providers/transaction_notifier.dart';
 
 class SearchDialog extends ConsumerStatefulWidget {
@@ -77,7 +78,14 @@ class _SearchDialogState extends ConsumerState<SearchDialog> {
     final textColor = isDark ? Colors.white : const Color(0xFF1A1A1A);
     final iconColor = isDark ? Colors.white54 : Colors.black45;
 
-    final suggestionsAsync = ref.watch(titleSuggestionProvider(_controller.text));
+    final suggestionsAsync = ref.watch(
+      frequentSuggestionsProvider(
+        SuggestionQuery(
+          field: SuggestionField.title,
+          query: _controller.text,
+        ),
+      ),
+    );
 
     return BackdropFilter(
       filter: ImageFilter.blur(sigmaX: 12, sigmaY: 12),
@@ -172,10 +180,13 @@ class _SearchDialogState extends ConsumerState<SearchDialog> {
                                 scrollDirection: Axis.horizontal,
                                 physics: const BouncingScrollPhysics(),
                                 child: Row(
-                                  children: suggestions.map((tag) {
+                                  children: suggestions.map((suggestion) {
                                     return Padding(
                                       padding: const EdgeInsets.only(right: 8),
-                                      child: _buildSuggestionChip(tag, isDark),
+                                      child: _buildSuggestionChip(
+                                        suggestion.value,
+                                        isDark,
+                                      ),
                                     );
                                   }).toList(),
                                 ),

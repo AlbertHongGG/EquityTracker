@@ -41,7 +41,7 @@ class _DangerZoneSectionState extends ConsumerState<DangerZoneSection> {
       // 3. Refresh state
       // ignore: unused_result
       ref.refresh(transactionNotifierProvider);
-      ref.invalidate(titleSuggestionProvider);
+      ref.invalidate(frequentSuggestionsProvider);
       ref.invalidate(notionConfigControllerProvider); // Force Notion UI state to reset
       ref.invalidate(autoBookkeepingNotifierProvider);
 
@@ -67,7 +67,7 @@ class _DangerZoneSectionState extends ConsumerState<DangerZoneSection> {
       
       // ignore: unused_result
       ref.refresh(transactionNotifierProvider);
-      ref.invalidate(titleSuggestionProvider);
+      ref.invalidate(frequentSuggestionsProvider);
       ref.invalidate(autoBookkeepingNotifierProvider);
 
       ref.read(inAppNotificationServiceProvider).showSuccess('Data restored successfully!');

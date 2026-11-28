@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:equity_tracker/core/enums/transaction_type.dart';
 import 'package:equity_tracker/core/theme/app_colors.dart';
+import 'package:equity_tracker/features/transaction/domain/frequent_suggestion.dart';
 import 'package:equity_tracker/features/transaction/providers/transaction_notifier.dart';
 
 class TransactionHeader extends ConsumerWidget {
@@ -108,7 +109,14 @@ class TransactionHeader extends ConsumerWidget {
 
                   return Consumer(
                     builder: (context, ref, child) {
-                      final suggestionsAsync = ref.watch(titleSuggestionProvider(value));
+                      final suggestionsAsync = ref.watch(
+                        frequentSuggestionsProvider(
+                          SuggestionQuery(
+                            field: SuggestionField.title,
+                            query: value,
+                          ),
+                        ),
+                      );
                       return suggestionsAsync.when(
                         data: (displayOptions) {
                           if (displayOptions.isEmpty) return const SizedBox.shrink();
@@ -119,7 +127,8 @@ class TransactionHeader extends ConsumerWidget {
                                 controller: suggestionsScrollController,
                                 scrollDirection: Axis.horizontal,
                                 child: Row(
-                                  children: displayOptions.map((option) {
+                                  children: displayOptions.map((suggestion) {
+                                    final option = suggestion.value;
                                     return Padding(
                                       padding: const EdgeInsets.only(right: 8.0, bottom: 4.0),
                                       child: ActionChip(
