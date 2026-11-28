@@ -1,3 +1,4 @@
+import 'package:equity_tracker/features/ai/domain/entities/ai_transaction_summary.dart';
 import 'package:equity_tracker/features/ai/domain/entities/ai_transaction_view_item.dart';
 import 'package:equity_tracker/features/ai/domain/entities/category_correction_item.dart';
 
@@ -18,6 +19,19 @@ final class CreatedTransactionsAttachment extends ChatAttachmentPayload {
 final class CategoryCorrectionAttachment extends ChatAttachmentPayload {
   final List<CategoryCorrectionItem> items;
   const CategoryCorrectionAttachment(this.items);
+}
+
+/// 範圍刪除交易完成附件 (唯讀摘要清單，不可點擊跳轉編輯)
+final class DeletedTransactionsAttachment extends ChatAttachmentPayload {
+  final String rangeLabel;
+  final List<AITransactionSummary> items;
+  final int totalAmount;
+
+  const DeletedTransactionsAttachment({
+    required this.rangeLabel,
+    required this.items,
+    required this.totalAmount,
+  });
 }
 
 class ChatMessage {

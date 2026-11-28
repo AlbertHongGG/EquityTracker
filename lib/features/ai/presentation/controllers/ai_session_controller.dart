@@ -84,7 +84,10 @@ class AISessionController extends Notifier<AISessionState> {
 
   void _handleResult(WorkflowStepResult result) {
     switch (result) {
-      case WorkflowRequiresInput(:final suspendedState):
+      case WorkflowRequiresInput(:final suspendedState, :final promptMessage):
+        if (promptMessage != null && promptMessage.isNotEmpty) {
+          _addMessage(promptMessage, ChatMessageType.ai);
+        }
         state = state.copyWith(
           isProcessing: false,
           suspendedState: suspendedState,

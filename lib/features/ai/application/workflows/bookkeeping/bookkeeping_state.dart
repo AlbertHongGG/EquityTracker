@@ -1,5 +1,6 @@
 import 'package:equity_tracker/features/ai/domain/entities/ai_transaction_draft.dart';
 import 'package:equity_tracker/features/ai/domain/enums/ai_intent.dart';
+import 'package:equity_tracker/features/ai/domain/models/workflow_interaction_spec.dart';
 import 'package:equity_tracker/features/ai/domain/models/workflow_step_result.dart';
 
 class BookkeepingRecord {
@@ -57,6 +58,12 @@ final class StoreSelectionSuspendedState extends BookkeepingSuspendedState {
     required this.options,
     required this.message,
   });
+
+  @override
+  WorkflowInteractionSpec get interactionSpec => OptionSelectionSpec(
+        message: message,
+        options: options,
+      );
 }
 
 final class CorrectionSuspendedState extends BookkeepingSuspendedState {
@@ -68,4 +75,9 @@ final class CorrectionSuspendedState extends BookkeepingSuspendedState {
     required super.originalText,
     required this.question,
   });
+
+  @override
+  WorkflowInteractionSpec get interactionSpec => TextClarificationSpec(
+        question: question,
+      );
 }

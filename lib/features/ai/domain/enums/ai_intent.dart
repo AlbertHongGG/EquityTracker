@@ -5,6 +5,9 @@ enum AIIntent {
   /// 矯正發票類別 (將發票項目的類別批次修正為真實類別)
   reclassifyReceipts('reclassify_receipts'),
 
+  /// 刪除特定範圍區塊的記帳項目
+  deleteTransactions('delete_transactions'),
+
   /// 目前尚未支援的意圖或通用閒聊
   unsupported('unsupported');
 

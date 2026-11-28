@@ -3,6 +3,7 @@ import 'package:equity_tracker/features/ai/domain/entities/ai_category_ref.dart'
 import 'package:equity_tracker/features/ai/domain/entities/ai_transaction_draft.dart';
 import 'package:equity_tracker/features/ai/domain/entities/ai_transaction_summary.dart';
 import 'package:equity_tracker/features/ai/domain/entities/ai_transaction_view_item.dart';
+import 'package:equity_tracker/features/ai/domain/entities/transaction_query_criteria.dart';
 import 'package:equity_tracker/features/ai/domain/models/workflow_step_result.dart';
 import 'package:equity_tracker/features/ai/domain/models/chat_message.dart';
 import 'package:equity_tracker/features/ai/domain/ports/i_ledger_gateway.dart';
@@ -76,6 +77,16 @@ class MockLedgerGateway implements ILedgerGateway {
   Future<List<AITransactionViewItem>> createTransactions(List<AITransactionDraft> drafts) async {
     return [];
   }
+
+  @override
+  Future<List<AITransactionSummary>> queryTransactions(
+    TransactionQueryCriteria criteria,
+  ) async {
+    return [];
+  }
+
+  @override
+  Future<void> batchDeleteTransactions(List<int> transactionIds) async {}
 }
 
 void main() {

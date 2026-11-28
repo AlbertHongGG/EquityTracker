@@ -59,6 +59,104 @@ class TransactionRepository {
     return List.generate(maps.length, (i) => TransactionModel.fromMap(maps[i]));
   }
 
+  /// 依多維度條件查詢交易清單（自動排除 pendingDelete 項目）
+  Future<List<TransactionModel>> queryTransactions({
+    DateTime? startDate,
+    DateTime? endDate,
+    List<String> categoryIds = const [],
+    int? minAmount,
+    int? maxAmount,
+    String? keyword,
+    TransactionType? type,
+  }) async {
+    final db = await _dbHelper.database;
+    final whereClauses = <String>['syncStatus != ?'];
+    final whereArgs = <Object?>[SyncStatus.pendingDelete.name];
+
+    if (startDate != null) {
+      whereClauses.add('date >= ?');
+      whereArgs.add(startDate.toIso8601String());
+    }
+    if (endDate != null) {
+      whereClauses.add('date <= ?');
+      whereArgs.add(endDate.toIso8601String());
+    }
+    if (categoryIds.isNotEmpty) {
+      final placeholders = List.filled(categoryIds.length, '?').join(',');
+      whereClauses.add('categoryId IN ($placeholders)');
+      whereArgs.addAll(categoryIds);
+    }
+    if (minAmount != null) {
+      whereClauses.add('amount >= ?');
+      whereArgs.add(minAmount);
+    }
+    if (maxAmount != null) {
+      whereClauses.add('amount <= ?');
+      whereArgs.add(maxAmount);
+    }
+    if (keyword != null && keyword.trim().isNotEmpty) {
+      final pattern = '%${keyword.trim()}%';
+      whereClauses.add('(title LIKE ? OR note LIKE ?)');
+      whereArgs.addAll([pattern, pattern]);
+    }
+    if (type != null) {
+      whereClauses.add('type = ?');
+      whereArgs.add(type.name);
+    }
+
+    final List<Map<String, dynamic>> maps = await db.query(
+      'transactions',
+      where: whereClauses.join(' AND '),
+      whereArgs: whereArgs,
+      orderBy: 'date DESC, id DESC',
+    );
+    return List.generate(maps.length, (i) => TransactionModel.fromMap(maps[i]));
+  }
+
+  /// 原子性批次刪除交易（支援 SQLite 參數分批與 Notion 軟刪除語意）
+  Future<void> batchDeleteTransactions(
+    List<int> ids, {
+    required bool isNotionSyncEnabled,
+  }) async {
+    final uniqueIds = ids.toSet().toList();
+    if (uniqueIds.isEmpty) return;
+
+    final db = await _dbHelper.database;
+    const chunkSize = 900;
+
+    await db.transaction((txn) async {
+      for (var i = 0; i < uniqueIds.length; i += chunkSize) {
+        final end = (i + chunkSize > uniqueIds.length)
+            ? uniqueIds.length
+            : i + chunkSize;
+        final chunk = uniqueIds.sublist(i, end);
+        final placeholders = List.filled(chunk.length, '?').join(',');
+
+        if (isNotionSyncEnabled) {
+          // 已同步至 Notion 的交易改標記為 pendingDelete 等待遠端同步刪除
+          await txn.update(
+            'transactions',
+            {'syncStatus': SyncStatus.pendingDelete.name},
+            where: 'id IN ($placeholders) AND notionId IS NOT NULL AND notionId != ""',
+            whereArgs: chunk,
+          );
+          // 尚未同步至 Notion 的交易直接硬刪除
+          await txn.delete(
+            'transactions',
+            where: 'id IN ($placeholders) AND (notionId IS NULL OR notionId = "")',
+            whereArgs: chunk,
+          );
+        } else {
+          await txn.delete(
+            'transactions',
+            where: 'id IN ($placeholders)',
+            whereArgs: chunk,
+          );
+        }
+      }
+    });
+  }
+
   Future<void> batchUpdateTransactionsCategory(
     Map<int, String> txIdToCategoryId, {
     required bool markPendingSync,

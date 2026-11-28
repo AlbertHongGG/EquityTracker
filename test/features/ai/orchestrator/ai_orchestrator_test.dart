@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:equity_tracker/features/ai/domain/enums/ai_intent.dart';
+import 'package:equity_tracker/features/ai/domain/models/workflow_interaction_spec.dart';
 import 'package:equity_tracker/features/ai/domain/models/workflow_step_result.dart';
 import 'package:equity_tracker/features/ai/domain/workflows/i_ai_workflow.dart';
 import 'package:equity_tracker/features/ai/infrastructure/agents/intent_router_agent/intent_router_agent.dart';
@@ -61,6 +62,10 @@ class StubWorkflow implements IAIWorkflow {
 
 class StubSuspendedState extends WorkflowSuspendedState {
   const StubSuspendedState(AIIntent intent) : super(intent: intent);
+
+  @override
+  WorkflowInteractionSpec get interactionSpec =>
+      const TextClarificationSpec(question: 'stub');
 }
 
 void main() {
@@ -68,15 +73,17 @@ void main() {
     late FakeIntentRouterAgent fakeRouter;
     late StubWorkflow bookkeepingWf;
     late StubWorkflow reclassifyWf;
+    late StubWorkflow deleteWf;
     late AIOrchestrator orchestrator;
 
     setUp(() {
       fakeRouter = FakeIntentRouterAgent();
       bookkeepingWf = StubWorkflow(AIIntent.addTransaction);
       reclassifyWf = StubWorkflow(AIIntent.reclassifyReceipts);
+      deleteWf = StubWorkflow(AIIntent.deleteTransactions);
       orchestrator = AIOrchestrator(
         intentRouter: fakeRouter,
-        workflows: [bookkeepingWf, reclassifyWf],
+        workflows: [bookkeepingWf, reclassifyWf, deleteWf],
       );
     });
 
@@ -108,6 +115,18 @@ void main() {
 
       expect(reclassifyWf.startCalled, isTrue);
       expect(bookkeepingWf.startCalled, isFalse);
+      expect(deleteWf.startCalled, isFalse);
+      expect(result, isA<WorkflowCompleted>());
+    });
+
+    test('範圍刪除意圖分發至 DeleteTransactionsWorkflow', () async {
+      fakeRouter.mockedIntent = AIIntent.deleteTransactions;
+
+      final result = await orchestrator.handleInput('幫我刪除昨天的帳目');
+
+      expect(deleteWf.startCalled, isTrue);
+      expect(bookkeepingWf.startCalled, isFalse);
+      expect(reclassifyWf.startCalled, isFalse);
       expect(result, isA<WorkflowCompleted>());
     });
 
@@ -118,10 +137,12 @@ void main() {
 
       expect(bookkeepingWf.startCalled, isFalse);
       expect(reclassifyWf.startCalled, isFalse);
+      expect(deleteWf.startCalled, isFalse);
       expect(result, isA<WorkflowCompleted>());
       final completed = result as WorkflowCompleted;
       expect(completed.message, contains('自動智慧記帳'));
       expect(completed.message, contains('發票類別智慧矯正'));
+      expect(completed.message, contains('範圍批次刪除記帳'));
     });
   });
 }

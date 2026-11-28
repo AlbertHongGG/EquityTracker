@@ -4,6 +4,7 @@ import 'package:equity_tracker/features/ai/domain/models/workflow_step_result.da
 import 'package:equity_tracker/features/ai/domain/workflows/i_ai_workflow.dart';
 import 'package:equity_tracker/features/ai/infrastructure/agents/intent_router_agent/intent_router_agent.dart';
 import 'package:equity_tracker/features/ai/application/workflows/bookkeeping/bookkeeping_workflow.dart';
+import 'package:equity_tracker/features/ai/application/workflows/delete_transactions/delete_transactions_workflow.dart';
 import 'package:equity_tracker/features/ai/application/workflows/receipt_reclassify/receipt_reclassify_workflow.dart';
 
 class AIOrchestrator {
@@ -35,8 +36,9 @@ class AIOrchestrator {
 
     if (routerResult.intent == AIIntent.unsupported) {
       return const WorkflowCompleted(
-        message: '抱歉，我目前支援「自動智慧記帳」（例如：午餐吃排骨飯 100 元）'
-            '以及「發票類別智慧矯正」（例如：幫我把發票類別重新整理）。\n請問需要我協助您哪一項呢？',
+        message: '抱歉，我目前支援「自動智慧記帳」（例如：午餐吃排骨飯 100 元）、'
+            '「發票類別智慧矯正」（例如：幫我把發票類別重新整理）'
+            '以及「範圍批次刪除記帳」（例如：幫我刪除昨天的餐飲消費）。\n請問需要我協助您哪一項呢？',
       );
     }
 
@@ -56,12 +58,14 @@ final aiOrchestratorProvider = Provider<AIOrchestrator>((ref) {
   final intentRouter = ref.watch(intentRouterAgentProvider);
   final bookkeepingWorkflow = ref.watch(bookkeepingWorkflowProvider);
   final receiptReclassifyWorkflow = ref.watch(receiptReclassifyWorkflowProvider);
+  final deleteTransactionsWorkflow = ref.watch(deleteTransactionsWorkflowProvider);
 
   return AIOrchestrator(
     intentRouter: intentRouter,
     workflows: [
       bookkeepingWorkflow,
       receiptReclassifyWorkflow,
+      deleteTransactionsWorkflow,
     ],
   );
 });

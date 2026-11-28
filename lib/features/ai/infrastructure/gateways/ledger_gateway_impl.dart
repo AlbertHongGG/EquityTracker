@@ -11,6 +11,7 @@ import 'package:equity_tracker/features/ai/domain/entities/ai_category_ref.dart'
 import 'package:equity_tracker/features/ai/domain/entities/ai_transaction_draft.dart';
 import 'package:equity_tracker/features/ai/domain/entities/ai_transaction_summary.dart';
 import 'package:equity_tracker/features/ai/domain/entities/ai_transaction_view_item.dart';
+import 'package:equity_tracker/features/ai/domain/entities/transaction_query_criteria.dart';
 import 'package:equity_tracker/features/ai/domain/ports/i_ledger_gateway.dart';
 
 /// 領域帳本防腐閘道實作 (LedgerGatewayImpl)
@@ -69,6 +70,42 @@ class LedgerGatewayImpl implements ILedgerGateway {
   @override
   Future<List<AITransactionSummary>> getTransactionsByCategoryId(String categoryId) async {
     final txs = await _transactionRepo.getTransactionsByCategoryId(categoryId);
+    return txs
+        .where((t) => t.id != null)
+        .map((t) => AITransactionSummary(
+              id: t.id!,
+              title: t.title ?? '',
+              note: t.note,
+              amount: t.amount,
+              categoryId: t.categoryId,
+              date: t.date,
+            ))
+        .toList();
+  }
+
+  @override
+  Future<List<AITransactionSummary>> queryTransactions(
+    TransactionQueryCriteria criteria,
+  ) async {
+    // 結構防呆：拒絕無實質範圍條件（或僅有 isExpense 單一布林）的全表查詢
+    if (!criteria.hasSubstantiveFilter) {
+      return const [];
+    }
+
+    final TransactionType? type = criteria.isExpense == null
+        ? null
+        : (criteria.isExpense! ? TransactionType.expense : TransactionType.income);
+
+    final txs = await _transactionRepo.queryTransactions(
+      startDate: criteria.startDate,
+      endDate: criteria.endDate,
+      categoryIds: criteria.categoryIds,
+      minAmount: criteria.minAmount,
+      maxAmount: criteria.maxAmount,
+      keyword: criteria.keyword,
+      type: type,
+    );
+
     return txs
         .where((t) => t.id != null)
         .map((t) => AITransactionSummary(
@@ -143,6 +180,27 @@ class LedgerGatewayImpl implements ILedgerGateway {
     }
 
     // 3. 刷新交易列表快取，確保所有 UI (如首頁/趨勢/清單) 同步呈現最新分類
+    _onTransactionsChanged();
+  }
+
+  @override
+  Future<void> batchDeleteTransactions(List<int> transactionIds) async {
+    if (transactionIds.isEmpty) return;
+
+    final isNotionEnabled = _isNotionSyncEnabled();
+
+    // 1. 執行原子性批次刪除（依 Notion 同步設定自動分流軟刪除與硬刪除）
+    await _transactionRepo.batchDeleteTransactions(
+      transactionIds,
+      isNotionSyncEnabled: isNotionEnabled,
+    );
+
+    // 2. 若有開啟 Notion 同步，於背景靜默推進刪除變更
+    if (isNotionEnabled) {
+      _pushNotionPendingChanges();
+    }
+
+    // 3. 刷新交易列表快取，確保所有 UI 同步移除已刪除項目
     _onTransactionsChanged();
   }
 }

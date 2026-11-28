@@ -1,0 +1,420 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:equity_tracker/features/ai/application/workflows/delete_transactions/delete_transactions_state.dart';
+import 'package:equity_tracker/features/ai/application/workflows/delete_transactions/delete_transactions_workflow.dart';
+import 'package:equity_tracker/features/ai/domain/entities/ai_category_ref.dart';
+import 'package:equity_tracker/features/ai/domain/entities/ai_transaction_draft.dart';
+import 'package:equity_tracker/features/ai/domain/entities/ai_transaction_summary.dart';
+import 'package:equity_tracker/features/ai/domain/entities/ai_transaction_view_item.dart';
+import 'package:equity_tracker/features/ai/domain/entities/transaction_query_criteria.dart';
+import 'package:equity_tracker/features/ai/domain/models/chat_message.dart';
+import 'package:equity_tracker/features/ai/domain/models/workflow_interaction_spec.dart';
+import 'package:equity_tracker/features/ai/domain/models/workflow_step_result.dart';
+import 'package:equity_tracker/features/ai/domain/ports/i_ledger_gateway.dart';
+import 'package:equity_tracker/features/ai/infrastructure/agents/range_extraction_agent/range_extraction_agent.dart';
+import 'package:equity_tracker/features/ai/infrastructure/agents/range_extraction_agent/range_extraction_models.dart';
+import 'package:equity_tracker/features/ai/infrastructure/agents/range_revision_agent/range_revision_agent.dart';
+import 'package:equity_tracker/features/ai/infrastructure/agents/range_revision_agent/range_revision_models.dart';
+import 'package:equity_tracker/features/ai/infrastructure/providers/ai_provider.dart';
+
+class FakeAIProvider implements AIProvider {
+  @override
+  String get name => 'fake';
+
+  @override
+  Future<GenerateResponse> generate(GenerateRequest request) async =>
+      GenerateResponse(text: '{}');
+
+  @override
+  Stream<GenerateResponse> generateStream(GenerateRequest request) async* {
+    yield GenerateResponse(text: '{}');
+  }
+}
+
+class FakeRangeExtractionAgent extends RangeExtractionAgent {
+  RangeExtractionResult nextResult =
+      const RangeExtractionNeedsClarification('請指定範圍');
+  int callCount = 0;
+
+  FakeRangeExtractionAgent() : super(FakeAIProvider());
+
+  @override
+  Future<RangeExtractionResult> execute(
+    RangeExtractionInput input, {
+    void Function(String)? onChunk,
+  }) async {
+    callCount++;
+    return nextResult;
+  }
+}
+
+class FakeRangeRevisionAgent extends RangeRevisionAgent {
+  RangeRevisionDecision nextDecision =
+      const RevisionClarificationDecision('請說明要調整的範圍');
+  RangeRevisionInput? lastInput;
+  int callCount = 0;
+
+  FakeRangeRevisionAgent() : super(FakeAIProvider());
+
+  @override
+  Future<RangeRevisionDecision> execute(
+    RangeRevisionInput input, {
+    void Function(String)? onChunk,
+  }) async {
+    callCount++;
+    lastInput = input;
+    return nextDecision;
+  }
+}
+
+class FakeLedgerGateway implements ILedgerGateway {
+  List<AICategoryRef> activeCategories = const [
+    AICategoryRef(id: 'cat_food', name: '餐飲'),
+    AICategoryRef(id: 'cat_traffic', name: '交通'),
+  ];
+  List<AITransactionSummary> queryResult = [];
+  TransactionQueryCriteria? lastQueriedCriteria;
+  List<int>? lastDeletedIds;
+
+  @override
+  Future<List<AICategoryRef>> getActiveCategories({bool? isExpense}) async =>
+      activeCategories;
+
+  @override
+  Future<AICategoryRef?> findCategoryByName(String name,
+          {bool? isExpense}) async =>
+      null;
+
+  @override
+  Future<List<AITransactionSummary>> getTransactionsByCategoryId(
+          String categoryId) async =>
+      const [];
+
+  @override
+  Future<List<AITransactionSummary>> queryTransactions(
+    TransactionQueryCriteria criteria,
+  ) async {
+    lastQueriedCriteria = criteria;
+    return queryResult;
+  }
+
+  @override
+  Future<List<AITransactionViewItem>> createTransactions(
+          List<AITransactionDraft> drafts) async =>
+      const [];
+
+  @override
+  Future<void> batchUpdateCategories(
+      Map<int, String> txIdToNewCategoryId) async {}
+
+  @override
+  Future<void> batchDeleteTransactions(List<int> transactionIds) async {
+    lastDeletedIds = List<int>.from(transactionIds);
+  }
+}
+
+void main() {
+  group('DeleteTransactionsWorkflow Tests (雙專責 Agent + 確定性驗證與標籤)', () {
+    late FakeLedgerGateway gateway;
+    late FakeRangeExtractionAgent extractionAgent;
+    late FakeRangeRevisionAgent revisionAgent;
+    late DeleteTransactionsWorkflow workflow;
+
+    setUp(() {
+      gateway = FakeLedgerGateway();
+      extractionAgent = FakeRangeExtractionAgent();
+      revisionAgent = FakeRangeRevisionAgent();
+      workflow = DeleteTransactionsWorkflow(
+        ledgerGateway: gateway,
+        rangeExtractionAgent: extractionAgent,
+        rangeRevisionAgent: revisionAgent,
+        nowProvider: () => DateTime(2026, 11, 28, 18, 0),
+      );
+    });
+
+    test('首次輸入明確範圍 → 確定性格式化標題並掛起確認卡片', () async {
+      final criteria = TransactionQueryCriteria(
+        startDate: DateTime(2026, 11, 27, 0, 0, 0),
+        endDate: DateTime(2026, 11, 27, 23, 59, 59),
+      );
+      extractionAgent.nextResult = RangeExtracted(criteria);
+      gateway.queryResult = [
+        AITransactionSummary(
+          id: 10,
+          title: '便當',
+          amount: 120,
+          categoryId: 'cat_food',
+          date: DateTime(2026, 11, 27, 12, 0),
+        ),
+        AITransactionSummary(
+          id: 11,
+          title: '拿鐵',
+          amount: 80,
+          categoryId: 'cat_food',
+          date: DateTime(2026, 11, 27, 15, 0),
+        ),
+      ];
+
+      final result = await workflow.start('幫我刪除昨天的帳目');
+
+      expect(extractionAgent.callCount, 1);
+      expect(revisionAgent.callCount, 0);
+      expect(result, isA<WorkflowRequiresInput>());
+
+      final confirmState =
+          (result as WorkflowRequiresInput).suspendedState as DeleteConfirmationState;
+      expect(confirmState.confirmationMessage, '確認刪除(2026/11/27)的項目嗎?');
+      expect(confirmState.totalAmount, 200);
+      expect(confirmState.lockedTransactionIds, [10, 11]);
+      expect(confirmState.interactionSpec, isA<DestructiveConfirmationSpec>());
+    });
+
+    test('按下確認刪除按鈕 → 零 LLM 呼叫，直接刪除快照鎖定的 IDs', () async {
+      final confirmState = DeleteConfirmationState(
+        criteria: TransactionQueryCriteria(
+          startDate: DateTime(2026, 11, 27),
+          endDate: DateTime(2026, 11, 27, 23, 59, 59),
+        ),
+        rangeLabel: '2026/11/27',
+        matchedTransactions: [
+          AITransactionSummary(
+            id: 21,
+            title: '午餐',
+            amount: 150,
+            categoryId: 'cat_food',
+            date: DateTime(2026, 11, 27),
+          ),
+        ],
+      );
+
+      final result = await workflow.resume(
+        DeleteConfirmationActions.confirm,
+        confirmState,
+      );
+
+      expect(extractionAgent.callCount, 0);
+      expect(revisionAgent.callCount, 0);
+      expect(gateway.lastDeletedIds, [21]);
+      expect(result, isA<WorkflowCompleted>());
+      expect(
+        (result as WorkflowCompleted).payload,
+        isA<DeletedTransactionsAttachment>(),
+      );
+    });
+
+    test('更正範圍 (refine 疊加條件) → 純 Dart 保留原時間區間並疊加分類，重新確認後刪除新快照', () async {
+      final oldCriteria = TransactionQueryCriteria(
+        startDate: DateTime(2026, 11, 20, 0, 0, 0),
+        endDate: DateTime(2026, 11, 27, 23, 59, 59),
+      );
+      final confirmState = DeleteConfirmationState(
+        criteria: oldCriteria,
+        rangeLabel: '2026/11/20 ~ 2026/11/27',
+        matchedTransactions: [
+          AITransactionSummary(
+            id: 40,
+            title: '便當',
+            amount: 100,
+            categoryId: 'cat_food',
+            date: DateTime(2026, 11, 25),
+          ),
+          AITransactionSummary(
+            id: 41,
+            title: '高鐵',
+            amount: 1490,
+            categoryId: 'cat_traffic',
+            date: DateTime(2026, 11, 26),
+          ),
+        ],
+      );
+
+      revisionAgent.nextDecision = const RefineRangeDecision(
+        TransactionQueryPatch(categoryIds: ['cat_food']),
+      );
+      gateway.queryResult = [
+        AITransactionSummary(
+          id: 40,
+          title: '便當',
+          amount: 100,
+          categoryId: 'cat_food',
+          date: DateTime(2026, 11, 25),
+        ),
+      ];
+
+      final revisedResult = await workflow.resume('只要刪餐飲類', confirmState);
+
+      expect(revisionAgent.callCount, 1);
+      expect(gateway.lastQueriedCriteria?.startDate, oldCriteria.startDate);
+      expect(gateway.lastQueriedCriteria?.endDate, oldCriteria.endDate);
+      expect(gateway.lastQueriedCriteria?.categoryIds, ['cat_food']);
+      expect(gateway.lastDeletedIds, isNull);
+
+      final newConfirmState = (revisedResult as WorkflowRequiresInput)
+          .suspendedState as DeleteConfirmationState;
+      expect(
+        newConfirmState.confirmationMessage,
+        '確認刪除(2026/11/20 ~ 2026/11/27 的「餐飲」分類)的項目嗎?',
+      );
+      expect(newConfirmState.lockedTransactionIds, [40]);
+
+      await workflow.resume(DeleteConfirmationActions.confirm, newConfirmState);
+      expect(gateway.lastDeletedIds, [40]);
+    });
+
+    test('更正範圍 (refine 清除分類限制) → 保留原時間並清空分類', () async {
+      final oldCriteria = TransactionQueryCriteria(
+        startDate: DateTime(2026, 11, 20),
+        endDate: DateTime(2026, 11, 27, 23, 59, 59),
+        categoryIds: const ['cat_food'],
+      );
+      final confirmState = DeleteConfirmationState(
+        criteria: oldCriteria,
+        rangeLabel: '2026/11/20 ~ 2026/11/27 的「餐飲」分類',
+        matchedTransactions: [
+          AITransactionSummary(
+            id: 40,
+            title: '便當',
+            amount: 100,
+            categoryId: 'cat_food',
+            date: DateTime(2026, 11, 25),
+          ),
+        ],
+      );
+
+      revisionAgent.nextDecision = const RefineRangeDecision(
+        TransactionQueryPatch(clearCategories: true),
+      );
+      gateway.queryResult = [
+        AITransactionSummary(
+          id: 40,
+          title: '便當',
+          amount: 100,
+          categoryId: 'cat_food',
+          date: DateTime(2026, 11, 25),
+        ),
+        AITransactionSummary(
+          id: 41,
+          title: '高鐵',
+          amount: 1490,
+          categoryId: 'cat_traffic',
+          date: DateTime(2026, 11, 26),
+        ),
+      ];
+
+      final revisedResult =
+          await workflow.resume('不要限定餐飲了，整個這週都刪', confirmState);
+      final newConfirmState = (revisedResult as WorkflowRequiresInput)
+          .suspendedState as DeleteConfirmationState;
+
+      expect(gateway.lastQueriedCriteria?.categoryIds, isEmpty);
+      expect(gateway.lastQueriedCriteria?.startDate, oldCriteria.startDate);
+      expect(newConfirmState.confirmationMessage,
+          '確認刪除(2026/11/20 ~ 2026/11/27)的項目嗎?');
+    });
+
+    test('重新選取範圍 (replace) → 徹底清空舊條件並以全新條件重查', () async {
+      final confirmState = DeleteConfirmationState(
+        criteria: TransactionQueryCriteria(
+          startDate: DateTime(2026, 11, 20),
+          endDate: DateTime(2026, 11, 27, 23, 59, 59),
+          categoryIds: const ['cat_food'],
+        ),
+        rangeLabel: '2026/11/20 ~ 2026/11/27 的「餐飲」分類',
+        matchedTransactions: [
+          AITransactionSummary(
+            id: 40,
+            title: '便當',
+            amount: 100,
+            categoryId: 'cat_food',
+            date: DateTime(2026, 11, 25),
+          ),
+        ],
+      );
+
+      revisionAgent.nextDecision = const ReplaceRangeDecision(
+        TransactionQueryCriteria(keyword: '星巴克'),
+      );
+      gateway.queryResult = [
+        AITransactionSummary(
+          id: 99,
+          title: '星巴克',
+          amount: 165,
+          categoryId: 'cat_food',
+          date: DateTime(2026, 11, 28),
+        ),
+      ];
+
+      final result = await workflow.resume('不對，改成刪星巴克的', confirmState);
+      final newConfirmState = (result as WorkflowRequiresInput).suspendedState
+          as DeleteConfirmationState;
+
+      expect(gateway.lastQueriedCriteria?.startDate, isNull);
+      expect(gateway.lastQueriedCriteria?.categoryIds, isEmpty);
+      expect(gateway.lastQueriedCriteria?.keyword, '星巴克');
+      expect(newConfirmState.confirmationMessage, '確認刪除(包含「星巴克」)的項目嗎?');
+    });
+
+    test('確認階段打字說「好，刪掉」(confirm_hint) → 維持原快照不誤刪並提示按按鈕', () async {
+      final confirmState = DeleteConfirmationState(
+        criteria: TransactionQueryCriteria(startDate: DateTime(2026, 11, 27)),
+        rangeLabel: '2026/11/27 起',
+        matchedTransactions: [
+          AITransactionSummary(
+            id: 50,
+            title: '測試',
+            amount: 100,
+            categoryId: 'cat_food',
+            date: DateTime(2026, 11, 27),
+          ),
+        ],
+      );
+
+      revisionAgent.nextDecision = const ConfirmHintDecision();
+      final result = await workflow.resume('好，幫我刪掉', confirmState);
+
+      expect(gateway.lastDeletedIds, isNull);
+      expect(result, isA<WorkflowRequiresInput>());
+      final req = result as WorkflowRequiresInput;
+      expect(identical(req.suspendedState, confirmState), isTrue);
+      expect(req.promptMessage, contains('確認刪除'));
+    });
+
+    test('確認階段以自然語言取消 (CancelRevisionDecision) → 安全取消', () async {
+      final confirmState = DeleteConfirmationState(
+        criteria: TransactionQueryCriteria(startDate: DateTime(2026, 11, 27)),
+        rangeLabel: '2026/11/27 起',
+        matchedTransactions: [
+          AITransactionSummary(
+            id: 50,
+            title: '測試',
+            amount: 100,
+            categoryId: 'cat_food',
+            date: DateTime(2026, 11, 27),
+          ),
+        ],
+      );
+
+      revisionAgent.nextDecision = const CancelRevisionDecision();
+      final result = await workflow.resume('算了不要刪', confirmState);
+
+      expect(gateway.lastDeletedIds, isNull);
+      expect(result, isA<WorkflowCompleted>());
+      expect((result as WorkflowCompleted).message, contains('已取消刪除'));
+    });
+
+    test('驗證失敗（例如日期反轉或僅有 isExpense）→ 不查帳本並退回補問狀態', () async {
+      extractionAgent.nextResult = RangeExtracted(
+        TransactionQueryCriteria(
+          startDate: DateTime(2026, 11, 28),
+          endDate: DateTime(2026, 11, 20),
+        ),
+      );
+
+      final result = await workflow.start('刪除 11/28 到 11/20 的帳目');
+
+      expect(gateway.lastQueriedCriteria, isNull);
+      expect(result, isA<WorkflowRequiresInput>());
+      final state = (result as WorkflowRequiresInput).suspendedState;
+      expect(state, isA<DeleteRangeClarificationState>());
+    });
+  });
+}

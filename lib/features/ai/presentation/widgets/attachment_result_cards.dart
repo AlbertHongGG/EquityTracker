@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+import 'package:equity_tracker/features/ai/domain/entities/ai_transaction_summary.dart';
 import 'package:equity_tracker/features/ai/domain/models/chat_message.dart';
 import 'package:equity_tracker/features/transaction/data/transaction_model.dart';
 import 'package:equity_tracker/core/enums/transaction_type.dart';
@@ -21,6 +22,12 @@ class AttachmentResultCards extends StatelessWidget {
         _buildCreatedTransactions(context, items),
       CategoryCorrectionAttachment(:final items) =>
         _buildCategoryCorrections(context, items),
+      DeletedTransactionsAttachment(
+        :final rangeLabel,
+        :final items,
+        :final totalAmount,
+      ) =>
+        _buildDeletedTransactions(context, rangeLabel, items, totalAmount),
     };
   }
 
@@ -243,6 +250,117 @@ class AttachmentResultCards extends StatelessWidget {
           );
         }),
       ],
+    );
+  }
+
+  Widget _buildDeletedTransactions(
+    BuildContext context,
+    String rangeLabel,
+    List<AITransactionSummary> items,
+    int totalAmount,
+  ) {
+    const maxDisplay = 5;
+    final visibleItems = items.take(maxDisplay).toList();
+    final remainingCount = items.length - visibleItems.length;
+
+    return Padding(
+      padding: const EdgeInsets.only(top: 10.0),
+      child: Container(
+        padding: const EdgeInsets.all(12),
+        decoration: BoxDecoration(
+          color: isDark
+              ? Colors.white.withValues(alpha: 0.05)
+              : Colors.black.withValues(alpha: 0.03),
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(
+            color: Colors.redAccent.withValues(alpha: 0.25),
+          ),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Container(
+                  padding: const EdgeInsets.all(6),
+                  decoration: BoxDecoration(
+                    color: Colors.redAccent.withValues(alpha: 0.12),
+                    shape: BoxShape.circle,
+                  ),
+                  child: const Icon(
+                    Icons.delete_outline_rounded,
+                    size: 16,
+                    color: Colors.redAccent,
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    '$rangeLabel（${items.length} 筆・\$$totalAmount）',
+                    style: TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w600,
+                      color: isDark ? Colors.white : Colors.black87,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            ...visibleItems.map((item) {
+              final dateStr =
+                  '${item.date.month}/${item.date.day.toString().padLeft(2, '0')}';
+              return Padding(
+                padding: const EdgeInsets.symmetric(vertical: 3.0),
+                child: Row(
+                  children: [
+                    Text(
+                      dateStr,
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: isDark ? Colors.white38 : Colors.black38,
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        item.title.isNotEmpty ? item.title : '未命名',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 13,
+                          decoration: TextDecoration.lineThrough,
+                          color: isDark ? Colors.white54 : Colors.black54,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Text(
+                      '\$${item.amount}',
+                      style: TextStyle(
+                        fontSize: 13,
+                        fontFamily: 'Outfit',
+                        decoration: TextDecoration.lineThrough,
+                        color: isDark ? Colors.white54 : Colors.black54,
+                      ),
+                    ),
+                  ],
+                ),
+              );
+            }),
+            if (remainingCount > 0) ...[
+              const SizedBox(height: 4),
+              Text(
+                '…及其他 $remainingCount 筆已刪除項目',
+                style: TextStyle(
+                  fontSize: 12,
+                  color: isDark ? Colors.white38 : Colors.black45,
+                ),
+              ),
+            ],
+          ],
+        ),
+      ),
     );
   }
 }

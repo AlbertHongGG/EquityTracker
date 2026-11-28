@@ -29,6 +29,11 @@ enum ApiLogCategory {
     displayName: 'AI 類別矯正',
     icon: Icons.auto_fix_high_rounded,
   ),
+  aiRangeDelete(
+    key: 'ai_range_delete',
+    displayName: 'AI 範圍刪除',
+    icon: Icons.delete_sweep_rounded,
+  ),
   googleMap(
     key: 'google_map',
     displayName: '地圖搜尋',
@@ -142,6 +147,15 @@ class ApiLogTabConfig {
       emptyStateTitle: '尚無矯正日誌',
       emptyStateDescription: '尚未產生發票類別矯正紀錄',
       emptyStateIcon: Icons.auto_fix_high_outlined,
+    ),
+    ApiLogTabConfig(
+      id: 'tab_range_delete',
+      tabName: '範圍刪除',
+      tabIcon: Icons.delete_sweep_rounded,
+      category: ApiLogCategory.aiRangeDelete,
+      emptyStateTitle: '尚無刪除規劃日誌',
+      emptyStateDescription: '尚未產生範圍刪除規劃紀錄',
+      emptyStateIcon: Icons.delete_sweep_outlined,
     ),
     ApiLogTabConfig(
       id: 'tab_google_map',

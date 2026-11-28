@@ -6,6 +6,7 @@ import 'package:equity_tracker/features/transaction/data/transaction_model.dart'
 import 'package:equity_tracker/features/transaction/data/transaction_repository.dart';
 import 'package:equity_tracker/features/transaction/providers/transaction_notifier.dart';
 import 'package:equity_tracker/features/ai/domain/entities/ai_transaction_draft.dart';
+import 'package:equity_tracker/features/ai/domain/entities/transaction_query_criteria.dart';
 import 'package:equity_tracker/features/ai/infrastructure/gateways/ledger_gateway_impl.dart';
 
 class FakeCategoryRepository extends CategoryRepository {
@@ -19,10 +20,42 @@ class FakeTransactionRepository extends TransactionRepository {
   List<TransactionModel> transactions = [];
   Map<int, String> lastBatchUpdates = {};
   bool? lastMarkPendingSync;
+  List<int>? lastBatchDeletedIds;
+  bool? lastDeleteNotionEnabled;
+  bool queryTransactionsCalled = false;
 
   @override
   Future<List<TransactionModel>> getTransactionsByCategoryId(String categoryId) async {
     return transactions.where((t) => t.categoryId == categoryId).toList();
+  }
+
+  @override
+  Future<List<TransactionModel>> queryTransactions({
+    DateTime? startDate,
+    DateTime? endDate,
+    List<String> categoryIds = const [],
+    int? minAmount,
+    int? maxAmount,
+    String? keyword,
+    TransactionType? type,
+  }) async {
+    queryTransactionsCalled = true;
+    return transactions.where((t) {
+      if (startDate != null && t.date.isBefore(startDate)) return false;
+      if (endDate != null && t.date.isAfter(endDate)) return false;
+      if (categoryIds.isNotEmpty && !categoryIds.contains(t.categoryId)) {
+        return false;
+      }
+      if (minAmount != null && t.amount < minAmount) return false;
+      if (maxAmount != null && t.amount > maxAmount) return false;
+      if (keyword != null && keyword.isNotEmpty) {
+        final matchTitle = (t.title ?? '').contains(keyword);
+        final matchNote = (t.note ?? '').contains(keyword);
+        if (!matchTitle && !matchNote) return false;
+      }
+      if (type != null && t.type != type) return false;
+      return true;
+    }).toList();
   }
 
   @override
@@ -32,6 +65,15 @@ class FakeTransactionRepository extends TransactionRepository {
   }) async {
     lastBatchUpdates = txIdToNewCategoryId;
     lastMarkPendingSync = markPendingSync;
+  }
+
+  @override
+  Future<void> batchDeleteTransactions(
+    List<int> ids, {
+    required bool isNotionSyncEnabled,
+  }) async {
+    lastBatchDeletedIds = List<int>.from(ids);
+    lastDeleteNotionEnabled = isNotionSyncEnabled;
   }
 }
 
@@ -160,6 +202,64 @@ void main() {
 
       expect(fakeTxRepo.lastBatchUpdates, {201: 'drinks'});
       expect(fakeTxRepo.lastMarkPendingSync, isFalse);
+      expect(notionPushCalled, isFalse);
+      expect(transactionsChangedCalled, isTrue);
+    });
+
+    test('queryTransactions 空條件或僅有 isExpense 時防呆回傳空清單且不呼叫 Repository', () async {
+      final emptyResult = await gateway.queryTransactions(
+        const TransactionQueryCriteria(),
+      );
+      expect(emptyResult, isEmpty);
+      expect(fakeTxRepo.queryTransactionsCalled, isFalse);
+
+      final expenseOnlyResult = await gateway.queryTransactions(
+        const TransactionQueryCriteria(isExpense: true),
+      );
+      expect(expenseOnlyResult, isEmpty);
+      expect(fakeTxRepo.queryTransactionsCalled, isFalse);
+    });
+
+    test('queryTransactions 能依條件篩選並轉換為 AITransactionSummary', () async {
+      final day1 = DateTime(2026, 11, 25, 12, 0);
+      final day2 = DateTime(2026, 11, 27, 12, 0);
+      fakeTxRepo.transactions = [
+        TransactionModel(id: 1, title: '星巴克', amount: 150, categoryId: 'food', type: TransactionType.expense, date: day1, createdAt: day1),
+        TransactionModel(id: 2, title: '捷運', amount: 30, categoryId: 'traffic', type: TransactionType.expense, date: day2, createdAt: day2),
+      ];
+
+      final result = await gateway.queryTransactions(
+        TransactionQueryCriteria(
+          startDate: DateTime(2026, 11, 24),
+          endDate: DateTime(2026, 11, 26),
+          categoryIds: const ['food'],
+        ),
+      );
+
+      expect(fakeTxRepo.queryTransactionsCalled, isTrue);
+      expect(result.length, 1);
+      expect(result.first.id, 1);
+      expect(result.first.title, '星巴克');
+    });
+
+    test('batchDeleteTransactions 在開啟 Notion 同步時傳遞旗標並觸發背景推送與刷新', () async {
+      notionSyncEnabled = true;
+
+      await gateway.batchDeleteTransactions([10, 11]);
+
+      expect(fakeTxRepo.lastBatchDeletedIds, [10, 11]);
+      expect(fakeTxRepo.lastDeleteNotionEnabled, isTrue);
+      expect(notionPushCalled, isTrue);
+      expect(transactionsChangedCalled, isTrue);
+    });
+
+    test('batchDeleteTransactions 在未開啟 Notion 時不呼叫推送但觸發刷新', () async {
+      notionSyncEnabled = false;
+
+      await gateway.batchDeleteTransactions([20]);
+
+      expect(fakeTxRepo.lastBatchDeletedIds, [20]);
+      expect(fakeTxRepo.lastDeleteNotionEnabled, isFalse);
       expect(notionPushCalled, isFalse);
       expect(transactionsChangedCalled, isTrue);
     });
