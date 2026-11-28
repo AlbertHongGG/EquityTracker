@@ -13,6 +13,7 @@ import 'package:equity_tracker/features/transaction/screens/add_edit_transaction
 import 'package:equity_tracker/features/transaction/screens/add_edit_transaction/transaction_date_selector.dart';
 import 'package:equity_tracker/core/widgets/segmented_type_tab.dart';
 import 'package:equity_tracker/features/transaction/screens/add_edit_transaction/transaction_footer.dart';
+import 'package:equity_tracker/features/transaction/screens/add_edit_transaction/transaction_details_bottom_sheet.dart';
 import 'package:equity_tracker/core/widgets/inline_delete_button.dart';
 import 'package:equity_tracker/features/transaction/data/transaction_model.dart';
 import 'package:equity_tracker/features/transaction/controllers/add_edit_transaction_controller.dart';
@@ -35,10 +36,8 @@ class AddEditTransactionScreen extends ConsumerStatefulWidget {
 class _AddEditTransactionScreenState extends ConsumerState<AddEditTransactionScreen> {
   late TextEditingController _amountController;
   late TextEditingController _titleController;
-  late TextEditingController _noteController;
 
   final FocusNode _titleFocusNode = FocusNode();
-  final FocusNode _noteFocusNode = FocusNode();
   final ScrollController _suggestionsScrollController = ScrollController();
 
   @override
@@ -50,7 +49,6 @@ class _AddEditTransactionScreenState extends ConsumerState<AddEditTransactionScr
       text: t != null ? t.amount.toString() : '',
     );
     _titleController = TextEditingController(text: t?.title ?? '');
-    _noteController = TextEditingController(text: t?.note ?? '');
 
     // Removed global setState on focus change to prevent lag
 
@@ -68,9 +66,7 @@ class _AddEditTransactionScreenState extends ConsumerState<AddEditTransactionScr
   void dispose() {
     _amountController.dispose();
     _titleController.dispose();
-    _noteController.dispose();
     _titleFocusNode.dispose();
-    _noteFocusNode.dispose();
     _suggestionsScrollController.dispose();
     super.dispose();
   }
@@ -107,11 +103,24 @@ class _AddEditTransactionScreenState extends ConsumerState<AddEditTransactionScr
     );
   }
 
+  Future<void> _openDetailsSheet() async {
+    FocusScope.of(context).unfocus();
+    final currentDraft = ref.read(addEditTransactionControllerProvider).detailsDraft;
+    final updatedDraft = await TransactionDetailsBottomSheet.show(
+      context: context,
+      initialDraft: currentDraft,
+    );
+    if (updatedDraft != null && mounted) {
+      ref
+          .read(addEditTransactionControllerProvider.notifier)
+          .updateExtraDetails(updatedDraft);
+    }
+  }
+
   Future<void> _saveTransaction() async {
     final success = await ref.read(addEditTransactionControllerProvider.notifier).saveTransaction(
       titleText: _titleController.text,
       amountText: _amountController.text,
-      noteText: _noteController.text,
     );
 
     if (success && mounted) {
@@ -157,21 +166,14 @@ class _AddEditTransactionScreenState extends ConsumerState<AddEditTransactionScr
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 16.0),
                 child: Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  mainAxisAlignment: MainAxisAlignment.end,
                   children: [
-                    IconButton(
-                      icon: Icon(Icons.close, color: txtColor, size: 28),
-                      padding: EdgeInsets.zero,
-                      constraints: const BoxConstraints(),
-                      visualDensity: VisualDensity.compact,
-                      onPressed: () => Navigator.pop(context),
-                    ),
                     if (widget.transaction != null)
                       InlineDeleteButton(
                         onDelete: _deleteTransaction,
                       )
                     else
-                      const SizedBox(width: 48),
+                      const SizedBox(height: 40),
                   ],
                 ),
               ),
@@ -292,7 +294,8 @@ class _AddEditTransactionScreenState extends ConsumerState<AddEditTransactionScr
                       ),
 
                       TransactionFooter(
-                        noteController: _noteController,
+                        hasDetails: state.hasExtraDetails,
+                        onDetailsTap: _openDetailsSheet,
                         onSave: _saveTransaction,
                       ),
                     ],

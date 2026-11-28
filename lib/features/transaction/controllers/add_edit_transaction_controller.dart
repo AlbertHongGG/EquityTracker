@@ -1,5 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:equity_tracker/core/enums/transaction_type.dart';
+import 'package:equity_tracker/features/transaction/data/merchant_info.dart';
+import 'package:equity_tracker/features/transaction/data/transaction_details_draft.dart';
 import 'package:equity_tracker/features/transaction/data/transaction_model.dart';
 import 'package:equity_tracker/features/transaction/providers/transaction_notifier.dart';
 
@@ -9,6 +11,7 @@ class AddEditTransactionState {
   final int amount;
   final String title;
   final String note;
+  final MerchantInfo merchantInfo;
   final String? categoryId;
   final bool isSaving;
   final String? error;
@@ -19,10 +22,19 @@ class AddEditTransactionState {
     this.amount = 0,
     this.title = '',
     this.note = '',
+    this.merchantInfo = const MerchantInfo.empty(),
     this.categoryId,
     this.isSaving = false,
     this.error,
   });
+
+  bool get hasExtraDetails =>
+      note.trim().isNotEmpty || merchantInfo.isNotEmpty;
+
+  TransactionDetailsDraft get detailsDraft => TransactionDetailsDraft(
+        note: note,
+        merchantInfo: merchantInfo,
+      );
 
   AddEditTransactionState copyWith({
     TransactionType? type,
@@ -30,6 +42,7 @@ class AddEditTransactionState {
     int? amount,
     String? title,
     String? note,
+    MerchantInfo? merchantInfo,
     String? categoryId,
     bool? isSaving,
     String? error,
@@ -40,6 +53,7 @@ class AddEditTransactionState {
       amount: amount ?? this.amount,
       title: title ?? this.title,
       note: note ?? this.note,
+      merchantInfo: merchantInfo ?? this.merchantInfo,
       categoryId: categoryId ?? this.categoryId,
       isSaving: isSaving ?? this.isSaving,
       error: error,
@@ -67,6 +81,7 @@ class AddEditTransactionController extends Notifier<AddEditTransactionState> {
         amount: transaction.amount,
         title: transaction.title ?? '',
         note: transaction.note ?? '',
+        merchantInfo: transaction.merchantInfo,
         categoryId: transaction.categoryId,
       );
     } else if (initialDate != null) {
@@ -105,11 +120,18 @@ class AddEditTransactionController extends Notifier<AddEditTransactionState> {
     state = state.copyWith(categoryId: categoryId);
   }
 
+  void updateExtraDetails(TransactionDetailsDraft draft) {
+    final normalized = draft.normalized;
+    state = state.copyWith(
+      note: normalized.note,
+      merchantInfo: normalized.merchantInfo,
+    );
+  }
+
   // Returns true if save was successful
   Future<bool> saveTransaction({
     required String titleText,
     required String amountText,
-    required String noteText,
   }) async {
     if (state.isSaving) return false;
 
@@ -125,6 +147,7 @@ class AddEditTransactionController extends Notifier<AddEditTransactionState> {
 
     state = state.copyWith(isSaving: true, error: null);
 
+    final trimmedNote = state.note.trim();
     final newTx = TransactionModel(
       id: _transaction?.id,
       notionId: _transaction?.notionId,
@@ -134,7 +157,8 @@ class AddEditTransactionController extends Notifier<AddEditTransactionState> {
       categoryId: state.categoryId!,
       date: state.date,
       createdAt: _transaction?.createdAt ?? DateTime.now(),
-      note: noteText,
+      note: trimmedNote.isNotEmpty ? trimmedNote : null,
+      merchantInfo: state.merchantInfo.normalized,
     );
 
     try {

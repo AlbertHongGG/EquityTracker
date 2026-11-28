@@ -1,5 +1,6 @@
-import 'package:equity_tracker/core/enums/transaction_type.dart';
+import 'package:equity_tracker/core/enums/transaction_type.dart';
 import 'package:equity_tracker/core/enums/sync_status.dart';
+import 'package:equity_tracker/features/transaction/data/merchant_info.dart';
 
 class TransactionModel {
   final int? id;
@@ -11,6 +12,7 @@ class TransactionModel {
   final DateTime date;
   final DateTime createdAt;
   final String? note;
+  final MerchantInfo merchantInfo;
   final SyncStatus syncStatus;
 
   const TransactionModel({
@@ -23,6 +25,7 @@ class TransactionModel {
     required this.date,
     required this.createdAt,
     this.note,
+    this.merchantInfo = const MerchantInfo.empty(),
     this.syncStatus = SyncStatus.synced,
   });
 
@@ -36,6 +39,7 @@ class TransactionModel {
     DateTime? date,
     DateTime? createdAt,
     String? note,
+    MerchantInfo? merchantInfo,
     SyncStatus? syncStatus,
   }) {
     return TransactionModel(
@@ -48,6 +52,7 @@ class TransactionModel {
       date: date ?? this.date,
       createdAt: createdAt ?? this.createdAt,
       note: note ?? this.note,
+      merchantInfo: merchantInfo ?? this.merchantInfo,
       syncStatus: syncStatus ?? this.syncStatus,
     );
   }
@@ -63,8 +68,9 @@ class TransactionModel {
       date: DateTime.parse(map['date']),
       createdAt: DateTime.parse(map['createdAt']),
       note: map['note'],
-      syncStatus: map['syncStatus'] != null 
-          ? SyncStatus.values.byName(map['syncStatus']) 
+      merchantInfo: MerchantInfo.fromMap(map),
+      syncStatus: map['syncStatus'] != null
+          ? SyncStatus.values.byName(map['syncStatus'])
           : SyncStatus.synced,
     );
   }
@@ -80,6 +86,7 @@ class TransactionModel {
       'date': date.toIso8601String(),
       'createdAt': createdAt.toIso8601String(),
       'note': note,
+      ...merchantInfo.toMap(),
       'syncStatus': syncStatus.name,
     };
   }
