@@ -163,22 +163,38 @@ class TransactionRepository {
   }) async {
     if (txIdToCategoryId.isEmpty) return;
     final db = await _dbHelper.database;
-    final batch = db.batch();
-    for (final entry in txIdToCategoryId.entries) {
-      final updateData = <String, dynamic>{
-        'categoryId': entry.value,
-      };
-      if (markPendingSync) {
-        updateData['syncStatus'] = SyncStatus.pendingUpdate.name;
+    await db.transaction((txn) async {
+      for (final entry in txIdToCategoryId.entries) {
+        if (markPendingSync) {
+          // 保留尚未上雲的 pendingCreate 狀態，避免誤改為 pendingUpdate
+          await txn.rawUpdate(
+            '''
+            UPDATE transactions
+            SET categoryId = ?,
+                syncVersion = syncVersion + 1,
+                syncStatus = CASE
+                  WHEN syncStatus = ? THEN ?
+                  ELSE ?
+                END
+            WHERE id = ? AND syncStatus != ?
+            ''',
+            [
+              entry.value,
+              SyncStatus.pendingCreate.name,
+              SyncStatus.pendingCreate.name,
+              SyncStatus.pendingUpdate.name,
+              entry.key,
+              SyncStatus.pendingDelete.name,
+            ],
+          );
+        } else {
+          await txn.rawUpdate(
+            'UPDATE transactions SET categoryId = ?, syncVersion = syncVersion + 1 WHERE id = ? AND syncStatus != ?',
+            [entry.value, entry.key, SyncStatus.pendingDelete.name],
+          );
+        }
       }
-      batch.update(
-        'transactions',
-        updateData,
-        where: 'id = ?',
-        whereArgs: [entry.key],
-      );
-    }
-    await batch.commit(noResult: true);
+    });
   }
 
   Future<int> getTotalAmountByType(TransactionType type) async {
@@ -198,12 +214,41 @@ class TransactionRepository {
     return await db.insert('transactions', transaction.toMap(), conflictAlgorithm: ConflictAlgorithm.replace);
   }
 
+  /// 單一 ACID 交易批次寫入多筆帳務，統一處理 Notion 同步狀態並回傳含真實 ID 之實體清單
+  Future<List<TransactionModel>> batchInsertTransactions(
+    List<TransactionModel> transactions, {
+    required bool isNotionSyncEnabled,
+  }) async {
+    if (transactions.isEmpty) return const [];
+    final db = await _dbHelper.database;
+    final targetStatus =
+        isNotionSyncEnabled ? SyncStatus.pendingCreate : SyncStatus.synced;
+
+    return await db.transaction((txn) async {
+      final inserted = <TransactionModel>[];
+      for (final tx in transactions) {
+        final toInsert = tx.copyWith(
+          syncStatus: targetStatus,
+          syncVersion: 0,
+        );
+        final id = await txn.insert(
+          'transactions',
+          toInsert.toMap(),
+          conflictAlgorithm: ConflictAlgorithm.replace,
+        );
+        inserted.add(toInsert.copyWith(id: id));
+      }
+      return inserted;
+    });
+  }
+
   Future<List<TransactionModel>> getPendingTransactions() async {
     final db = await _dbHelper.database;
     final List<Map<String, dynamic>> maps = await db.query(
       'transactions',
       where: 'syncStatus != ?',
       whereArgs: [SyncStatus.synced.name],
+      orderBy: 'id ASC',
     );
     return List.generate(maps.length, (i) => TransactionModel.fromMap(maps[i]));
   }
@@ -228,9 +273,152 @@ class TransactionRepository {
     return List.generate(maps.length, (i) => TransactionModel.fromMap(maps[i]));
   }
 
-  Future<int> updateTransaction(TransactionModel transaction) async {
+  /// 更新使用者編輯之業務欄位，原子遞增 syncVersion 並保護尚未上雲的 pendingCreate 狀態
+  Future<int> updateTransaction(
+    TransactionModel transaction, {
+    required bool isNotionSyncEnabled,
+  }) async {
+    if (transaction.id == null) return 0;
     final db = await _dbHelper.database;
-    return await db.update('transactions', transaction.toMap(), where: 'id = ?', whereArgs: [transaction.id]);
+    final merchantMap = transaction.merchantInfo.toMap();
+
+    if (isNotionSyncEnabled) {
+      return await db.rawUpdate(
+        '''
+        UPDATE transactions
+        SET title = ?,
+            type = ?,
+            amount = ?,
+            categoryId = ?,
+            date = ?,
+            note = ?,
+            merchantName = ?,
+            taxId = ?,
+            address = ?,
+            syncVersion = syncVersion + 1,
+            syncStatus = CASE
+              WHEN syncStatus = ? THEN ?
+              ELSE ?
+            END
+        WHERE id = ? AND syncStatus != ?
+        ''',
+        [
+          transaction.title,
+          transaction.type.name,
+          transaction.amount,
+          transaction.categoryId,
+          transaction.date.toIso8601String(),
+          transaction.note,
+          merchantMap['merchantName'],
+          merchantMap['taxId'],
+          merchantMap['address'],
+          SyncStatus.pendingCreate.name,
+          SyncStatus.pendingCreate.name,
+          SyncStatus.pendingUpdate.name,
+          transaction.id,
+          SyncStatus.pendingDelete.name,
+        ],
+      );
+    }
+
+    return await db.rawUpdate(
+      '''
+      UPDATE transactions
+      SET title = ?,
+          type = ?,
+          amount = ?,
+          categoryId = ?,
+          date = ?,
+          note = ?,
+          merchantName = ?,
+          taxId = ?,
+          address = ?,
+          syncVersion = syncVersion + 1
+      WHERE id = ? AND syncStatus != ?
+      ''',
+      [
+        transaction.title,
+        transaction.type.name,
+        transaction.amount,
+        transaction.categoryId,
+        transaction.date.toIso8601String(),
+        transaction.note,
+        merchantMap['merchantName'],
+        merchantMap['taxId'],
+        merchantMap['address'],
+        transaction.id,
+        SyncStatus.pendingDelete.name,
+      ],
+    );
+  }
+
+  /// 原子性標記遠端建立成功：寫入 notionId，僅於狀態未在途變更時轉為 synced
+  Future<int> markCreatedOnRemote({
+    required int id,
+    required String notionId,
+  }) async {
+    final db = await _dbHelper.database;
+    return await db.rawUpdate(
+      '''
+      UPDATE transactions
+      SET notionId = ?,
+          syncStatus = CASE
+            WHEN syncStatus = ? THEN ?
+            ELSE syncStatus
+          END
+      WHERE id = ?
+      ''',
+      [
+        notionId,
+        SyncStatus.pendingCreate.name,
+        SyncStatus.synced.name,
+        id,
+      ],
+    );
+  }
+
+  /// 原子性標記遠端更新成功（樂觀鎖）：僅於 syncVersion 相符時轉為 synced，防止 Lost Update
+  Future<int> markUpdatedOnRemote({
+    required int id,
+    required int expectedSyncVersion,
+  }) async {
+    final db = await _dbHelper.database;
+    return await db.rawUpdate(
+      '''
+      UPDATE transactions
+      SET syncStatus = ?
+      WHERE id = ? AND syncStatus = ? AND syncVersion = ?
+      ''',
+      [
+        SyncStatus.synced.name,
+        id,
+        SyncStatus.pendingUpdate.name,
+        expectedSyncVersion,
+      ],
+    );
+  }
+
+  /// 原子性完成遠端刪除後的本地清除
+  Future<int> finalizeRemoteDelete(int id) async {
+    final db = await _dbHelper.database;
+    return await db.delete(
+      'transactions',
+      where: 'id = ? AND syncStatus = ?',
+      whereArgs: [id, SyncStatus.pendingDelete.name],
+    );
+  }
+
+  /// 首次連線 Notion 時，原子標記所有尚未綁定 notionId 且為 synced 的本地交易待上傳
+  Future<int> markUnsyncedAsPendingCreate() async {
+    final db = await _dbHelper.database;
+    return await db.rawUpdate(
+      '''
+      UPDATE transactions
+      SET syncStatus = ?
+      WHERE (notionId IS NULL OR notionId = '') AND syncStatus = ?
+      ''',
+      [SyncStatus.pendingCreate.name, SyncStatus.synced.name],
+    );
   }
 
   Future<int> deleteTransaction(int id) async {

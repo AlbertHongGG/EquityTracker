@@ -21,7 +21,7 @@ class DatabaseHelper {
     String path = join(await getDatabasesPath(), 'equity_tracker.db');
     final db = await openDatabase(
       path,
-      version: 5,
+      version: 6,
       onCreate: _onCreate,
       onUpgrade: _onUpgrade,
     );
@@ -45,6 +45,9 @@ class DatabaseHelper {
       await db.execute('ALTER TABLE recurring_transactions ADD COLUMN merchantName TEXT');
       await db.execute('ALTER TABLE recurring_transactions ADD COLUMN taxId TEXT');
       await db.execute('ALTER TABLE recurring_transactions ADD COLUMN address TEXT');
+    }
+    if (oldVersion < 6) {
+      await db.execute('ALTER TABLE transactions ADD COLUMN syncVersion INTEGER NOT NULL DEFAULT 0');
     }
   }
 
@@ -81,6 +84,7 @@ class DatabaseHelper {
         taxId TEXT,
         address TEXT,
         syncStatus TEXT DEFAULT "synced",
+        syncVersion INTEGER NOT NULL DEFAULT 0,
         FOREIGN KEY(categoryId) REFERENCES categories(id)
       )
     ''');

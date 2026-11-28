@@ -1,5 +1,6 @@
 // No flutter/foundation.dart
 import 'package:equity_tracker/core/enums/transaction_type.dart';
+import 'package:equity_tracker/features/notion_sync/data/notion_date_codec.dart';
 import 'package:equity_tracker/features/transaction/data/transaction_model.dart';
 import 'package:equity_tracker/features/category/data/category_model.dart';
 
@@ -47,7 +48,7 @@ class NotionTransactionMapper {
     DateTime date = DateTime.now();
     final dateProp = props['時間']?['date']?['start'];
     if (dateProp != null) {
-      date = DateTime.parse(dateProp.toString()).toLocal();
+      date = NotionDateCodec.parseNotionDateToLocal(dateProp.toString());
     } else {
       throw const FormatException('Missing date field (時間)');
     }

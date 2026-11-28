@@ -6,6 +6,8 @@ import 'package:equity_tracker/features/transaction/providers/transaction_notifi
 import 'package:equity_tracker/features/transaction/domain/process_recurring_transactions_usecase.dart';
 import 'package:equity_tracker/features/transaction/data/recurring_transaction_model.dart';
 import 'package:equity_tracker/core/notifications/providers/notification_providers.dart';
+import 'package:equity_tracker/features/notion_sync/controllers/notion_config_controller.dart';
+import 'package:equity_tracker/features/notion_sync/services/notion_sync_service.dart';
 
 
 final processRecurringTransactionsUseCaseProvider = Provider<ProcessRecurringTransactionsUseCase>((ref) {
@@ -59,8 +61,14 @@ class RecurringTransactionListNotifier extends AsyncNotifier<List<RecurringTrans
     if (_isProcessing) return;
     _isProcessing = true;
     try {
-      final generated = await ref.read(processRecurringTransactionsUseCaseProvider).execute();
+      final isNotionEnabled = ref.read(notionConfigControllerProvider).isEnabled;
+      final generated = await ref
+          .read(processRecurringTransactionsUseCaseProvider)
+          .execute(isNotionSyncEnabled: isNotionEnabled);
       if (generated.isNotEmpty) {
+        if (isNotionEnabled) {
+          ref.read(notionSyncServiceProvider).schedulePush();
+        }
         ref.invalidate(transactionListProvider);
         final list = await _fetchExistingRecurringTransactions();
         state = AsyncValue.data(list);

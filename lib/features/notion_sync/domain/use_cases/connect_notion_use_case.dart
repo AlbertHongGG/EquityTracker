@@ -1,8 +1,8 @@
+import 'dart:async';
 import 'package:equity_tracker/features/notion_sync/domain/sync_state_repository.dart';
 import 'package:equity_tracker/features/notion_sync/data/notion_api_client.dart';
 import 'package:equity_tracker/features/notion_sync/services/notion_sync_service.dart';
 import 'package:equity_tracker/features/transaction/data/transaction_repository.dart';
-import 'package:equity_tracker/core/enums/sync_status.dart';
 
 class ConnectNotionUseCase {
   final ISyncStateRepository _syncStateRepository;
@@ -35,17 +35,10 @@ class ConnectNotionUseCase {
     await _syncStateRepository.setIsEnabled(true);
 
     // 3. Mark existing local transactions for sync if they don't have a Notion ID
-    final unsynced = await _transactionRepository.getTransactionsWithoutNotionId();
-    for (var tx in unsynced) {
-      if (tx.syncStatus == SyncStatus.synced) {
-        await _transactionRepository.updateTransaction(
-          tx.copyWith(syncStatus: SyncStatus.pendingCreate),
-        );
-      }
-    }
+    await _transactionRepository.markUnsyncedAsPendingCreate();
 
-    // 4. Trigger background bidirectional sync asynchronously so it doesn't block verification
+    // 4. Trigger background bidirectional sync asynchronously via serialized coordinator
     // Passing silent: false so the UI shows the progress bar for the initial massive sync.
-    Future.microtask(() => _notionSyncService.syncFromNotion(silent: false));
+    unawaited(_notionSyncService.syncFromNotion(silent: false));
   }
 }

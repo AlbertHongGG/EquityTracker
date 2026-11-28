@@ -2,7 +2,6 @@ import 'package:equity_tracker/core/enums/transaction_type.dart';
 import 'package:equity_tracker/features/category/data/category_repository.dart';
 import 'package:equity_tracker/features/transaction/data/transaction_repository.dart';
 import 'package:equity_tracker/features/transaction/data/transaction_model.dart';
-import 'package:equity_tracker/features/transaction/providers/transaction_notifier.dart';
 import 'package:equity_tracker/features/ai/domain/entities/ai_category_ref.dart';
 import 'package:equity_tracker/features/ai/domain/entities/ai_transaction_draft.dart';
 import 'package:equity_tracker/features/ai/domain/entities/ai_transaction_summary.dart';
@@ -13,28 +12,25 @@ import 'package:equity_tracker/features/ai/domain/ports/i_ledger_gateway.dart';
 /// 領域帳本防腐閘道實作 (LedgerGatewayImpl)
 ///
 /// 遵循 Clean Architecture 與依賴注入 (DI) 原則：
-/// 1. 不持有任何狀態管理框架內部的 Ref 物件，為純粹的領域適配器。
-/// 2. 所有資料庫存取、狀態變更皆透過明確建構子參數注入。
+/// 1. 不持有任何狀態管理框架內部的 Ref 或 UI Notifier，為純粹的領域適配器。
+/// 2. 所有批次寫入皆走 Repository 單一 ACID 事務，完成後統一觸發一次 Notion 排程推播與 UI 刷新。
 class LedgerGatewayImpl implements ILedgerGateway {
   final CategoryRepository _categoryRepo;
   final TransactionRepository _transactionRepo;
-  final TransactionList _transactionList;
   final bool Function() _isNotionSyncEnabled;
-  final void Function() _pushNotionPendingChanges;
+  final void Function() _scheduleNotionPush;
   final void Function() _onTransactionsChanged;
 
   LedgerGatewayImpl({
     required CategoryRepository categoryRepo,
     required TransactionRepository transactionRepo,
-    required TransactionList transactionList,
     required bool Function() isNotionSyncEnabled,
-    required void Function() pushNotionPendingChanges,
+    required void Function() scheduleNotionPush,
     required void Function() onTransactionsChanged,
   })  : _categoryRepo = categoryRepo,
         _transactionRepo = transactionRepo,
-        _transactionList = transactionList,
         _isNotionSyncEnabled = isNotionSyncEnabled,
-        _pushNotionPendingChanges = pushNotionPendingChanges,
+        _scheduleNotionPush = scheduleNotionPush,
         _onTransactionsChanged = onTransactionsChanged;
 
   @override
@@ -117,7 +113,8 @@ class LedgerGatewayImpl implements ILedgerGateway {
 
   @override
   Future<List<AITransactionViewItem>> createTransactions(List<AITransactionDraft> drafts) async {
-    final List<AITransactionViewItem> createdItems = [];
+    final modelsToInsert = <TransactionModel>[];
+    final now = DateTime.now();
 
     for (final draft in drafts) {
       if (draft.price == null || draft.item == null) continue;
@@ -127,36 +124,51 @@ class LedgerGatewayImpl implements ILedgerGateway {
           : draft.item!;
       final note = draft.item!;
 
-      DateTime txDate = DateTime.now();
+      DateTime txDate = now;
       if (draft.date != null && draft.date!.isNotEmpty) {
-        txDate = DateTime.tryParse(draft.date!) ?? DateTime.now();
+        txDate = DateTime.tryParse(draft.date!) ?? now;
       }
 
-      final tx = TransactionModel(
+      modelsToInsert.add(TransactionModel(
         title: title,
         amount: draft.price!,
         categoryId: draft.categoryId ?? 'other',
         type: draft.isExpense ? TransactionType.expense : TransactionType.income,
         date: txDate,
-        createdAt: DateTime.now(),
+        createdAt: now,
         note: note,
-      );
-
-      // 呼叫 Notifier 新增並取得含真實資料庫 ID 的實體
-      final savedTx = await _transactionList.addTransaction(tx);
-
-      createdItems.add(AITransactionViewItem(
-        id: savedTx.id,
-        title: title,
-        note: note,
-        amount: savedTx.amount,
-        categoryId: savedTx.categoryId,
-        date: txDate,
-        isExpense: draft.isExpense,
       ));
     }
 
-    return createdItems;
+    if (modelsToInsert.isEmpty) return const [];
+
+    final isNotionEnabled = _isNotionSyncEnabled();
+
+    // 1. 單一 ACID 事務批次寫入全部帳務
+    final savedTransactions = await _transactionRepo.batchInsertTransactions(
+      modelsToInsert,
+      isNotionSyncEnabled: isNotionEnabled,
+    );
+
+    // 2. 若有開啟 Notion 同步，統一排程一次序列化推播
+    if (isNotionEnabled) {
+      _scheduleNotionPush();
+    }
+
+    // 3. 統一刷新一次 UI 快取
+    _onTransactionsChanged();
+
+    return savedTransactions
+        .map((saved) => AITransactionViewItem(
+              id: saved.id,
+              title: saved.title ?? '',
+              note: saved.note,
+              amount: saved.amount,
+              categoryId: saved.categoryId,
+              date: saved.date,
+              isExpense: saved.type == TransactionType.expense,
+            ))
+        .toList();
   }
 
   @override
@@ -165,15 +177,15 @@ class LedgerGatewayImpl implements ILedgerGateway {
 
     final isNotionEnabled = _isNotionSyncEnabled();
 
-    // 1. 執行 SQLite Batch 批次更新
+    // 1. 執行 SQLite 原子批次更新
     await _transactionRepo.batchUpdateTransactionsCategory(
       txIdToNewCategoryId,
       markPendingSync: isNotionEnabled,
     );
 
-    // 2. 若有開啟 Notion 同步，於背景靜默推進變更
+    // 2. 若有開啟 Notion 同步，統一排程一次序列化推播
     if (isNotionEnabled) {
-      _pushNotionPendingChanges();
+      _scheduleNotionPush();
     }
 
     // 3. 刷新交易列表快取，確保所有 UI (如首頁/趨勢/清單) 同步呈現最新分類
@@ -192,9 +204,9 @@ class LedgerGatewayImpl implements ILedgerGateway {
       isNotionSyncEnabled: isNotionEnabled,
     );
 
-    // 2. 若有開啟 Notion 同步，於背景靜默推進刪除變更
+    // 2. 若有開啟 Notion 同步，統一排程一次序列化推播
     if (isNotionEnabled) {
-      _pushNotionPendingChanges();
+      _scheduleNotionPush();
     }
 
     // 3. 刷新交易列表快取，確保所有 UI 同步移除已刪除項目

@@ -71,12 +71,10 @@ class NotificationAutoBookkeepingService {
         // 原生管線已直接寫入 SQLite，在此通知 Riverpod 刷新畫面
         _ref.invalidate(transactionListProvider);
         
-        // 若啟用 Notion 同步，非同步推播更新
+        // 若啟用 Notion 同步，排程序列化背景推播
         final notionConfig = _ref.read(notionConfigControllerProvider);
         if (notionConfig.isEnabled) {
-          Future.microtask(() {
-            _ref.read(notionSyncServiceProvider).pushPendingChanges(silent: true);
-          });
+          _ref.read(notionSyncServiceProvider).schedulePush();
         }
         break;
 

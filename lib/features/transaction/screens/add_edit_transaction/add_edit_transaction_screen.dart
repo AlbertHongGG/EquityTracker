@@ -41,7 +41,6 @@ class _AddEditTransactionScreenState extends ConsumerState<AddEditTransactionScr
   final ScrollController _suggestionsScrollController = ScrollController();
 
   SaveButtonStatus _saveStatus = SaveButtonStatus.idle;
-  int _detailsVersion = 0;
 
   @override
   void initState() {
@@ -117,7 +116,6 @@ class _AddEditTransactionScreenState extends ConsumerState<AddEditTransactionScr
       ref
           .read(addEditTransactionControllerProvider.notifier)
           .updateExtraDetails(updatedDraft);
-      setState(() => _detailsVersion++);
     }
   }
 
@@ -346,8 +344,6 @@ class _AddEditTransactionScreenState extends ConsumerState<AddEditTransactionScr
                               right: 24,
                               bottom: 16,
                               child: TransactionFooter(
-                                hasDetails: state.hasExtraDetails,
-                                detailsVersion: _detailsVersion,
                                 saveStatus: _saveStatus,
                                 onDetailsTap: _openDetailsSheet,
                                 onSave: _saveTransaction,

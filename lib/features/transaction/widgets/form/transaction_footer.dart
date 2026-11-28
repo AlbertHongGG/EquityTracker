@@ -7,16 +7,12 @@ import 'package:equity_tracker/features/transaction/widgets/form/save_button_sta
 /// 懸浮膠囊島底部操作列 (TransactionFooter)
 /// 僅負責膠囊底座外觀與左右排列，內部包含無邊框 [DetailIconButton] 與 [AnimatedSaveButton]。
 class TransactionFooter extends StatelessWidget {
-  final bool hasDetails;
-  final int detailsVersion;
   final SaveButtonStatus saveStatus;
   final VoidCallback onDetailsTap;
   final VoidCallback onSave;
 
   const TransactionFooter({
     super.key,
-    required this.hasDetails,
-    this.detailsVersion = 0,
     this.saveStatus = SaveButtonStatus.idle,
     required this.onDetailsTap,
     required this.onSave,
@@ -47,11 +43,7 @@ class TransactionFooter extends StatelessWidget {
       ),
       child: Row(
         children: [
-          DetailIconButton(
-            hasDetails: hasDetails,
-            detailsVersion: detailsVersion,
-            onPressed: onDetailsTap,
-          ),
+          DetailIconButton(onPressed: onDetailsTap),
           const SizedBox(width: 8),
           Expanded(
             child: AnimatedSaveButton(

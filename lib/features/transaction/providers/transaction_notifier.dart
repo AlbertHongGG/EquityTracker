@@ -112,9 +112,7 @@ class TransactionList extends AsyncNotifier<List<TransactionModel>> {
       final transactionWithId = toInsert.copyWith(id: insertedId);
 
       if (config.isEnabled) {
-        Future.microtask(() {
-          ref.read(notionSyncServiceProvider).pushPendingChanges(silent: true);
-        });
+        ref.read(notionSyncServiceProvider).schedulePush();
       }
       
       // Quietly reload data for consistency, without invalidating the whole provider
@@ -130,7 +128,7 @@ class TransactionList extends AsyncNotifier<List<TransactionModel>> {
   Future<void> updateTransaction(TransactionModel transaction) async {
     final config = ref.read(notionConfigControllerProvider);
     var toUpdate = transaction;
-    if (config.isEnabled) {
+    if (config.isEnabled && transaction.syncStatus != SyncStatus.pendingCreate) {
       toUpdate = toUpdate.copyWith(syncStatus: SyncStatus.pendingUpdate);
     }
 
@@ -146,19 +144,20 @@ class TransactionList extends AsyncNotifier<List<TransactionModel>> {
         }
       }
 
-      await ref.read(transactionRepositoryProvider).updateTransaction(toUpdate);
+      await ref.read(transactionRepositoryProvider).updateTransaction(
+            toUpdate,
+            isNotionSyncEnabled: config.isEnabled,
+          );
       
       if (config.isEnabled) {
-        Future.microtask(() {
-          ref.read(notionSyncServiceProvider).pushPendingChanges(silent: true);
-        });
+        ref.read(notionSyncServiceProvider).schedulePush();
       }
       
       // Quietly reload data for consistency
       final freshList = await ref.read(transactionRepositoryProvider).getTransactionsByMonth(ref.read(selectedMonthProvider));
       state = AsyncData(freshList);
     } catch (e) {
-      debugPrint('Update Transaction Error: \$e');
+      debugPrint('Update Transaction Error: $e');
       rethrow;
     }
   }
@@ -181,9 +180,7 @@ class TransactionList extends AsyncNotifier<List<TransactionModel>> {
           );
 
       if (config.isEnabled && notionId != null && notionId.isNotEmpty) {
-        Future.microtask(() {
-          ref.read(notionSyncServiceProvider).pushPendingChanges(silent: true);
-        });
+        ref.read(notionSyncServiceProvider).schedulePush();
       }
       
       // Quietly reload data for consistency

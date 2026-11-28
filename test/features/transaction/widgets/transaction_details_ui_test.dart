@@ -9,7 +9,7 @@ import 'package:equity_tracker/features/transaction/widgets/form/transaction_foo
 
 void main() {
   group('TransactionFooter (Floating Action Island)', () {
-    testWidgets('renders icon-only details button and icon-only save button without text',
+    testWidgets('renders icon-only details button and icon-only save button without text or state badge',
         (tester) async {
       bool detailsTapped = false;
       bool saved = false;
@@ -18,7 +18,6 @@ void main() {
         MaterialApp(
           home: Scaffold(
             body: TransactionFooter(
-              hasDetails: false,
               onDetailsTap: () => detailsTapped = true,
               onSave: () => saved = true,
             ),
@@ -30,6 +29,7 @@ void main() {
       expect(find.byIcon(Icons.check_rounded), findsOneWidget);
       expect(find.text('Save'), findsNothing);
       expect(find.text('明細'), findsNothing);
+      expect(find.byType(AnimatedScale), findsNothing);
 
       await tester.tap(find.byIcon(Icons.receipt_long_outlined));
       await tester.pumpAndSettle();
@@ -38,40 +38,6 @@ void main() {
       await tester.tap(find.byIcon(Icons.check_rounded));
       await tester.pumpAndSettle();
       expect(saved, isTrue);
-    });
-
-    testWidgets('animates indicator dot scale based on hasDetails', (tester) async {
-      await tester.pumpWidget(
-        MaterialApp(
-          home: Scaffold(
-            body: TransactionFooter(
-              hasDetails: false,
-              onDetailsTap: () {},
-              onSave: () {},
-            ),
-          ),
-        ),
-      );
-
-      final dotFinder = find.byType(AnimatedScale);
-      expect(dotFinder, findsOneWidget);
-      expect(tester.widget<AnimatedScale>(dotFinder).scale, 0.0);
-
-      await tester.pumpWidget(
-        MaterialApp(
-          home: Scaffold(
-            body: TransactionFooter(
-              hasDetails: true,
-              detailsVersion: 1,
-              onDetailsTap: () {},
-              onSave: () {},
-            ),
-          ),
-        ),
-      );
-      await tester.pumpAndSettle();
-
-      expect(tester.widget<AnimatedScale>(dotFinder).scale, 1.0);
     });
   });
 

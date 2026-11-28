@@ -48,13 +48,10 @@ final ledgerGatewayProvider = Provider<ILedgerGateway>((ref) {
   return LedgerGatewayImpl(
     categoryRepo: ref.watch(categoryRepositoryProvider),
     transactionRepo: ref.watch(transactionRepositoryProvider),
-    transactionList: ref.watch(transactionNotifierProvider.notifier),
     isNotionSyncEnabled: () =>
         ref.read(notionConfigControllerProvider).isEnabled,
-    pushNotionPendingChanges: () {
-      Future.microtask(() {
-        ref.read(notionSyncServiceProvider).pushPendingChanges(silent: true);
-      });
+    scheduleNotionPush: () {
+      ref.read(notionSyncServiceProvider).schedulePush();
     },
     onTransactionsChanged: () {
       ref.invalidate(transactionListProvider);

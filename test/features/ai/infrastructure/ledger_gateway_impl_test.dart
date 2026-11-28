@@ -1,10 +1,10 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:equity_tracker/core/enums/sync_status.dart';
 import 'package:equity_tracker/core/enums/transaction_type.dart';
 import 'package:equity_tracker/features/category/data/category_model.dart';
 import 'package:equity_tracker/features/category/data/category_repository.dart';
 import 'package:equity_tracker/features/transaction/data/transaction_model.dart';
 import 'package:equity_tracker/features/transaction/data/transaction_repository.dart';
-import 'package:equity_tracker/features/transaction/providers/transaction_notifier.dart';
 import 'package:equity_tracker/features/ai/domain/entities/ai_transaction_draft.dart';
 import 'package:equity_tracker/features/ai/domain/entities/transaction_query_criteria.dart';
 import 'package:equity_tracker/features/ai/infrastructure/gateways/ledger_gateway_impl.dart';
@@ -18,6 +18,11 @@ class FakeCategoryRepository extends CategoryRepository {
 
 class FakeTransactionRepository extends TransactionRepository {
   List<TransactionModel> transactions = [];
+  List<TransactionModel> lastBatchInserted = [];
+  bool? lastBatchInsertNotionEnabled;
+  int batchInsertCallCount = 0;
+  int _nextId = 1000;
+
   Map<int, String> lastBatchUpdates = {};
   bool? lastMarkPendingSync;
   List<int>? lastBatchDeletedIds;
@@ -59,6 +64,23 @@ class FakeTransactionRepository extends TransactionRepository {
   }
 
   @override
+  Future<List<TransactionModel>> batchInsertTransactions(
+    List<TransactionModel> toInsert, {
+    required bool isNotionSyncEnabled,
+  }) async {
+    batchInsertCallCount++;
+    lastBatchInsertNotionEnabled = isNotionSyncEnabled;
+    final status =
+        isNotionSyncEnabled ? SyncStatus.pendingCreate : SyncStatus.synced;
+    final inserted = toInsert
+        .map((tx) => tx.copyWith(id: _nextId++, syncStatus: status))
+        .toList();
+    lastBatchInserted = inserted;
+    transactions.addAll(inserted);
+    return inserted;
+  }
+
+  @override
   Future<void> batchUpdateTransactionsCategory(
     Map<int, String> txIdToNewCategoryId, {
     bool markPendingSync = false,
@@ -77,45 +99,30 @@ class FakeTransactionRepository extends TransactionRepository {
   }
 }
 
-class FakeTransactionList extends TransactionList {
-  final List<TransactionModel> added = [];
-  int _nextId = 1000;
-
-  @override
-  Future<TransactionModel> addTransaction(TransactionModel transaction) async {
-    final saved = transaction.copyWith(id: _nextId++);
-    added.add(saved);
-    return saved;
-  }
-}
-
 void main() {
   late FakeCategoryRepository fakeCategoryRepo;
   late FakeTransactionRepository fakeTxRepo;
-  late FakeTransactionList fakeTxList;
   late bool notionSyncEnabled;
-  late bool notionPushCalled;
-  late bool transactionsChangedCalled;
+  late int notionPushCount;
+  late int transactionsChangedCount;
   late LedgerGatewayImpl gateway;
 
   setUp(() {
     fakeCategoryRepo = FakeCategoryRepository();
     fakeTxRepo = FakeTransactionRepository();
-    fakeTxList = FakeTransactionList();
     notionSyncEnabled = false;
-    notionPushCalled = false;
-    transactionsChangedCalled = false;
+    notionPushCount = 0;
+    transactionsChangedCount = 0;
 
     gateway = LedgerGatewayImpl(
       categoryRepo: fakeCategoryRepo,
       transactionRepo: fakeTxRepo,
-      transactionList: fakeTxList,
       isNotionSyncEnabled: () => notionSyncEnabled,
-      pushNotionPendingChanges: () {
-        notionPushCalled = true;
+      scheduleNotionPush: () {
+        notionPushCount++;
       },
       onTransactionsChanged: () {
-        transactionsChangedCalled = true;
+        transactionsChangedCount++;
       },
     );
   });
@@ -170,14 +177,16 @@ void main() {
       expect(summaries[1].title, '全家');
     });
 
-    test('createTransactions 能正確透過 TransactionList 新增交易並回傳含真實 ID 與收支類型的視圖物件', () async {
+    test('createTransactions 多筆批次寫入僅觸發單次原子寫入、單次 Notion 排程與單次 UI 刷新', () async {
+      notionSyncEnabled = true;
       final drafts = [
         const AITransactionDraft(item: '拿鐵咖啡', price: 65, store: '星巴克', categoryId: 'cat_food', isExpense: true),
         const AITransactionDraft(item: '薪資', price: 50000, categoryId: 'cat_salary', isExpense: false),
+        const AITransactionDraft(item: '停車費', price: 40, categoryId: 'cat_traffic', isExpense: true),
       ];
 
       final viewItems = await gateway.createTransactions(drafts);
-      expect(viewItems.length, 2);
+      expect(viewItems.length, 3);
       expect(viewItems[0].id, 1000);
       expect(viewItems[0].title, '星巴克');
       expect(viewItems[0].note, '拿鐵咖啡');
@@ -189,9 +198,11 @@ void main() {
       expect(viewItems[1].title, '薪資');
       expect(viewItems[1].isExpense, isFalse);
 
-      expect(fakeTxList.added.length, 2);
-      expect(fakeTxList.added[0].type, TransactionType.expense);
-      expect(fakeTxList.added[1].type, TransactionType.income);
+      expect(fakeTxRepo.batchInsertCallCount, 1);
+      expect(fakeTxRepo.lastBatchInsertNotionEnabled, isTrue);
+      expect(fakeTxRepo.lastBatchInserted.length, 3);
+      expect(notionPushCount, 1);
+      expect(transactionsChangedCount, 1);
     });
 
     test('batchUpdateCategories 在開啟 Notion 同步時正確通知背景推送並發出變更事件', () async {
@@ -201,8 +212,8 @@ void main() {
 
       expect(fakeTxRepo.lastBatchUpdates, {101: 'food', 102: 'traffic'});
       expect(fakeTxRepo.lastMarkPendingSync, isTrue);
-      expect(notionPushCalled, isTrue);
-      expect(transactionsChangedCalled, isTrue);
+      expect(notionPushCount, 1);
+      expect(transactionsChangedCount, 1);
     });
 
     test('batchUpdateCategories 在未開啟 Notion 時不呼叫 Notion 推送', () async {
@@ -212,8 +223,8 @@ void main() {
 
       expect(fakeTxRepo.lastBatchUpdates, {201: 'drinks'});
       expect(fakeTxRepo.lastMarkPendingSync, isFalse);
-      expect(notionPushCalled, isFalse);
-      expect(transactionsChangedCalled, isTrue);
+      expect(notionPushCount, 0);
+      expect(transactionsChangedCount, 1);
     });
 
     test('queryTransactions 空條件或僅有 isExpense 時防呆回傳空清單且不呼叫 Repository', () async {
@@ -259,8 +270,8 @@ void main() {
 
       expect(fakeTxRepo.lastBatchDeletedIds, [10, 11]);
       expect(fakeTxRepo.lastDeleteNotionEnabled, isTrue);
-      expect(notionPushCalled, isTrue);
-      expect(transactionsChangedCalled, isTrue);
+      expect(notionPushCount, 1);
+      expect(transactionsChangedCount, 1);
     });
 
     test('batchDeleteTransactions 在未開啟 Notion 時不呼叫推送但觸發刷新', () async {
@@ -270,8 +281,8 @@ void main() {
 
       expect(fakeTxRepo.lastBatchDeletedIds, [20]);
       expect(fakeTxRepo.lastDeleteNotionEnabled, isFalse);
-      expect(notionPushCalled, isFalse);
-      expect(transactionsChangedCalled, isTrue);
+      expect(notionPushCount, 0);
+      expect(transactionsChangedCount, 1);
     });
   });
 }

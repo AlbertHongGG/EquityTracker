@@ -74,8 +74,14 @@ class AutoBookkeepingPipeline private constructor(private val appContext: Contex
             return false
         }
 
-        // 6. 原生直接寫入 SQLite
-        val result = dbWriter.insertExpense(appContext, expense, config.defaultCategoryId)
+        // 6. 原生直接寫入 SQLite（含持久化通知去重，防範服務重啟重掃重複寫入）
+        val persistentDedupKey = "${event.key}|${event.timestamp}"
+        val result = dbWriter.insertExpense(
+            context = appContext,
+            expense = expense,
+            defaultCategoryId = config.defaultCategoryId,
+            dedupKey = persistentDedupKey
+        )
         if (result == null) {
             Log.e(TAG, "Failed to insert transaction into SQLite: ${expense.transactionTitle}")
             return false

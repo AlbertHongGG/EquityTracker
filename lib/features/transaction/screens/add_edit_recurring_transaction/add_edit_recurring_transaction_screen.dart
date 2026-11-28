@@ -40,7 +40,6 @@ class _AddEditRecurringTransactionModelScreenState
   final FocusNode _titleFocusNode = FocusNode();
 
   SaveButtonStatus _saveStatus = SaveButtonStatus.idle;
-  int _detailsVersion = 0;
 
   @override
   void initState() {
@@ -267,7 +266,6 @@ class _AddEditRecurringTransactionModelScreenState
       ref
           .read(addEditRecurringTransactionControllerProvider.notifier)
           .updateExtraDetails(updatedDraft);
-      setState(() => _detailsVersion++);
     }
   }
 
@@ -547,8 +545,6 @@ class _AddEditRecurringTransactionModelScreenState
                               right: 24,
                               bottom: 16,
                               child: TransactionFooter(
-                                hasDetails: state.hasExtraDetails,
-                                detailsVersion: _detailsVersion,
                                 saveStatus: _saveStatus,
                                 onDetailsTap: _openDetailsSheet,
                                 onSave: _saveTransaction,

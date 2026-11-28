@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:equity_tracker/core/enums/frequency.dart';
+import 'package:equity_tracker/core/enums/sync_status.dart';
 import 'package:equity_tracker/core/enums/transaction_type.dart';
 import 'package:equity_tracker/features/transaction/data/merchant_info.dart';
 import 'package:equity_tracker/features/transaction/data/recurring_transaction_model.dart';
@@ -21,10 +22,17 @@ class _FakeTransactionRepository extends TransactionRepository {
   }
 
   @override
-  Future<int> insertTransaction(TransactionModel transaction) async {
-    final id = _nextId++;
-    insertedTransactions.add(transaction.copyWith(id: id));
-    return id;
+  Future<List<TransactionModel>> batchInsertTransactions(
+    List<TransactionModel> transactions, {
+    required bool isNotionSyncEnabled,
+  }) async {
+    final status =
+        isNotionSyncEnabled ? SyncStatus.pendingCreate : SyncStatus.synced;
+    final inserted = transactions
+        .map((tx) => tx.copyWith(id: _nextId++, syncStatus: status))
+        .toList();
+    insertedTransactions.addAll(inserted);
+    return inserted;
   }
 
   @override
@@ -101,7 +109,7 @@ void main() {
       final repo = _FakeTransactionRepository([rule]);
       final useCase = ProcessRecurringTransactionsUseCase(repo);
 
-      final generated = await useCase.execute();
+      final generated = await useCase.execute(isNotionSyncEnabled: true);
 
       expect(generated, hasLength(1));
       final tx = generated.first;
@@ -110,10 +118,11 @@ void main() {
       expect(tx.merchantInfo.name, '中華電信股份有限公司');
       expect(tx.merchantInfo.taxId, '96979933');
       expect(tx.merchantInfo.address, '台北市中正區信義路一段21之3號');
+      expect(tx.syncStatus, SyncStatus.pendingCreate);
       expect(repo.updatedRules, hasLength(1));
     });
 
-    test('sets note to null when recurring rule note is blank', () async {
+    test('sets note to null and synced status when Notion sync is disabled', () async {
       final pastDue = DateTime.now().subtract(const Duration(minutes: 5));
       final rule = RecurringTransactionModel(
         id: 2,
@@ -130,11 +139,12 @@ void main() {
       final repo = _FakeTransactionRepository([rule]);
       final useCase = ProcessRecurringTransactionsUseCase(repo);
 
-      final generated = await useCase.execute();
+      final generated = await useCase.execute(isNotionSyncEnabled: false);
 
       expect(generated, hasLength(1));
       expect(generated.first.note, isNull);
       expect(generated.first.merchantInfo.isEmpty, isTrue);
+      expect(generated.first.syncStatus, SyncStatus.synced);
     });
   });
 }

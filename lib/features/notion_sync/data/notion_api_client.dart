@@ -3,6 +3,7 @@ import 'package:http/http.dart' as http;
 import 'package:flutter/foundation.dart';
 import 'package:equity_tracker/features/transaction/data/transaction_model.dart';
 import 'package:equity_tracker/features/category/data/category_model.dart';
+import 'package:equity_tracker/features/notion_sync/data/notion_date_codec.dart';
 import 'package:equity_tracker/features/notion_sync/domain/notion_models.dart';
 import 'package:equity_tracker/core/logging/domain/api_log_category.dart';
 import 'package:equity_tracker/core/logging/data/api_call_recorder.dart';
@@ -62,7 +63,7 @@ class NotionApiClient {
         if (since != null) {
           body["filter"] = {
             "timestamp": "created_time",
-            "created_time": {"after": since.toIso8601String()},
+            "created_time": {"after": NotionDateCodec.formatUtcCursor(since)},
           };
         }
 
@@ -151,7 +152,7 @@ class NotionApiClient {
           },
           "金額": {"number": transaction.amount},
           "時間": {
-            "date": {"start": transaction.date.toIso8601String()}
+            "date": {"start": NotionDateCodec.formatLocalDateTime(transaction.date)}
           },
           "類別": {
             "select": {"name": categoryName}
@@ -214,7 +215,7 @@ class NotionApiClient {
           },
           "金額": {"number": transaction.amount},
           "時間": {
-            "date": {"start": transaction.date.toIso8601String()}
+            "date": {"start": NotionDateCodec.formatLocalDateTime(transaction.date)}
           },
           "類別": {
             "select": {"name": categoryName}

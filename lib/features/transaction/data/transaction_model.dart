@@ -14,6 +14,7 @@ class TransactionModel {
   final String? note;
   final MerchantInfo merchantInfo;
   final SyncStatus syncStatus;
+  final int syncVersion;
 
   const TransactionModel({
     this.id,
@@ -27,6 +28,7 @@ class TransactionModel {
     this.note,
     this.merchantInfo = const MerchantInfo.empty(),
     this.syncStatus = SyncStatus.synced,
+    this.syncVersion = 0,
   });
 
   TransactionModel copyWith({
@@ -41,6 +43,7 @@ class TransactionModel {
     String? note,
     MerchantInfo? merchantInfo,
     SyncStatus? syncStatus,
+    int? syncVersion,
   }) {
     return TransactionModel(
       id: id ?? this.id,
@@ -54,6 +57,7 @@ class TransactionModel {
       note: note ?? this.note,
       merchantInfo: merchantInfo ?? this.merchantInfo,
       syncStatus: syncStatus ?? this.syncStatus,
+      syncVersion: syncVersion ?? this.syncVersion,
     );
   }
 
@@ -72,6 +76,7 @@ class TransactionModel {
       syncStatus: map['syncStatus'] != null
           ? SyncStatus.values.byName(map['syncStatus'])
           : SyncStatus.synced,
+      syncVersion: (map['syncVersion'] as num?)?.toInt() ?? 0,
     );
   }
 
@@ -88,6 +93,7 @@ class TransactionModel {
       'note': note,
       ...merchantInfo.toMap(),
       'syncStatus': syncStatus.name,
+      'syncVersion': syncVersion,
     };
   }
 }

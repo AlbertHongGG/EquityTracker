@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:equity_tracker/core/providers/repository_providers.dart';
 import 'package:equity_tracker/core/providers/usecase_providers.dart';
@@ -62,8 +63,8 @@ class NotionConfigController extends Notifier<NotionConfigState> {
     );
 
     if (connectionSuccess) {
-      // Auto-sync on startup via service
-      Future.microtask(() => ref.read(notionSyncServiceProvider).syncFromNotion(silent: true));
+      // Auto-sync on startup via serialized coordinator
+      unawaited(ref.read(notionSyncServiceProvider).syncFromNotion(silent: true));
     }
   }
 

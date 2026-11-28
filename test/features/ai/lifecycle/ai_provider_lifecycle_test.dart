@@ -2,12 +2,12 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:equity_tracker/core/providers/shared_prefs_provider.dart';
+import 'package:equity_tracker/core/enums/sync_status.dart';
 import 'package:equity_tracker/core/enums/transaction_type.dart';
 import 'package:equity_tracker/features/category/data/category_model.dart';
 import 'package:equity_tracker/features/category/data/category_repository.dart';
 import 'package:equity_tracker/features/transaction/data/transaction_model.dart';
 import 'package:equity_tracker/features/transaction/data/transaction_repository.dart';
-import 'package:equity_tracker/features/transaction/providers/transaction_notifier.dart';
 import 'package:equity_tracker/features/ai/di/ai_providers.dart';
 import 'package:equity_tracker/features/ai/infrastructure/gateways/ledger_gateway_impl.dart';
 import 'package:equity_tracker/features/ai/infrastructure/providers/ai_provider.dart';
@@ -59,22 +59,27 @@ class FakeCategoryRepo extends CategoryRepository {
 }
 
 class FakeTxRepo extends TransactionRepository {
+  final List<TransactionModel> added = [];
+
   @override
   Future<List<TransactionModel>> getTransactionsByCategoryId(String categoryId) async => [];
 
   @override
-  Future<void> batchUpdateTransactionsCategory(Map<int, String> updates, {bool markPendingSync = false}) async {}
-}
-
-class FakeTxList extends TransactionList {
-  final List<TransactionModel> added = [];
+  Future<List<TransactionModel>> batchInsertTransactions(
+    List<TransactionModel> transactions, {
+    required bool isNotionSyncEnabled,
+  }) async {
+    final status =
+        isNotionSyncEnabled ? SyncStatus.pendingCreate : SyncStatus.synced;
+    final inserted = transactions
+        .map((tx) => tx.copyWith(id: added.length + 1, syncStatus: status))
+        .toList();
+    added.addAll(inserted);
+    return inserted;
+  }
 
   @override
-  Future<TransactionModel> addTransaction(TransactionModel transaction) async {
-    final saved = transaction.copyWith(id: added.length + 1);
-    added.add(saved);
-    return saved;
-  }
+  Future<void> batchUpdateTransactionsCategory(Map<int, String> updates, {bool markPendingSync = false}) async {}
 }
 
 void main() {
@@ -83,7 +88,6 @@ void main() {
   test('AI 端到端生命週期測試：跨越非同步 turns 絕不發生 Ref disposed 異常', () async {
     final fakeCategoryRepo = FakeCategoryRepo();
     final fakeTxRepo = FakeTxRepo();
-    final fakeTxList = FakeTxList();
 
     SharedPreferences.setMockInitialValues({});
     final prefs = await SharedPreferences.getInstance();
@@ -96,9 +100,8 @@ void main() {
           LedgerGatewayImpl(
             categoryRepo: fakeCategoryRepo,
             transactionRepo: fakeTxRepo,
-            transactionList: fakeTxList,
             isNotionSyncEnabled: () => false,
-            pushNotionPendingChanges: () {},
+            scheduleNotionPush: () {},
             onTransactionsChanged: () {},
           ),
         ),
@@ -124,7 +127,7 @@ void main() {
     }
 
     // 斷言：成功建立交易
-    expect(fakeTxList.added.length, 1);
-    expect(fakeTxList.added.first.amount, 100);
+    expect(fakeTxRepo.added.length, 1);
+    expect(fakeTxRepo.added.first.amount, 100);
   });
 }

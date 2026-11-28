@@ -75,11 +75,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
       ref.invalidate(transactionListProvider);
       ref.read(autoBookkeepingNotifierProvider.notifier).checkPermission();
 
-      // 若啟用 Notion 同步，檢查並推播背景寫入之帳務
+      // 若啟用 Notion 同步，排程序列化檢查並推播背景寫入之帳務
       if (ref.read(notionConfigControllerProvider).isEnabled) {
-        Future.microtask(() {
-          ref.read(notionSyncServiceProvider).pushPendingChanges(silent: true);
-        });
+        ref.read(notionSyncServiceProvider).schedulePush();
       }
     }
   }

@@ -24,49 +24,28 @@ class ReceiptSqliteWriter {
         timeZone = TimeZone.getDefault()
     }
 
+    /**
+     * 單筆 Intent 收據寫入：收斂委派至批次 ACID 冪等引擎，
+     * 確保 Intent 路徑與 ContentProvider 路徑共用同一套去重與寫入邏輯。
+     */
     fun insertReceipt(context: Context, payload: ReceiptPayloadDto): ReceiptImportResult? {
-        val dbFile = context.getDatabasePath(DB_NAME)
-        if (!dbFile.exists()) {
-            Log.w(TAG, "Database file does not exist yet: ${dbFile.absolutePath}")
+        val batchResult = insertReceiptsBatch(
+            context = context,
+            sourceApp = "intent",
+            parsedItems = listOf(Result.success(payload)),
+            forceInsert = false
+        )
+        val itemResult = batchResult.results.firstOrNull() ?: return null
+        if (itemResult.status != ReceiptItemImportStatus.IMPORTED || itemResult.insertedIds.isEmpty()) {
+            Log.i(TAG, "Receipt intent skipped or failed: status=${itemResult.status}, key=${itemResult.idempotencyKey}")
             return null
         }
-
-        var db: SQLiteDatabase? = null
-        try {
-            db = SQLiteDatabase.openDatabase(dbFile.absolutePath, null, SQLiteDatabase.OPEN_READWRITE)
-            val (resolvedCatId, _) = resolveInvoiceCategory(db)
-            val syncStatus = resolveSyncStatus(context)
-            val createdAtStr = synchronized(isoDateFormat) { isoDateFormat.format(Date()) }
-            val insertedIds = mutableListOf<Long>()
-            var totalAmount = 0
-
-            db.beginTransaction()
-            try {
-                for (item in payload.items) {
-                    val insertedId = insertTransactionRow(db, payload, item, resolvedCatId, createdAtStr, syncStatus)
-                    insertedIds.add(insertedId)
-                    totalAmount += item.amount
-                }
-                db.setTransactionSuccessful()
-            } finally {
-                db.endTransaction()
-            }
-
-            Log.i(TAG, "Successfully batch-inserted ${insertedIds.size} receipt items for ${payload.title}, total: \$$totalAmount")
-            return ReceiptImportResult(
-                count = insertedIds.size,
-                merchant = payload.title,
-                totalAmount = totalAmount,
-                insertedIds = insertedIds
-            )
-        } catch (e: Exception) {
-            Log.e(TAG, "SQLite error batch-inserting receipt items", e)
-            return null
-        } finally {
-            try {
-                db?.close()
-            } catch (_: Exception) {}
-        }
+        return ReceiptImportResult(
+            count = itemResult.insertedCount,
+            merchant = itemResult.merchant,
+            totalAmount = itemResult.totalAmount,
+            insertedIds = itemResult.insertedIds
+        )
     }
 
     /**
