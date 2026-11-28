@@ -6,6 +6,7 @@ class AITransactionViewItem {
   final String categoryId;
   final String? categoryName;
   final DateTime date;
+  final bool isExpense;
 
   const AITransactionViewItem({
     this.id,
@@ -15,9 +16,10 @@ class AITransactionViewItem {
     required this.categoryId,
     this.categoryName,
     required this.date,
+    this.isExpense = true,
   });
 
   @override
   String toString() =>
-      'AITransactionViewItem(id: $id, title: $title, amount: $amount, categoryId: $categoryId)';
+      'AITransactionViewItem(id: $id, title: $title, amount: $amount, categoryId: $categoryId, isExpense: $isExpense)';
 }

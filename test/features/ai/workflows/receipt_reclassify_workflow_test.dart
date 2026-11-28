@@ -134,6 +134,7 @@ void main() {
 
       mockGateway.invoiceCategory = invoiceCat;
       mockGateway.activeCategories = [invoiceCat, foodCat, otherCat];
+      final txDate = DateTime(2026, 10, 15, 12, 30);
       mockGateway.invoiceTransactions = [
         AITransactionSummary(
           id: 101,
@@ -141,7 +142,7 @@ void main() {
           note: '吐司、鮮奶',
           amount: 150,
           categoryId: invoiceCat.id,
-          date: DateTime.now(),
+          date: txDate,
         ),
       ];
 
@@ -163,6 +164,7 @@ void main() {
       final attachment = completed.payload as CategoryCorrectionAttachment;
       expect(attachment.items.length, 1);
       expect(attachment.items.first.transactionId, 101);
+      expect(attachment.items.first.date, txDate);
       expect(attachment.items.first.oldCategoryName, '發票');
       expect(attachment.items.first.newCategoryName, '伙食');
 

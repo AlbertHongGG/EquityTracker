@@ -1,38 +1,108 @@
+import 'package:equity_tracker/features/ai/domain/entities/ai_category_ref.dart';
 import 'package:equity_tracker/features/ai/domain/entities/ai_transaction_draft.dart';
 import 'package:equity_tracker/features/ai/domain/enums/ai_intent.dart';
 import 'package:equity_tracker/features/ai/domain/models/workflow_interaction_spec.dart';
 import 'package:equity_tracker/features/ai/domain/models/workflow_step_result.dart';
 
+/// 待修正的使用者補充回答（強型別取代魔法字串字典）
+class PendingCorrection {
+  final String userInput;
+  final String? question;
+
+  const PendingCorrection({
+    required this.userInput,
+    this.question,
+  });
+}
+
+/// 不可變記帳草稿狀態節點 (Immutable Value Object)
+///
+/// 確保任何 `BookkeepingSuspendedState` 保存的快照絕不會因後續 `resume` 原地修改而受污染。
 class BookkeepingRecord {
-  AITransactionDraft _data;
-  String? _validationQuestion;
-  bool isResolved = false;
-  final Map<String, dynamic> metadata = {};
+  final AITransactionDraft data;
+  final String? validationQuestion;
+  final bool isResolved;
+  final PendingCorrection? pendingCorrection;
+  final bool storeResolvedByUser;
+  final String? lastStoreLookupKey;
+  final String? lastValidatedSignature;
 
-  BookkeepingRecord(AITransactionDraft initialData)
-      : _data = initialData.copyWith();
+  const BookkeepingRecord(
+    this.data, {
+    this.validationQuestion,
+    this.isResolved = false,
+    this.pendingCorrection,
+    this.storeResolvedByUser = false,
+    this.lastStoreLookupKey,
+    this.lastValidatedSignature,
+  });
 
-  AITransactionDraft get data => _data.copyWith();
-  String? get validationQuestion => _validationQuestion;
+  String get currentStoreLookupKey => '${data.locationClue}|${data.store}';
 
-  void setValidationQuestion(String? question) {
-    _validationQuestion = question;
-  }
+  String get currentValidationSignature => data.toMap().toString();
 
-  void markResolved() {
-    isResolved = true;
-  }
-
-  void updateStore(String storeName) {
-    _data = _data.copyWith(store: storeName);
-  }
-
-  void updateData(AITransactionDraft newData) {
-    _data = newData.copyWith(
-      categoryId: newData.categoryId ?? _data.categoryId,
-      date: newData.date ?? _data.date,
+  BookkeepingRecord copyWith({
+    AITransactionDraft? data,
+    String? validationQuestion,
+    bool clearValidationQuestion = false,
+    bool? isResolved,
+    PendingCorrection? pendingCorrection,
+    bool clearPendingCorrection = false,
+    bool? storeResolvedByUser,
+    String? lastStoreLookupKey,
+    String? lastValidatedSignature,
+  }) {
+    return BookkeepingRecord(
+      data ?? this.data,
+      validationQuestion: clearValidationQuestion
+          ? null
+          : (validationQuestion ?? this.validationQuestion),
+      isResolved: isResolved ?? this.isResolved,
+      pendingCorrection: clearPendingCorrection
+          ? null
+          : (pendingCorrection ?? this.pendingCorrection),
+      storeResolvedByUser: storeResolvedByUser ?? this.storeResolvedByUser,
+      lastStoreLookupKey: lastStoreLookupKey ?? this.lastStoreLookupKey,
+      lastValidatedSignature:
+          lastValidatedSignature ?? this.lastValidatedSignature,
     );
   }
+}
+
+/// 單步 Worker 執行上下文（不可變環境物件）
+class BookkeepingContext {
+  final int recordIndex;
+  final List<BookkeepingRecord> allRecords;
+  final String originalText;
+  final List<AICategoryRef> categories;
+  final DateTime currentDate;
+
+  const BookkeepingContext({
+    required this.recordIndex,
+    required this.allRecords,
+    required this.originalText,
+    required this.categories,
+    required this.currentDate,
+  });
+}
+
+/// Worker 執行結果 (Sealed class)
+sealed class BookkeepingWorkerOutcome {
+  const BookkeepingWorkerOutcome();
+}
+
+/// Worker 完成轉換並回傳新的不可變 Record
+final class WorkerRecordUpdated extends BookkeepingWorkerOutcome {
+  final BookkeepingRecord updatedRecord;
+
+  const WorkerRecordUpdated(this.updatedRecord);
+}
+
+/// Worker 需要使用者介入，掛起當前工作流
+final class WorkerSuspended extends BookkeepingWorkerOutcome {
+  final WorkflowStepResult stepResult;
+
+  const WorkerSuspended(this.stepResult);
 }
 
 sealed class BookkeepingSuspendedState extends WorkflowSuspendedState {

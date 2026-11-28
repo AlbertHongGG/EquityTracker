@@ -14,13 +14,15 @@ class CorrectionInput {
   final String answer;
   final String? question;
   final List<AICategoryRef> categories;
+  final DateTime currentDate;
 
   CorrectionInput({
     required this.record,
     required this.answer,
     this.question,
     this.categories = const [],
-  });
+    DateTime? currentDate,
+  }) : currentDate = currentDate ?? DateTime.now();
 }
 
 class CorrectionResult {
@@ -47,7 +49,7 @@ class CorrectionAgent extends BaseAgent<CorrectionInput, CorrectionResult> {
           : const AICategoryRef(id: 'unknown', name: 'Unknown'),
     );
     final fallbackCategoryId = otherCategory.id;
-    final today = DateTime.now().toIso8601String().split('T').first;
+    final today = input.currentDate.toIso8601String().split('T').first;
 
     final systemPrompt = buildSystemPrompt(input.categories, fallbackCategoryId, today);
     final userPrompt = buildUserPrompt(input);

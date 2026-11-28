@@ -7,12 +7,14 @@ class ActionPromptCards extends StatelessWidget {
   final WorkflowSuspendedState suspendedState;
   final bool isDark;
   final void Function(String option) onOptionSelected;
+  final VoidCallback? onCancel;
 
   const ActionPromptCards({
     super.key,
     required this.suspendedState,
     required this.isDark,
     required this.onOptionSelected,
+    this.onCancel,
   });
 
   @override
@@ -65,6 +67,17 @@ class ActionPromptCards extends StatelessWidget {
                   ),
                 ),
               ),
+              if (onCancel != null)
+                TextButton(
+                  onPressed: onCancel,
+                  style: TextButton.styleFrom(
+                    foregroundColor: isDark ? Colors.white54 : Colors.black45,
+                    minimumSize: Size.zero,
+                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                  ),
+                  child: const Text('取消', style: TextStyle(fontSize: 12)),
+                ),
             ],
           ),
           if (options.isNotEmpty) ...[
@@ -122,6 +135,17 @@ class ActionPromptCards extends StatelessWidget {
               ),
             ),
           ),
+          if (onCancel != null)
+            TextButton(
+              onPressed: onCancel,
+              style: TextButton.styleFrom(
+                foregroundColor: isDark ? Colors.white54 : Colors.black45,
+                minimumSize: Size.zero,
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+              ),
+              child: const Text('取消', style: TextStyle(fontSize: 12)),
+            ),
         ],
       ),
     );

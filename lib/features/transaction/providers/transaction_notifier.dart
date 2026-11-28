@@ -7,7 +7,6 @@ import 'package:equity_tracker/features/transaction/domain/transaction_usecases.
 import 'package:equity_tracker/features/transaction/data/transaction_model.dart';
 import 'package:equity_tracker/core/enums/sync_status.dart';
 import 'package:equity_tracker/features/notion_sync/controllers/notion_config_controller.dart';
-import 'package:equity_tracker/core/database/database_helper.dart';
 import 'package:flutter/foundation.dart';
 import 'package:equity_tracker/features/notion_sync/services/notion_sync_service.dart';
 
@@ -93,7 +92,7 @@ class TransactionList extends AsyncNotifier<List<TransactionModel>> {
     return await ref.read(transactionRepositoryProvider).getTransactionsByMonth(selectedMonth);
   }
 
-  Future<void> addTransaction(TransactionModel transaction) async {
+  Future<TransactionModel> addTransaction(TransactionModel transaction) async {
     final config = ref.read(notionConfigControllerProvider);
     var toInsert = transaction;
     if (config.isEnabled) {
@@ -121,6 +120,7 @@ class TransactionList extends AsyncNotifier<List<TransactionModel>> {
       // Quietly reload data for consistency, without invalidating the whole provider
       final freshList = await repo.getTransactionsByMonth(ref.read(selectedMonthProvider));
       state = AsyncData(freshList);
+      return transactionWithId;
     } catch (e) {
       debugPrint('Add Transaction Error: $e');
       rethrow; // Let the caller handle the error
@@ -174,19 +174,16 @@ class TransactionList extends AsyncNotifier<List<TransactionModel>> {
         state = AsyncData(newList);
       }
 
+      // 統一透過 Repository 原子性刪除 SSOT（自動依 Notion 同步設定分流軟／硬刪除）
+      await ref.read(transactionRepositoryProvider).batchDeleteTransactions(
+            [id],
+            isNotionSyncEnabled: config.isEnabled,
+          );
+
       if (config.isEnabled && notionId != null && notionId.isNotEmpty) {
-        final db = await DatabaseHelper.instance.database;
-        await db.update(
-          'transactions', 
-          {'syncStatus': SyncStatus.pendingDelete.name},
-          where: 'id = ?', 
-          whereArgs: [id]
-        );
         Future.microtask(() {
           ref.read(notionSyncServiceProvider).pushPendingChanges(silent: true);
         });
-      } else {
-        await ref.read(transactionRepositoryProvider).deleteTransaction(id);
       }
       
       // Quietly reload data for consistency

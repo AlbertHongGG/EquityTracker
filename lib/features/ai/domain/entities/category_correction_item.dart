@@ -3,6 +3,7 @@ class CategoryCorrectionItem {
   final String title;
   final String? note;
   final int amount;
+  final DateTime date;
   final String oldCategoryId;
   final String oldCategoryName;
   final String newCategoryId;
@@ -14,6 +15,7 @@ class CategoryCorrectionItem {
     required this.title,
     this.note,
     required this.amount,
+    required this.date,
     required this.oldCategoryId,
     required this.oldCategoryName,
     required this.newCategoryId,

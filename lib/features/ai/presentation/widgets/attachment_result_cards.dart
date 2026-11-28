@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:equity_tracker/features/ai/domain/entities/ai_transaction_summary.dart';
+import 'package:equity_tracker/features/ai/domain/entities/ai_transaction_view_item.dart';
+import 'package:equity_tracker/features/ai/domain/entities/category_correction_item.dart';
 import 'package:equity_tracker/features/ai/domain/models/chat_message.dart';
 import 'package:equity_tracker/features/transaction/data/transaction_model.dart';
 import 'package:equity_tracker/core/enums/transaction_type.dart';
@@ -33,7 +35,7 @@ class AttachmentResultCards extends StatelessWidget {
 
   Widget _buildCreatedTransactions(
     BuildContext context,
-    List<dynamic> items,
+    List<AITransactionViewItem> items,
   ) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -50,7 +52,9 @@ class AttachmentResultCards extends StatelessWidget {
                   title: item.title,
                   amount: item.amount,
                   categoryId: item.categoryId,
-                  type: TransactionType.expense,
+                  type: item.isExpense
+                      ? TransactionType.expense
+                      : TransactionType.income,
                   date: item.date,
                   createdAt: DateTime.now(),
                   note: item.note,
@@ -130,7 +134,7 @@ class AttachmentResultCards extends StatelessWidget {
 
   Widget _buildCategoryCorrections(
     BuildContext context,
-    List<dynamic> items,
+    List<CategoryCorrectionItem> items,
   ) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -150,7 +154,7 @@ class AttachmentResultCards extends StatelessWidget {
                     amount: item.amount,
                     categoryId: item.newCategoryId,
                     type: TransactionType.expense,
-                    date: DateTime.now(),
+                    date: item.date,
                     createdAt: DateTime.now(),
                     note: item.note,
                   );

@@ -1,7 +1,9 @@
 import 'package:equity_tracker/features/ai/domain/entities/ai_category_ref.dart';
 
 String buildSystemPrompt(List<AICategoryRef> categories, String fallbackCategoryId, String today) {
-  final categoryListText = categories.map((c) => '- ID: "${c.id}", 名稱: "${c.name}"').join('\n');
+  final categoryListText = categories
+      .map((c) => '- ID: "${c.id}", 名稱: "${c.name}", 類型: ${c.isExpense ? "支出" : "收入"}')
+      .join('\n');
 
   return '''你是一個專業的記帳資訊解析助手。
 使用者的輸入可能包含多筆商品購買紀錄。
@@ -31,15 +33,16 @@ $categoryListText
 - store (字串 | null): 提取出的具體店家名稱。若有提及則提取，否則為 null。
 - locationClue (字串 | null): 提取出的地點線索 (地段、街道等)。若無提及，填入 null。
 - qty (數字 | null): 提取出的個數 (純數字)。未提及保持 null。
-- categoryId (字串): 挑選出的真實分類 ID (必須與上述清單中的 ID 之一完全吻合，或為 fallback ID)。
+- categoryId (字串): 挑選出的真實分類 ID (必須與上述清單中的 ID 之一完全吻合且收支類型相符，或為 fallback ID)。
 - date (字串 | null): 提取並轉換後的絕對日期 (YYYY-MM-DD)。未提及時間則保持 null。
+- isExpense (布林值): 支出/消費為 true；薪資、獎金、退款、收入等為 false。
 
 回應要求：
 1. 僅回傳 JSON 陣列，不要包含 Markdown 格式 (如 ```json) 或其他說明文字。
 2. JSON 陣列格式範例：
 [
-  { "price": 100, "item": "排骨飯", "store": "正忠排骨", "locationClue": null, "qty": 1, "categoryId": "UUID_A", "date": "2026-08-05" },
-  { "price": 45, "item": "豆腐冰", "store": null, "locationClue": "五妃街", "qty": 1, "categoryId": "UUID_B", "date": null }
+  { "price": 100, "item": "排骨飯", "store": "正忠排骨", "locationClue": null, "qty": 1, "categoryId": "UUID_A", "date": "2026-08-05", "isExpense": true },
+  { "price": 50000, "item": "薪資", "store": null, "locationClue": null, "qty": 1, "categoryId": "UUID_INC", "date": null, "isExpense": false }
 ]''';
 }
 

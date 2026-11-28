@@ -70,8 +70,10 @@ class FakeTxList extends TransactionList {
   final List<TransactionModel> added = [];
 
   @override
-  Future<void> addTransaction(TransactionModel transaction) async {
-    added.add(transaction);
+  Future<TransactionModel> addTransaction(TransactionModel transaction) async {
+    final saved = transaction.copyWith(id: added.length + 1);
+    added.add(saved);
+    return saved;
   }
 }
 

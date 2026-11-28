@@ -184,6 +184,9 @@ class _AiInputBottomSheetState extends ConsumerState<AiInputBottomSheet> {
                             suspendedState: sessionState.suspendedState!,
                             isDark: isDark,
                             onOptionSelected: (option) => _handleSubmit(option),
+                            onCancel: () => ref
+                                .read(aiSessionControllerProvider.notifier)
+                                .cancelActiveWorkflow(),
                           );
                         }
                       }
@@ -581,7 +584,9 @@ class _AiInputBottomSheetState extends ConsumerState<AiInputBottomSheet> {
                           ),
                           border: InputBorder.none,
                         ),
-                        onSubmitted: (_) => _handleSubmit(),
+                        onSubmitted: (_) {
+                          if (!sessionState.isProcessing) _handleSubmit();
+                        },
                       ),
                     ),
                     if (voiceState.isListening)
@@ -624,9 +629,13 @@ class _AiInputBottomSheetState extends ConsumerState<AiInputBottomSheet> {
                     IconButton(
                       icon: Icon(
                         Icons.send_rounded,
-                        color: Theme.of(context).primaryColor,
+                        color: sessionState.isProcessing
+                            ? (isDark ? Colors.white24 : Colors.black26)
+                            : Theme.of(context).primaryColor,
                       ),
-                      onPressed: () => _handleSubmit(),
+                      onPressed: sessionState.isProcessing
+                          ? null
+                          : () => _handleSubmit(),
                     ),
                     const SizedBox(width: 4),
                   ],

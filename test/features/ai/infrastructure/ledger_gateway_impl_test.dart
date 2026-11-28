@@ -79,10 +79,13 @@ class FakeTransactionRepository extends TransactionRepository {
 
 class FakeTransactionList extends TransactionList {
   final List<TransactionModel> added = [];
+  int _nextId = 1000;
 
   @override
-  Future<void> addTransaction(TransactionModel transaction) async {
-    added.add(transaction);
+  Future<TransactionModel> addTransaction(TransactionModel transaction) async {
+    final saved = transaction.copyWith(id: _nextId++);
+    added.add(saved);
+    return saved;
   }
 }
 
@@ -167,21 +170,28 @@ void main() {
       expect(summaries[1].title, '全家');
     });
 
-    test('createTransactions 能正確透過 TransactionList 新增交易並回傳視圖物件', () async {
+    test('createTransactions 能正確透過 TransactionList 新增交易並回傳含真實 ID 與收支類型的視圖物件', () async {
       final drafts = [
-        AITransactionDraft(item: '拿鐵咖啡', price: 65, store: '星巴克', categoryId: 'cat_food'),
+        const AITransactionDraft(item: '拿鐵咖啡', price: 65, store: '星巴克', categoryId: 'cat_food', isExpense: true),
+        const AITransactionDraft(item: '薪資', price: 50000, categoryId: 'cat_salary', isExpense: false),
       ];
 
       final viewItems = await gateway.createTransactions(drafts);
-      expect(viewItems.length, 1);
-      expect(viewItems.first.title, '星巴克');
-      expect(viewItems.first.note, '拿鐵咖啡');
-      expect(viewItems.first.amount, 65);
-      expect(viewItems.first.categoryId, 'cat_food');
+      expect(viewItems.length, 2);
+      expect(viewItems[0].id, 1000);
+      expect(viewItems[0].title, '星巴克');
+      expect(viewItems[0].note, '拿鐵咖啡');
+      expect(viewItems[0].amount, 65);
+      expect(viewItems[0].categoryId, 'cat_food');
+      expect(viewItems[0].isExpense, isTrue);
 
-      expect(fakeTxList.added.length, 1);
-      expect(fakeTxList.added.first.title, '星巴克');
-      expect(fakeTxList.added.first.amount, 65);
+      expect(viewItems[1].id, 1001);
+      expect(viewItems[1].title, '薪資');
+      expect(viewItems[1].isExpense, isFalse);
+
+      expect(fakeTxList.added.length, 2);
+      expect(fakeTxList.added[0].type, TransactionType.expense);
+      expect(fakeTxList.added[1].type, TransactionType.income);
     });
 
     test('batchUpdateCategories 在開啟 Notion 同步時正確通知背景推送並發出變更事件', () async {

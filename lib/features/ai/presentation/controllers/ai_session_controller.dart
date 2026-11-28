@@ -56,7 +56,7 @@ class AISessionController extends Notifier<AISessionState> {
 
   Future<void> sendMessage(String input) async {
     final trimmed = input.trim();
-    if (trimmed.isEmpty) return;
+    if (trimmed.isEmpty || state.isProcessing) return;
 
     _addMessage(trimmed, ChatMessageType.user);
 
@@ -78,8 +78,20 @@ class AISessionController extends Notifier<AISessionState> {
       _handleResult(result);
     } catch (e) {
       _addMessage('處理時發生異常: $e', ChatMessageType.error);
-      state = state.copyWith(isProcessing: false, clearSuspendedState: true);
+      // 保留先前的掛起狀態，避免暫態網路錯誤導致使用者多輪進度歸零
+      state = state.copyWith(
+        isProcessing: false,
+        suspendedState: currentSuspended,
+        clearSuspendedState: currentSuspended == null,
+      );
     }
+  }
+
+  /// 主動中止當前掛起的多輪工作流，釋放狀態以便切換其他功能
+  void cancelActiveWorkflow() {
+    if (state.isProcessing || state.suspendedState == null) return;
+    _addMessage('已取消目前步驟，您可以開始新的需求。', ChatMessageType.system);
+    state = state.copyWith(clearSuspendedState: true);
   }
 
   void _handleResult(WorkflowStepResult result) {

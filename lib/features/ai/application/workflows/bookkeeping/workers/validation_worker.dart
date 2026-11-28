@@ -1,7 +1,7 @@
-import 'package:equity_tracker/features/ai/domain/models/workflow_step_result.dart';
-import 'package:equity_tracker/features/ai/infrastructure/agents/validation_agent/validation_agent.dart';
 import 'package:equity_tracker/features/ai/application/workflows/bookkeeping/bookkeeping_state.dart';
 import 'package:equity_tracker/features/ai/application/workflows/bookkeeping/workers/i_bookkeeping_worker.dart';
+import 'package:equity_tracker/features/ai/domain/models/workflow_step_result.dart';
+import 'package:equity_tracker/features/ai/infrastructure/agents/validation_agent/validation_agent.dart';
 
 class ValidationWorker implements IBookkeepingWorker {
   final ValidationAgent validationAgent;
@@ -10,25 +10,14 @@ class ValidationWorker implements IBookkeepingWorker {
 
   @override
   Future<bool> requiresProcessing(BookkeepingRecord record) async {
-    if (record.isResolved) return false;
-
-    final currentDataHash = record.data.toMap().toString();
-    final lastValidatedHash =
-        record.metadata['ValidationWorker_LastHash'] as String?;
-
-    if (currentDataHash == lastValidatedHash) {
-      return false;
-    }
-
-    return true;
+    if (record.isResolved || record.pendingCorrection != null) return false;
+    return record.currentValidationSignature != record.lastValidatedSignature;
   }
 
   @override
-  Future<WorkflowStepResult?> process(
-    int recordIndex,
+  Future<BookkeepingWorkerOutcome> process(
     BookkeepingRecord record,
-    List<BookkeepingRecord> allRecords,
-    String originalText, {
+    BookkeepingContext context, {
     void Function(String)? onProgress,
   }) async {
     onProgress?.call('驗證商品資訊...');
@@ -36,23 +25,35 @@ class ValidationWorker implements IBookkeepingWorker {
       ValidationInput(record: record.data),
     );
 
-    record.metadata['ValidationWorker_LastHash'] =
-        record.data.toMap().toString();
+    final signature = record.currentValidationSignature;
 
     if (validationResponse.isValid) {
       onProgress?.call('資訊確認無誤。');
-      return null;
-    } else {
-      final question = validationResponse.question ?? '請補充缺失的資訊。';
-      record.setValidationQuestion(question);
-      return WorkflowRequiresInput(
-        CorrectionSuspendedState(
-          recordIndex: recordIndex,
-          records: allRecords,
-          originalText: originalText,
-          question: question,
+      return WorkerRecordUpdated(
+        record.copyWith(
+          clearValidationQuestion: true,
+          lastValidatedSignature: signature,
         ),
       );
     }
+
+    final question = validationResponse.question ?? '請補充缺失的資訊。';
+    final updatedRecord = record.copyWith(
+      validationQuestion: question,
+      lastValidatedSignature: signature,
+    );
+    final updatedRecords = List<BookkeepingRecord>.from(context.allRecords);
+    updatedRecords[context.recordIndex] = updatedRecord;
+
+    return WorkerSuspended(
+      WorkflowRequiresInput(
+        CorrectionSuspendedState(
+          recordIndex: context.recordIndex,
+          records: List<BookkeepingRecord>.unmodifiable(updatedRecords),
+          originalText: context.originalText,
+          question: question,
+        ),
+      ),
+    );
   }
 }

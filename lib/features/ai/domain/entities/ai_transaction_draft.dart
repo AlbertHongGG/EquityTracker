@@ -6,6 +6,7 @@ class AITransactionDraft {
   final int? qty;
   final String? categoryId;
   final String? date;
+  final bool isExpense;
 
   const AITransactionDraft({
     this.item,
@@ -15,9 +16,11 @@ class AITransactionDraft {
     this.qty,
     this.categoryId,
     this.date,
+    this.isExpense = true,
   });
 
   factory AITransactionDraft.fromMap(Map<String, dynamic> map) {
+    final rawIsExpense = map['isExpense'] ?? map['is_expense'];
     return AITransactionDraft(
       item: map['item'] as String?,
       price: (map['price'] as num?)?.toInt(),
@@ -26,6 +29,7 @@ class AITransactionDraft {
       qty: (map['qty'] as num?)?.toInt(),
       categoryId: map['categoryId'] as String?,
       date: map['date'] as String?,
+      isExpense: rawIsExpense is bool ? rawIsExpense : true,
     );
   }
 
@@ -38,6 +42,7 @@ class AITransactionDraft {
       'qty': qty,
       'categoryId': categoryId,
       'date': date,
+      'isExpense': isExpense,
     };
   }
 
@@ -49,6 +54,7 @@ class AITransactionDraft {
     int? qty,
     String? categoryId,
     String? date,
+    bool? isExpense,
   }) {
     return AITransactionDraft(
       item: item ?? this.item,
@@ -58,10 +64,11 @@ class AITransactionDraft {
       qty: qty ?? this.qty,
       categoryId: categoryId ?? this.categoryId,
       date: date ?? this.date,
+      isExpense: isExpense ?? this.isExpense,
     );
   }
 
   @override
   String toString() =>
-      'AITransactionDraft(item: $item, price: $price, store: $store, date: $date, categoryId: $categoryId)';
+      'AITransactionDraft(item: $item, price: $price, store: $store, date: $date, categoryId: $categoryId, isExpense: $isExpense)';
 }

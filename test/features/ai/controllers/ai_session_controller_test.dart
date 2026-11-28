@@ -1,0 +1,142 @@
+import 'dart:async';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:equity_tracker/features/ai/application/orchestrator/ai_orchestrator.dart';
+import 'package:equity_tracker/features/ai/domain/enums/ai_intent.dart';
+import 'package:equity_tracker/features/ai/domain/models/workflow_interaction_spec.dart';
+import 'package:equity_tracker/features/ai/domain/models/workflow_step_result.dart';
+import 'package:equity_tracker/features/ai/infrastructure/agents/intent_router_agent/intent_router_agent.dart';
+import 'package:equity_tracker/features/ai/infrastructure/providers/ai_provider.dart';
+import 'package:equity_tracker/features/ai/presentation/controllers/ai_session_controller.dart';
+
+class _FakeAIProvider implements AIProvider {
+  @override
+  String get name => 'fake';
+
+  @override
+  Future<GenerateResponse> generate(GenerateRequest request) async =>
+      GenerateResponse(text: '{}');
+
+  @override
+  Stream<GenerateResponse> generateStream(GenerateRequest request) async* {
+    yield GenerateResponse(text: '{}');
+  }
+}
+
+class _StubSuspendedState extends WorkflowSuspendedState {
+  const _StubSuspendedState() : super(intent: AIIntent.deleteTransactions);
+
+  @override
+  WorkflowInteractionSpec get interactionSpec =>
+      const TextClarificationSpec(question: '請補充範圍');
+}
+
+class _ControllableOrchestrator extends AIOrchestrator {
+  int handleCallCount = 0;
+  Completer<WorkflowStepResult>? pendingCompleter;
+  bool shouldThrow = false;
+  WorkflowStepResult nextResult = const WorkflowCompleted(message: 'done');
+
+  _ControllableOrchestrator()
+      : super(
+          intentRouter: IntentRouterAgent(_FakeAIProvider()),
+          workflows: const [],
+        );
+
+  @override
+  Future<WorkflowStepResult> handleInput(
+    String input, {
+    WorkflowSuspendedState? suspendedState,
+    void Function(String step)? onProgress,
+  }) async {
+    handleCallCount++;
+    if (shouldThrow) {
+      throw Exception('network timeout');
+    }
+    if (pendingCompleter != null) {
+      return pendingCompleter!.future;
+    }
+    return nextResult;
+  }
+}
+
+void main() {
+  group('AISessionController Tests', () {
+    test('處理中時重複呼叫 sendMessage 應被鎖定防止併發重入', () async {
+      final orchestrator = _ControllableOrchestrator();
+      final completer = Completer<WorkflowStepResult>();
+      orchestrator.pendingCompleter = completer;
+
+      final container = ProviderContainer(
+        overrides: [
+          aiOrchestratorProvider.overrideWithValue(orchestrator),
+        ],
+      );
+      addTearDown(container.dispose);
+
+      final controller = container.read(aiSessionControllerProvider.notifier);
+
+      final firstCall = controller.sendMessage('第一次輸入');
+      // 尚未完成時立刻送出第二次
+      await controller.sendMessage('重複連點輸入');
+
+      expect(orchestrator.handleCallCount, 1);
+
+      completer.complete(const WorkflowCompleted(message: '完成'));
+      await firstCall;
+
+      final state = container.read(aiSessionControllerProvider);
+      expect(state.isProcessing, isFalse);
+      expect(state.messages.where((m) => m.type == ChatMessageType.user).length, 1);
+    });
+
+    test('發生暫態例外時應保留先前的 suspendedState，不遺失使用者多輪進度', () async {
+      final orchestrator = _ControllableOrchestrator();
+      const suspended = _StubSuspendedState();
+      orchestrator.nextResult = const WorkflowRequiresInput(suspended);
+
+      final container = ProviderContainer(
+        overrides: [
+          aiOrchestratorProvider.overrideWithValue(orchestrator),
+        ],
+      );
+      addTearDown(container.dispose);
+
+      final controller = container.read(aiSessionControllerProvider.notifier);
+      await controller.sendMessage('刪除帳目');
+      expect(container.read(aiSessionControllerProvider).suspendedState, suspended);
+
+      // 下一輪因網路異常失敗
+      orchestrator.shouldThrow = true;
+      await controller.sendMessage('改成昨天');
+
+      final state = container.read(aiSessionControllerProvider);
+      expect(state.isProcessing, isFalse);
+      expect(state.suspendedState, suspended);
+      expect(state.messages.last.type, ChatMessageType.error);
+    });
+
+    test('cancelActiveWorkflow 應釋放掛起狀態並記錄系統取消訊息', () async {
+      final orchestrator = _ControllableOrchestrator();
+      orchestrator.nextResult = const WorkflowRequiresInput(_StubSuspendedState());
+
+      final container = ProviderContainer(
+        overrides: [
+          aiOrchestratorProvider.overrideWithValue(orchestrator),
+        ],
+      );
+      addTearDown(container.dispose);
+
+      final controller = container.read(aiSessionControllerProvider.notifier);
+      await controller.sendMessage('刪除帳目');
+      expect(container.read(aiSessionControllerProvider).suspendedState, isNotNull);
+
+      controller.cancelActiveWorkflow();
+
+      final state = container.read(aiSessionControllerProvider);
+      expect(state.suspendedState, isNull);
+      expect(state.messages.last.type, ChatMessageType.system);
+      expect(state.messages.last.text, contains('已取消'));
+    });
+  });
+}

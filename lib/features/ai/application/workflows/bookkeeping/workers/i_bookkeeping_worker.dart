@@ -1,14 +1,11 @@
-import 'package:equity_tracker/features/ai/domain/models/workflow_step_result.dart';
 import 'package:equity_tracker/features/ai/application/workflows/bookkeeping/bookkeeping_state.dart';
 
 abstract interface class IBookkeepingWorker {
   Future<bool> requiresProcessing(BookkeepingRecord record);
 
-  Future<WorkflowStepResult?> process(
-    int recordIndex,
+  Future<BookkeepingWorkerOutcome> process(
     BookkeepingRecord record,
-    List<BookkeepingRecord> allRecords,
-    String originalText, {
+    BookkeepingContext context, {
     void Function(String)? onProgress,
   });
 }

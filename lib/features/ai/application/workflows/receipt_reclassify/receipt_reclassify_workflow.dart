@@ -100,6 +100,7 @@ class ReceiptReclassifyWorkflow implements IAIWorkflow {
           title: originalTx.title,
           note: originalTx.note,
           amount: originalTx.amount,
+          date: originalTx.date,
           oldCategoryId: invoiceCat.id,
           oldCategoryName: invoiceCat.name,
           newCategoryId: newCat.id,

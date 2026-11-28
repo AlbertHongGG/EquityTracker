@@ -140,22 +140,23 @@ class LedgerGatewayImpl implements ILedgerGateway {
         title: title,
         amount: draft.price!,
         categoryId: draft.categoryId ?? 'other',
-        type: TransactionType.expense,
+        type: draft.isExpense ? TransactionType.expense : TransactionType.income,
         date: txDate,
         createdAt: DateTime.now(),
         note: note,
       );
 
-      // 呼叫 Notifier 新增（包含 Optimistic update、Notion sync、以及更新內部列表）
-      await _transactionList.addTransaction(tx);
+      // 呼叫 Notifier 新增並取得含真實資料庫 ID 的實體
+      final savedTx = await _transactionList.addTransaction(tx);
 
       createdItems.add(AITransactionViewItem(
-        id: tx.id,
+        id: savedTx.id,
         title: title,
         note: note,
-        amount: tx.amount,
-        categoryId: tx.categoryId,
+        amount: savedTx.amount,
+        categoryId: savedTx.categoryId,
         date: txDate,
+        isExpense: draft.isExpense,
       ));
     }
 
