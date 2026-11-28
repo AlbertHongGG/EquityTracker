@@ -3,6 +3,7 @@ import 'package:equity_tracker/features/category/data/category_repository.dart';
 import 'package:equity_tracker/features/transaction/data/transaction_repository.dart';
 import 'package:equity_tracker/features/transaction/data/transaction_model.dart';
 import 'package:equity_tracker/features/ai/domain/entities/ai_category_ref.dart';
+import 'package:equity_tracker/features/ai/domain/entities/ai_merchant_info.dart';
 import 'package:equity_tracker/features/ai/domain/entities/ai_transaction_draft.dart';
 import 'package:equity_tracker/features/ai/domain/entities/ai_transaction_summary.dart';
 import 'package:equity_tracker/features/ai/domain/entities/ai_transaction_view_item.dart';
@@ -59,20 +60,26 @@ class LedgerGatewayImpl implements ILedgerGateway {
     return null;
   }
 
+  AITransactionSummary _toSummary(TransactionModel t) {
+    return AITransactionSummary(
+      id: t.id!,
+      title: t.title ?? '',
+      note: t.note,
+      amount: t.amount,
+      categoryId: t.categoryId,
+      date: t.date,
+      merchantInfo: AIMerchantInfo(
+        name: t.merchantInfo.name,
+        taxId: t.merchantInfo.taxId,
+        address: t.merchantInfo.address,
+      ),
+    );
+  }
+
   @override
   Future<List<AITransactionSummary>> getTransactionsByCategoryId(String categoryId) async {
     final txs = await _transactionRepo.getTransactionsByCategoryId(categoryId);
-    return txs
-        .where((t) => t.id != null)
-        .map((t) => AITransactionSummary(
-              id: t.id!,
-              title: t.title ?? '',
-              note: t.note,
-              amount: t.amount,
-              categoryId: t.categoryId,
-              date: t.date,
-            ))
-        .toList();
+    return txs.where((t) => t.id != null).map(_toSummary).toList();
   }
 
   @override
@@ -98,17 +105,7 @@ class LedgerGatewayImpl implements ILedgerGateway {
       type: type,
     );
 
-    return txs
-        .where((t) => t.id != null)
-        .map((t) => AITransactionSummary(
-              id: t.id!,
-              title: t.title ?? '',
-              note: t.note,
-              amount: t.amount,
-              categoryId: t.categoryId,
-              date: t.date,
-            ))
-        .toList();
+    return txs.where((t) => t.id != null).map(_toSummary).toList();
   }
 
   @override
@@ -189,6 +186,27 @@ class LedgerGatewayImpl implements ILedgerGateway {
     }
 
     // 3. 刷新交易列表快取，確保所有 UI (如首頁/趨勢/清單) 同步呈現最新分類
+    _onTransactionsChanged();
+  }
+
+  @override
+  Future<void> batchUpdateTitles(Map<int, String> txIdToNewTitle) async {
+    if (txIdToNewTitle.isEmpty) return;
+
+    final isNotionEnabled = _isNotionSyncEnabled();
+
+    // 1. 執行 SQLite Batch 批次更新標題
+    await _transactionRepo.batchUpdateTransactionsTitle(
+      txIdToNewTitle,
+      markPendingSync: isNotionEnabled,
+    );
+
+    // 2. 若有開啟 Notion 同步，統一排程一次序列化推播
+    if (isNotionEnabled) {
+      _scheduleNotionPush();
+    }
+
+    // 3. 刷新交易列表快取，確保所有 UI 同步呈現最新店名
     _onTransactionsChanged();
   }
 

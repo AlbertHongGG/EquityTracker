@@ -1,6 +1,7 @@
 import 'package:equity_tracker/features/ai/domain/entities/ai_transaction_summary.dart';
 import 'package:equity_tracker/features/ai/domain/entities/ai_transaction_view_item.dart';
 import 'package:equity_tracker/features/ai/domain/entities/category_correction_item.dart';
+import 'package:equity_tracker/features/ai/domain/entities/title_correction_item.dart';
 
 enum ChatMessageType { user, ai, system, error }
 
@@ -19,6 +20,12 @@ final class CreatedTransactionsAttachment extends ChatAttachmentPayload {
 final class CategoryCorrectionAttachment extends ChatAttachmentPayload {
   final List<CategoryCorrectionItem> items;
   const CategoryCorrectionAttachment(this.items);
+}
+
+/// 發票營業人名稱修正結果附件 (展示每筆舊名稱 -> 真實店名對比)
+final class TitleCorrectionAttachment extends ChatAttachmentPayload {
+  final List<TitleCorrectionItem> items;
+  const TitleCorrectionAttachment(this.items);
 }
 
 /// 範圍刪除交易完成附件 (唯讀摘要清單，不可點擊跳轉編輯)

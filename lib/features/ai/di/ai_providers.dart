@@ -5,8 +5,10 @@ import 'package:equity_tracker/features/ai/application/orchestrator/ai_orchestra
 import 'package:equity_tracker/features/ai/application/workflows/bookkeeping/bookkeeping_workflow.dart';
 import 'package:equity_tracker/features/ai/application/workflows/delete_transactions/delete_transactions_workflow.dart';
 import 'package:equity_tracker/features/ai/application/workflows/receipt_reclassify/receipt_reclassify_workflow.dart';
+import 'package:equity_tracker/features/ai/application/workflows/receipt_title_normalize/receipt_title_normalize_workflow.dart';
 import 'package:equity_tracker/features/ai/domain/ports/i_ledger_gateway.dart';
 import 'package:equity_tracker/features/ai/infrastructure/agents/batch_categorization_agent/batch_categorization_agent.dart';
+import 'package:equity_tracker/features/ai/infrastructure/agents/batch_merchant_name_agent/batch_merchant_name_agent.dart';
 import 'package:equity_tracker/features/ai/infrastructure/agents/correction_agent/correction_agent.dart';
 import 'package:equity_tracker/features/ai/infrastructure/agents/extraction_agent/extraction_agent.dart';
 import 'package:equity_tracker/features/ai/infrastructure/agents/intent_router_agent/intent_router_agent.dart';
@@ -104,6 +106,14 @@ final batchCategorizationAgentProvider =
   );
 });
 
+final batchMerchantNameAgentProvider =
+    Provider<BatchMerchantNameAgent>((ref) {
+  return BatchMerchantNameAgent(
+    ref.watch(aiProviderProvider),
+    ref.watch(apiLogManagerProvider.notifier),
+  );
+});
+
 final rangeExtractionAgentProvider = Provider<RangeExtractionAgent>((ref) {
   return RangeExtractionAgent(
     ref.watch(aiProviderProvider),
@@ -141,6 +151,17 @@ final receiptReclassifyWorkflowProvider =
   );
 });
 
+final receiptTitleNormalizeWorkflowProvider =
+    Provider<ReceiptTitleNormalizeWorkflow>((ref) {
+  return ReceiptTitleNormalizeWorkflow(
+    ledgerGateway: ref.watch(ledgerGatewayProvider),
+    merchantNameAgent: ref.watch(batchMerchantNameAgentProvider),
+    mapSearchService: ref.watch(mapSearchServiceProvider),
+    isGoogleMapEnabled:
+        ref.watch(aiConfigControllerProvider).isGoogleMapEnabled,
+  );
+});
+
 final deleteTransactionsWorkflowProvider =
     Provider<DeleteTransactionsWorkflow>((ref) {
   return DeleteTransactionsWorkflow(
@@ -158,6 +179,7 @@ final aiOrchestratorProvider = Provider<AIOrchestrator>((ref) {
     workflows: [
       ref.watch(bookkeepingWorkflowProvider),
       ref.watch(receiptReclassifyWorkflowProvider),
+      ref.watch(receiptTitleNormalizeWorkflowProvider),
       ref.watch(deleteTransactionsWorkflowProvider),
     ],
   );

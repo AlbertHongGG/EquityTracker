@@ -197,6 +197,46 @@ class TransactionRepository {
     });
   }
 
+  /// 原子性批次更新交易標題（保留 pendingCreate 狀態並遞增 syncVersion）
+  Future<void> batchUpdateTransactionsTitle(
+    Map<int, String> txIdToNewTitle, {
+    required bool markPendingSync,
+  }) async {
+    if (txIdToNewTitle.isEmpty) return;
+    final db = await _dbHelper.database;
+    await db.transaction((txn) async {
+      for (final entry in txIdToNewTitle.entries) {
+        if (markPendingSync) {
+          await txn.rawUpdate(
+            '''
+            UPDATE transactions
+            SET title = ?,
+                syncVersion = syncVersion + 1,
+                syncStatus = CASE
+                  WHEN syncStatus = ? THEN ?
+                  ELSE ?
+                END
+            WHERE id = ? AND syncStatus != ?
+            ''',
+            [
+              entry.value,
+              SyncStatus.pendingCreate.name,
+              SyncStatus.pendingCreate.name,
+              SyncStatus.pendingUpdate.name,
+              entry.key,
+              SyncStatus.pendingDelete.name,
+            ],
+          );
+        } else {
+          await txn.rawUpdate(
+            'UPDATE transactions SET title = ?, syncVersion = syncVersion + 1 WHERE id = ? AND syncStatus != ?',
+            [entry.value, entry.key, SyncStatus.pendingDelete.name],
+          );
+        }
+      }
+    });
+  }
+
   Future<int> getTotalAmountByType(TransactionType type) async {
     final db = await _dbHelper.database;
     final List<Map<String, dynamic>> result = await db.rawQuery(

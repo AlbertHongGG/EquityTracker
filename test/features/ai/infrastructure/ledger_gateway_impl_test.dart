@@ -3,6 +3,7 @@ import 'package:equity_tracker/core/enums/sync_status.dart';
 import 'package:equity_tracker/core/enums/transaction_type.dart';
 import 'package:equity_tracker/features/category/data/category_model.dart';
 import 'package:equity_tracker/features/category/data/category_repository.dart';
+import 'package:equity_tracker/features/transaction/data/merchant_info.dart';
 import 'package:equity_tracker/features/transaction/data/transaction_model.dart';
 import 'package:equity_tracker/features/transaction/data/transaction_repository.dart';
 import 'package:equity_tracker/features/ai/domain/entities/ai_transaction_draft.dart';
@@ -25,6 +26,8 @@ class FakeTransactionRepository extends TransactionRepository {
 
   Map<int, String> lastBatchUpdates = {};
   bool? lastMarkPendingSync;
+  Map<int, String> lastBatchTitleUpdates = {};
+  bool? lastTitleMarkPendingSync;
   List<int>? lastBatchDeletedIds;
   bool? lastDeleteNotionEnabled;
   bool queryTransactionsCalled = false;
@@ -87,6 +90,15 @@ class FakeTransactionRepository extends TransactionRepository {
   }) async {
     lastBatchUpdates = txIdToNewCategoryId;
     lastMarkPendingSync = markPendingSync;
+  }
+
+  @override
+  Future<void> batchUpdateTransactionsTitle(
+    Map<int, String> txIdToNewTitle, {
+    required bool markPendingSync,
+  }) async {
+    lastBatchTitleUpdates = Map<int, String>.from(txIdToNewTitle);
+    lastTitleMarkPendingSync = markPendingSync;
   }
 
   @override
@@ -283,6 +295,49 @@ void main() {
       expect(fakeTxRepo.lastDeleteNotionEnabled, isFalse);
       expect(notionPushCount, 0);
       expect(transactionsChangedCount, 1);
+    });
+
+    test('getTransactionsByCategoryId 能正確映射營業人資訊至 AIMerchantInfo', () async {
+      final now = DateTime.now();
+      fakeTxRepo.transactions = [
+        TransactionModel(
+          id: 301,
+          title: '統一超商股份有限公司台北市第一五七分公司',
+          amount: 39,
+          categoryId: 'cat_invoice',
+          type: TransactionType.expense,
+          date: now,
+          createdAt: now,
+          merchantInfo: const MerchantInfo(
+            name: '統一超商股份有限公司台北市第一五七分公司',
+            taxId: '27254321',
+            address: '台北市大同區大龍街100號',
+          ),
+        ),
+      ];
+
+      final summaries = await gateway.getTransactionsByCategoryId('cat_invoice');
+      expect(summaries.length, 1);
+      expect(summaries.first.merchantInfo.name, '統一超商股份有限公司台北市第一五七分公司');
+      expect(summaries.first.merchantInfo.taxId, '27254321');
+      expect(summaries.first.merchantInfo.address, '台北市大同區大龍街100號');
+    });
+
+    test('batchUpdateTitles 在開啟／關閉 Notion 時正確標記同步與觸發刷新', () async {
+      notionSyncEnabled = true;
+      await gateway.batchUpdateTitles({301: '7-ELEVEN 大龍門市'});
+
+      expect(fakeTxRepo.lastBatchTitleUpdates, {301: '7-ELEVEN 大龍門市'});
+      expect(fakeTxRepo.lastTitleMarkPendingSync, isTrue);
+      expect(notionPushCount, 1);
+      expect(transactionsChangedCount, 1);
+
+      notionSyncEnabled = false;
+      await gateway.batchUpdateTitles({302: '星巴克 時代門市'});
+      expect(fakeTxRepo.lastBatchTitleUpdates, {302: '星巴克 時代門市'});
+      expect(fakeTxRepo.lastTitleMarkPendingSync, isFalse);
+      expect(notionPushCount, 1);
+      expect(transactionsChangedCount, 2);
     });
   });
 }

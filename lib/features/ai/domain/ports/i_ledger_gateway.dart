@@ -29,6 +29,9 @@ abstract interface class ILedgerGateway {
   /// 批次更新特定交易的 categoryId (具原子性，並自動觸發同步機制)
   Future<void> batchUpdateCategories(Map<int, String> txIdToNewCategoryId);
 
+  /// 批次更新特定交易的 title (具原子性，並自動觸發同步機制)
+  Future<void> batchUpdateTitles(Map<int, String> txIdToNewTitle);
+
   /// 批次刪除指定交易 IDs (具原子性，依 Notion 同步設定自動處理軟/硬刪除並觸發刷新)
   Future<void> batchDeleteTransactions(List<int> transactionIds);
 }

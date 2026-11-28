@@ -1,3 +1,5 @@
+import 'package:equity_tracker/features/ai/domain/entities/ai_merchant_info.dart';
+
 class AITransactionSummary {
   final int id;
   final String title;
@@ -5,6 +7,7 @@ class AITransactionSummary {
   final int amount;
   final String categoryId;
   final DateTime date;
+  final AIMerchantInfo merchantInfo;
 
   const AITransactionSummary({
     required this.id,
@@ -13,6 +16,7 @@ class AITransactionSummary {
     required this.amount,
     required this.categoryId,
     required this.date,
+    this.merchantInfo = const AIMerchantInfo.empty(),
   });
 
   @override

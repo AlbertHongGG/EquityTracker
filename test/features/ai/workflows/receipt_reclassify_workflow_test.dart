@@ -74,6 +74,9 @@ class MockLedgerGateway implements ILedgerGateway {
   }
 
   @override
+  Future<void> batchUpdateTitles(Map<int, String> txIdToNewTitle) async {}
+
+  @override
   Future<List<AITransactionViewItem>> createTransactions(List<AITransactionDraft> drafts) async {
     return [];
   }

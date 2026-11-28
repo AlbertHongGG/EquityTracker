@@ -29,6 +29,11 @@ enum ApiLogCategory {
     displayName: 'AI 類別矯正',
     icon: Icons.auto_fix_high_rounded,
   ),
+  aiTitleCorrection(
+    key: 'ai_title_correction',
+    displayName: 'AI 店名修正',
+    icon: Icons.drive_file_rename_outline_rounded,
+  ),
   aiRangeDelete(
     key: 'ai_range_delete',
     displayName: 'AI 範圍刪除',
@@ -147,6 +152,15 @@ class ApiLogTabConfig {
       emptyStateTitle: '尚無矯正日誌',
       emptyStateDescription: '尚未產生發票類別矯正紀錄',
       emptyStateIcon: Icons.auto_fix_high_outlined,
+    ),
+    ApiLogTabConfig(
+      id: 'tab_title_correction',
+      tabName: '店名修正',
+      tabIcon: Icons.drive_file_rename_outline_rounded,
+      category: ApiLogCategory.aiTitleCorrection,
+      emptyStateTitle: '尚無店名修正日誌',
+      emptyStateDescription: '尚未產生發票店名辨識紀錄',
+      emptyStateIcon: Icons.drive_file_rename_outline_outlined,
     ),
     ApiLogTabConfig(
       id: 'tab_range_delete',

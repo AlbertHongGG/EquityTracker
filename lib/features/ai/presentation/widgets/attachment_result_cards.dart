@@ -3,6 +3,7 @@ import 'package:go_router/go_router.dart';
 import 'package:equity_tracker/features/ai/domain/entities/ai_transaction_summary.dart';
 import 'package:equity_tracker/features/ai/domain/entities/ai_transaction_view_item.dart';
 import 'package:equity_tracker/features/ai/domain/entities/category_correction_item.dart';
+import 'package:equity_tracker/features/ai/domain/entities/title_correction_item.dart';
 import 'package:equity_tracker/features/ai/domain/models/chat_message.dart';
 import 'package:equity_tracker/features/transaction/data/transaction_model.dart';
 import 'package:equity_tracker/core/enums/transaction_type.dart';
@@ -24,6 +25,8 @@ class AttachmentResultCards extends StatelessWidget {
         _buildCreatedTransactions(context, items),
       CategoryCorrectionAttachment(:final items) =>
         _buildCategoryCorrections(context, items),
+      TitleCorrectionAttachment(:final items) =>
+        _buildTitleCorrections(context, items),
       DeletedTransactionsAttachment(
         :final items,
         :final totalAmount,
@@ -236,6 +239,127 @@ class AttachmentResultCards extends StatelessWidget {
                           ],
                         ),
                       ),
+                      Text(
+                        '\$${item.amount}',
+                        style: TextStyle(
+                          fontSize: 16,
+                          fontWeight: FontWeight.bold,
+                          fontFamily: 'Outfit',
+                          color: Theme.of(context).primaryColor,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          );
+        }),
+      ],
+    );
+  }
+
+  Widget _buildTitleCorrections(
+    BuildContext context,
+    List<TitleCorrectionItem> items,
+  ) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const SizedBox(height: 8),
+        ...items.map((item) {
+          return Padding(
+            padding: const EdgeInsets.only(bottom: 8.0),
+            child: Material(
+              color: Colors.transparent,
+              child: InkWell(
+                borderRadius: BorderRadius.circular(12),
+                onTap: () {
+                  final tx = TransactionModel(
+                    id: item.transactionId,
+                    title: item.newTitle,
+                    amount: item.amount,
+                    categoryId: item.categoryId,
+                    type: TransactionType.expense,
+                    date: item.date,
+                    createdAt: DateTime.now(),
+                    note: item.note,
+                  );
+                  Navigator.of(context).pop();
+                  context.push('/add-transaction', extra: {'transaction': tx});
+                },
+                child: Container(
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: isDark
+                        ? Colors.white.withValues(alpha: 0.05)
+                        : Colors.black.withValues(alpha: 0.03),
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(
+                      color: isDark ? Colors.white12 : Colors.black12,
+                    ),
+                  ),
+                  child: Row(
+                    children: [
+                      Container(
+                        padding: const EdgeInsets.all(8),
+                        decoration: BoxDecoration(
+                          color: Theme.of(context)
+                              .primaryColor
+                              .withValues(alpha: 0.1),
+                          shape: BoxShape.circle,
+                        ),
+                        child: Icon(
+                          Icons.drive_file_rename_outline_rounded,
+                          size: 16,
+                          color: Theme.of(context).primaryColor,
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              item.oldTitle.isNotEmpty ? item.oldTitle : '未命名',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontSize: 12,
+                                color:
+                                    isDark ? Colors.white38 : Colors.black38,
+                                decoration: TextDecoration.lineThrough,
+                              ),
+                            ),
+                            const SizedBox(height: 4),
+                            Text(
+                              item.newTitle,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontSize: 14,
+                                fontWeight: FontWeight.w600,
+                                color: isDark ? Colors.white : Colors.black87,
+                              ),
+                            ),
+                            if (item.reason != null &&
+                                item.reason!.isNotEmpty) ...[
+                              const SizedBox(height: 2),
+                              Text(
+                                item.reason!,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  fontSize: 11,
+                                  color:
+                                      isDark ? Colors.white54 : Colors.black54,
+                                ),
+                              ),
+                            ],
+                          ],
+                        ),
+                      ),
+                      const SizedBox(width: 8),
                       Text(
                         '\$${item.amount}',
                         style: TextStyle(

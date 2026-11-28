@@ -5,6 +5,9 @@ enum AIIntent {
   /// 矯正發票類別 (將發票項目的類別批次修正為真實類別)
   reclassifyReceipts('reclassify_receipts'),
 
+  /// 修正發票營業人名稱 (依據營業人、統編、地址批次判別真實店名)
+  normalizeReceiptTitles('normalize_receipt_titles'),
+
   /// 刪除特定範圍區塊的記帳項目
   deleteTransactions('delete_transactions'),
 

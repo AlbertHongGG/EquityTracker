@@ -107,6 +107,9 @@ class FakeLedgerGateway implements ILedgerGateway {
       Map<int, String> txIdToNewCategoryId) async {}
 
   @override
+  Future<void> batchUpdateTitles(Map<int, String> txIdToNewTitle) async {}
+
+  @override
   Future<void> batchDeleteTransactions(List<int> transactionIds) async {
     lastDeletedIds = List<int>.from(transactionIds);
   }
