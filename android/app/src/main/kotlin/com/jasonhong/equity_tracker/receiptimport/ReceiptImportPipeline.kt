@@ -70,7 +70,8 @@ class ReceiptImportPipeline private constructor(private val appContext: Context)
      */
     fun processBatch(
         sourceApp: String,
-        payloadsJson: String
+        payloadsJson: String,
+        forceInsert: Boolean = false
     ): ReceiptBatchImportResult {
         val parsedBatch = parser.parseBatchJson(payloadsJson).getOrElse { parseErr ->
             return ReceiptBatchImportResult(
@@ -83,7 +84,7 @@ class ReceiptImportPipeline private constructor(private val appContext: Context)
             return ReceiptBatchImportResult(results = emptyList())
         }
 
-        val batchResult = dbWriter.insertReceiptsBatch(appContext, sourceApp, parsedBatch)
+        val batchResult = dbWriter.insertReceiptsBatch(appContext, sourceApp, parsedBatch, forceInsert)
         val firstInsertedId = batchResult.firstInsertedId
 
         if (firstInsertedId != null && batchResult.importedReceiptCount > 0) {

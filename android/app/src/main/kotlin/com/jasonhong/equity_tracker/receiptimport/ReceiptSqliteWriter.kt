@@ -78,7 +78,8 @@ class ReceiptSqliteWriter {
     fun insertReceiptsBatch(
         context: Context,
         sourceApp: String,
-        parsedItems: List<Result<ReceiptPayloadDto>>
+        parsedItems: List<Result<ReceiptPayloadDto>>,
+        forceInsert: Boolean = false
     ): ReceiptBatchImportResult {
         val dbFile = context.getDatabasePath(DB_NAME)
         if (!dbFile.exists()) {
@@ -116,7 +117,7 @@ class ReceiptSqliteWriter {
                 try {
                     db.beginTransaction()
                     try {
-                        if (key != null && hasIdempotencyRecord(db, normalizedSource, key)) {
+                        if (!forceInsert && key != null && hasIdempotencyRecord(db, normalizedSource, key)) {
                             db.setTransactionSuccessful()
                             itemResults.add(
                                 ReceiptBatchItemResult(
@@ -216,7 +217,7 @@ class ReceiptSqliteWriter {
             put("idempotency_key", idempotencyKey)
             put("imported_at", importedAt)
         }
-        val rowId = db.insert(TABLE_IDEMPOTENCY, null, values)
+        val rowId = db.insertWithOnConflict(TABLE_IDEMPOTENCY, null, values, SQLiteDatabase.CONFLICT_REPLACE)
         if (rowId == -1L) {
             throw IllegalStateException("Failed to insert idempotency record for $sourceApp:$idempotencyKey")
         }

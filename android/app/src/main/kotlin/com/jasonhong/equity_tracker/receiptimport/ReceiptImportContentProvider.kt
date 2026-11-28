@@ -28,7 +28,11 @@ class ReceiptImportContentProvider : ContentProvider() {
         const val METHOD_IMPORT_BATCH = "import_receipts_batch"
         const val KEY_SCHEMA_VERSION = "schema_version"
         const val KEY_PAYLOADS_JSON = "payloads_json"
+        const val KEY_IMPORT_MODE = "import_mode"
         const val KEY_SOURCE_APP_FALLBACK = "source_app"
+
+        const val IMPORT_MODE_DEDUPLICATE = "DEDUPLICATE"
+        const val IMPORT_MODE_FORCE_INSERT = "FORCE_INSERT"
 
         const val KEY_STATUS = "status"
         const val KEY_ERROR_MESSAGE = "error_message"
@@ -51,13 +55,17 @@ class ReceiptImportContentProvider : ContentProvider() {
             return errorBundle("Missing required extra: $KEY_PAYLOADS_JSON")
         }
 
+        val importMode = extras.getString(KEY_IMPORT_MODE, IMPORT_MODE_DEDUPLICATE)
+        val forceInsert = importMode == IMPORT_MODE_FORCE_INSERT
+
         val trustedSourceApp = callingPackage?.takeIf { it.isNotBlank() }
             ?: extras.getString(KEY_SOURCE_APP_FALLBACK)?.takeIf { it.isNotBlank() }
             ?: "unknown"
 
         val batchResult = ReceiptImportPipeline.getInstance(ctx).processBatch(
             sourceApp = trustedSourceApp,
-            payloadsJson = payloadsJson
+            payloadsJson = payloadsJson,
+            forceInsert = forceInsert
         )
 
         if (batchResult.fatalError != null) {
