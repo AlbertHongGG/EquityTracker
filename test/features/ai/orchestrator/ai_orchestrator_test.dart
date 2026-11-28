@@ -1,11 +1,12 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:equity_tracker/features/ai/application/orchestrator/ai_orchestrator.dart';
 import 'package:equity_tracker/features/ai/domain/enums/ai_intent.dart';
 import 'package:equity_tracker/features/ai/domain/models/workflow_interaction_spec.dart';
 import 'package:equity_tracker/features/ai/domain/models/workflow_step_result.dart';
 import 'package:equity_tracker/features/ai/domain/workflows/i_ai_workflow.dart';
+import 'package:equity_tracker/features/ai/domain/workflows/workflow_descriptor.dart';
 import 'package:equity_tracker/features/ai/infrastructure/agents/intent_router_agent/intent_router_agent.dart';
 import 'package:equity_tracker/features/ai/infrastructure/providers/ai_provider.dart';
-import 'package:equity_tracker/features/ai/application/orchestrator/ai_orchestrator.dart';
 
 class FakeAIProvider implements AIProvider {
   @override
@@ -23,11 +24,16 @@ class FakeAIProvider implements AIProvider {
 
 class FakeIntentRouterAgent extends IntentRouterAgent {
   AIIntent mockedIntent = AIIntent.addTransaction;
+  IntentRouterInput? lastInput;
 
   FakeIntentRouterAgent() : super(FakeAIProvider());
 
   @override
-  Future<IntentRouterResult> execute(String input, {void Function(String)? onChunk}) async {
+  Future<IntentRouterResult> execute(
+    IntentRouterInput input, {
+    void Function(String)? onChunk,
+  }) async {
+    lastInput = input;
     return IntentRouterResult(
       intent: mockedIntent,
       explanation: 'mock',
@@ -37,14 +43,26 @@ class FakeIntentRouterAgent extends IntentRouterAgent {
 
 class StubWorkflow implements IAIWorkflow {
   @override
-  final AIIntent supportedIntent;
+  final WorkflowDescriptor descriptor;
   bool startCalled = false;
   bool resumeCalled = false;
 
-  StubWorkflow(this.supportedIntent);
+  StubWorkflow({
+    required AIIntent intent,
+    required String displayName,
+    String example = '範例指令',
+  }) : descriptor = WorkflowDescriptor(
+          intent: intent,
+          displayName: displayName,
+          description: '$displayName 說明',
+          examples: [example],
+        );
 
   @override
-  Future<WorkflowStepResult> start(String userInput, {void Function(String step)? onProgress}) async {
+  Future<WorkflowStepResult> start(
+    String userInput, {
+    void Function(String step)? onProgress,
+  }) async {
     startCalled = true;
     return const WorkflowCompleted(message: 'start ok');
   }
@@ -78,9 +96,21 @@ void main() {
 
     setUp(() {
       fakeRouter = FakeIntentRouterAgent();
-      bookkeepingWf = StubWorkflow(AIIntent.addTransaction);
-      reclassifyWf = StubWorkflow(AIIntent.reclassifyReceipts);
-      deleteWf = StubWorkflow(AIIntent.deleteTransactions);
+      bookkeepingWf = StubWorkflow(
+        intent: AIIntent.addTransaction,
+        displayName: '自動智慧記帳',
+        example: '午餐吃排骨飯 100 元',
+      );
+      reclassifyWf = StubWorkflow(
+        intent: AIIntent.reclassifyReceipts,
+        displayName: '發票類別智慧矯正',
+        example: '幫我把發票類別重新整理',
+      );
+      deleteWf = StubWorkflow(
+        intent: AIIntent.deleteTransactions,
+        displayName: '範圍批次刪除記帳',
+        example: '幫我刪除昨天的餐飲消費',
+      );
       orchestrator = AIOrchestrator(
         intentRouter: fakeRouter,
         workflows: [bookkeepingWf, reclassifyWf, deleteWf],
@@ -95,14 +125,16 @@ void main() {
 
       expect(bookkeepingWf.resumeCalled, isTrue);
       expect(bookkeepingWf.startCalled, isFalse);
+      expect(fakeRouter.lastInput, isNull);
       expect(result, isA<WorkflowCompleted>());
     });
 
-    test('新增記帳意圖分發至 BookkeepingWorkflow', () async {
+    test('新增記帳意圖分發至 BookkeepingWorkflow 並動態傳遞可用能力描述至 Router', () async {
       fakeRouter.mockedIntent = AIIntent.addTransaction;
 
       final result = await orchestrator.handleInput('午餐吃 100 元');
 
+      expect(fakeRouter.lastInput?.availableWorkflows.length, 3);
       expect(bookkeepingWf.startCalled, isTrue);
       expect(reclassifyWf.startCalled, isFalse);
       expect(result, isA<WorkflowCompleted>());
@@ -130,7 +162,7 @@ void main() {
       expect(result, isA<WorkflowCompleted>());
     });
 
-    test('未支援意圖時，回傳友善引導訊息，不觸發任何工作流', () async {
+    test('未支援意圖時，動態依據已註冊 workflows 組裝友善引導訊息', () async {
       fakeRouter.mockedIntent = AIIntent.unsupported;
 
       final result = await orchestrator.handleInput('明天會下雨嗎？');

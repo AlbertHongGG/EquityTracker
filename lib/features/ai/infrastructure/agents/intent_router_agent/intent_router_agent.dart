@@ -1,12 +1,20 @@
-import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:equity_tracker/core/logging/data/api_log_manager.dart';
 import 'package:equity_tracker/core/logging/domain/api_log_category.dart';
 import 'package:equity_tracker/core/logging/domain/i_api_logger.dart';
 import 'package:equity_tracker/features/ai/domain/enums/ai_intent.dart';
+import 'package:equity_tracker/features/ai/domain/workflows/workflow_descriptor.dart';
 import 'package:equity_tracker/features/ai/infrastructure/agents/base_agent.dart';
-import 'package:equity_tracker/features/ai/infrastructure/providers/ai_provider.dart';
-import 'package:equity_tracker/features/ai/infrastructure/providers/provider_factory.dart';
 import 'package:equity_tracker/features/ai/infrastructure/agents/intent_router_agent/prompts.dart';
+import 'package:equity_tracker/features/ai/infrastructure/providers/ai_provider.dart';
+
+class IntentRouterInput {
+  final String userInput;
+  final List<WorkflowDescriptor> availableWorkflows;
+
+  const IntentRouterInput({
+    required this.userInput,
+    required this.availableWorkflows,
+  });
+}
 
 class IntentRouterResult {
   final AIIntent intent;
@@ -25,7 +33,8 @@ class IntentRouterResult {
   }
 }
 
-class IntentRouterAgent extends BaseAgent<String, IntentRouterResult> {
+class IntentRouterAgent
+    extends BaseAgent<IntentRouterInput, IntentRouterResult> {
   IntentRouterAgent(AIProvider provider, [IApiLogger? logManager])
       : super(
           'IntentRouter',
@@ -35,23 +44,22 @@ class IntentRouterAgent extends BaseAgent<String, IntentRouterResult> {
         );
 
   @override
-  Future<IntentRouterResult> execute(String input, {void Function(String)? onChunk}) async {
-    final systemPrompt = buildIntentRouterSystemPrompt();
-    final userPrompt = buildIntentRouterUserPrompt(input);
-
-    String resultText = '';
-    final stream = executeStreamPrompt(userPrompt, systemPrompt);
-
-    await for (final chunk in stream) {
-      resultText += chunk;
-      if (onChunk != null) onChunk(chunk);
-    }
+  Future<IntentRouterResult> execute(
+    IntentRouterInput input, {
+    void Function(String)? onChunk,
+  }) async {
+    final systemPrompt =
+        buildIntentRouterSystemPrompt(input.availableWorkflows);
+    final userPrompt = buildIntentRouterUserPrompt(input.userInput);
 
     try {
-      final map = extractJson<Map<String, dynamic>>(resultText, 'object');
+      final map = await executeJsonObject(
+        userPrompt,
+        systemPrompt,
+        onChunk: onChunk,
+      );
       return IntentRouterResult.fromMap(map);
     } catch (_) {
-      // 容錯機制：若解析失敗，預設轉交通用或記帳
       return const IntentRouterResult(
         intent: AIIntent.unsupported,
         explanation: '無法確定意圖',
@@ -59,10 +67,3 @@ class IntentRouterAgent extends BaseAgent<String, IntentRouterResult> {
     }
   }
 }
-
-final intentRouterAgentProvider = Provider<IntentRouterAgent>((ref) {
-  return IntentRouterAgent(
-    ref.watch(aiProviderProvider),
-    ref.watch(apiLogManagerProvider.notifier),
-  );
-});

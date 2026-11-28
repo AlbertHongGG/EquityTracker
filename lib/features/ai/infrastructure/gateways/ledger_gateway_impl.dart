@@ -1,12 +1,8 @@
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:equity_tracker/core/enums/transaction_type.dart';
-import 'package:equity_tracker/core/providers/repository_providers.dart';
 import 'package:equity_tracker/features/category/data/category_repository.dart';
 import 'package:equity_tracker/features/transaction/data/transaction_repository.dart';
 import 'package:equity_tracker/features/transaction/data/transaction_model.dart';
 import 'package:equity_tracker/features/transaction/providers/transaction_notifier.dart';
-import 'package:equity_tracker/features/notion_sync/controllers/notion_config_controller.dart';
-import 'package:equity_tracker/features/notion_sync/services/notion_sync_service.dart';
 import 'package:equity_tracker/features/ai/domain/entities/ai_category_ref.dart';
 import 'package:equity_tracker/features/ai/domain/entities/ai_transaction_draft.dart';
 import 'package:equity_tracker/features/ai/domain/entities/ai_transaction_summary.dart';
@@ -205,21 +201,3 @@ class LedgerGatewayImpl implements ILedgerGateway {
     _onTransactionsChanged();
   }
 }
-
-/// 領域帳本閘道 Provider (根作用域單例，非 autoDispose)
-final ledgerGatewayProvider = Provider<ILedgerGateway>((ref) {
-  return LedgerGatewayImpl(
-    categoryRepo: ref.watch(categoryRepositoryProvider),
-    transactionRepo: ref.watch(transactionRepositoryProvider),
-    transactionList: ref.watch(transactionNotifierProvider.notifier),
-    isNotionSyncEnabled: () => ref.read(notionConfigControllerProvider).isEnabled,
-    pushNotionPendingChanges: () {
-      Future.microtask(() {
-        ref.read(notionSyncServiceProvider).pushPendingChanges(silent: true);
-      });
-    },
-    onTransactionsChanged: () {
-      ref.invalidate(transactionListProvider);
-    },
-  );
-});

@@ -1,4 +1,3 @@
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:equity_tracker/features/ai/application/workflows/bookkeeping/bookkeeping_state.dart';
 import 'package:equity_tracker/features/ai/application/workflows/bookkeeping/workers/correction_worker.dart';
 import 'package:equity_tracker/features/ai/application/workflows/bookkeeping/workers/i_bookkeeping_worker.dart';
@@ -10,14 +9,12 @@ import 'package:equity_tracker/features/ai/domain/models/chat_message.dart';
 import 'package:equity_tracker/features/ai/domain/models/workflow_step_result.dart';
 import 'package:equity_tracker/features/ai/domain/ports/i_ledger_gateway.dart';
 import 'package:equity_tracker/features/ai/domain/workflows/i_ai_workflow.dart';
+import 'package:equity_tracker/features/ai/domain/workflows/workflow_descriptor.dart';
 import 'package:equity_tracker/features/ai/infrastructure/agents/correction_agent/correction_agent.dart';
 import 'package:equity_tracker/features/ai/infrastructure/agents/extraction_agent/extraction_agent.dart';
 import 'package:equity_tracker/features/ai/infrastructure/agents/store_lookup_agent/store_lookup_agent.dart';
 import 'package:equity_tracker/features/ai/infrastructure/agents/validation_agent/validation_agent.dart';
-import 'package:equity_tracker/features/ai/infrastructure/gateways/ledger_gateway_impl.dart';
-import 'package:equity_tracker/features/ai/infrastructure/map/google_map_search_service.dart';
 import 'package:equity_tracker/features/ai/infrastructure/map/i_map_search_service.dart';
-import 'package:equity_tracker/features/ai/presentation/controllers/ai_config_controller.dart';
 
 class BookkeepingWorkflow implements IAIWorkflow {
   static const int maxIterationsPerRecord = 10;
@@ -48,7 +45,17 @@ class BookkeepingWorkflow implements IAIWorkflow {
         ];
 
   @override
-  AIIntent get supportedIntent => AIIntent.addTransaction;
+  WorkflowDescriptor get descriptor => const WorkflowDescriptor(
+        intent: AIIntent.addTransaction,
+        displayName: '自動智慧記帳',
+        description: '使用者想要記錄一筆或多筆消費、花費或收入。',
+        examples: [
+          '午餐吃排骨飯 100 元',
+          '買了兩杯拿鐵 130',
+          '昨天在全家花費 45',
+          '今天發薪水 50000 元',
+        ],
+      );
 
   @override
   Future<WorkflowStepResult> start(
@@ -225,24 +232,3 @@ class BookkeepingWorkflow implements IAIWorkflow {
         .id;
   }
 }
-
-final bookkeepingWorkflowProvider = Provider<BookkeepingWorkflow>((ref) {
-  final ledgerGateway = ref.watch(ledgerGatewayProvider);
-  final extractionAgent = ref.watch(extractionAgentProvider);
-  final storeLookupAgent = ref.watch(storeLookupAgentProvider);
-  final mapSearchService = ref.watch(mapSearchServiceProvider);
-  final validationAgent = ref.watch(validationAgentProvider);
-  final correctionAgent = ref.watch(correctionAgentProvider);
-  final isGoogleMapEnabled =
-      ref.watch(aiConfigControllerProvider).isGoogleMapEnabled;
-
-  return BookkeepingWorkflow(
-    ledgerGateway: ledgerGateway,
-    extractionAgent: extractionAgent,
-    storeLookupAgent: storeLookupAgent,
-    mapSearchService: mapSearchService,
-    validationAgent: validationAgent,
-    correctionAgent: correctionAgent,
-    isGoogleMapEnabled: isGoogleMapEnabled,
-  );
-});

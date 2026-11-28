@@ -20,6 +20,47 @@ abstract class BaseAgent<TInput, TOutput> {
 
   Future<TOutput> execute(TInput input, {void Function(String)? onChunk});
 
+  /// 統一執行結構化 JSON Object 請求的範本方法（集中管理串流收集、日誌與解析）
+  Future<Map<String, dynamic>> executeJsonObject(
+    String prompt,
+    String? systemPrompt, {
+    void Function(String)? onChunk,
+  }) async {
+    final resultText = await _collectStreamText(
+      prompt,
+      systemPrompt,
+      onChunk: onChunk,
+    );
+    return extractJson<Map<String, dynamic>>(resultText, 'object');
+  }
+
+  /// 統一執行結構化 JSON Array 請求的範本方法（集中管理串流收集、日誌與解析）
+  Future<List<dynamic>> executeJsonArray(
+    String prompt,
+    String? systemPrompt, {
+    void Function(String)? onChunk,
+  }) async {
+    final resultText = await _collectStreamText(
+      prompt,
+      systemPrompt,
+      onChunk: onChunk,
+    );
+    return extractJson<List<dynamic>>(resultText, 'array');
+  }
+
+  Future<String> _collectStreamText(
+    String prompt,
+    String? systemPrompt, {
+    void Function(String)? onChunk,
+  }) async {
+    final buffer = StringBuffer();
+    await for (final chunk in executeStreamPrompt(prompt, systemPrompt)) {
+      buffer.write(chunk);
+      if (onChunk != null) onChunk(chunk);
+    }
+    return buffer.toString();
+  }
+
   Stream<String> executeStreamPrompt(String prompt, String? systemPrompt) async* {
     final startTime = DateTime.now().millisecondsSinceEpoch;
     final isoTimestamp = DateTime.now().toIso8601String();

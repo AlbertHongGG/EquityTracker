@@ -1,12 +1,11 @@
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:equity_tracker/features/ai/domain/entities/category_correction_item.dart';
 import 'package:equity_tracker/features/ai/domain/enums/ai_intent.dart';
 import 'package:equity_tracker/features/ai/domain/models/chat_message.dart';
 import 'package:equity_tracker/features/ai/domain/models/workflow_step_result.dart';
 import 'package:equity_tracker/features/ai/domain/ports/i_ledger_gateway.dart';
 import 'package:equity_tracker/features/ai/domain/workflows/i_ai_workflow.dart';
+import 'package:equity_tracker/features/ai/domain/workflows/workflow_descriptor.dart';
 import 'package:equity_tracker/features/ai/infrastructure/agents/batch_categorization_agent/batch_categorization_agent.dart';
-import 'package:equity_tracker/features/ai/infrastructure/gateways/ledger_gateway_impl.dart';
 
 class ReceiptReclassifyWorkflow implements IAIWorkflow {
   final ILedgerGateway ledgerGateway;
@@ -18,7 +17,16 @@ class ReceiptReclassifyWorkflow implements IAIWorkflow {
   });
 
   @override
-  AIIntent get supportedIntent => AIIntent.reclassifyReceipts;
+  WorkflowDescriptor get descriptor => const WorkflowDescriptor(
+        intent: AIIntent.reclassifyReceipts,
+        displayName: '發票類別智慧矯正',
+        description: '使用者希望將既有類別為「發票」的記帳項目，依據店名或備註自動重新歸類為真實分類。',
+        examples: [
+          '幫我把發票類別重新整理',
+          '重新分類發票項目',
+          '矯正發票類別',
+        ],
+      );
 
   @override
   Future<WorkflowStepResult> start(
@@ -135,11 +143,3 @@ class ReceiptReclassifyWorkflow implements IAIWorkflow {
     return const WorkflowFailed('發票矯正任務為一次性批次處理，無需補充回覆。');
   }
 }
-
-final receiptReclassifyWorkflowProvider =
-    Provider<ReceiptReclassifyWorkflow>((ref) {
-  return ReceiptReclassifyWorkflow(
-    ledgerGateway: ref.watch(ledgerGatewayProvider),
-    categorizationAgent: ref.watch(batchCategorizationAgentProvider),
-  );
-});

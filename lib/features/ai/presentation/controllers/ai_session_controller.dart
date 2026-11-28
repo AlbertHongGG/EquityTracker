@@ -1,7 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:equity_tracker/features/ai/di/ai_providers.dart';
 import 'package:equity_tracker/features/ai/domain/models/chat_message.dart';
 import 'package:equity_tracker/features/ai/domain/models/workflow_step_result.dart';
-import 'package:equity_tracker/features/ai/application/orchestrator/ai_orchestrator.dart';
 
 export 'package:equity_tracker/features/ai/domain/models/chat_message.dart';
 

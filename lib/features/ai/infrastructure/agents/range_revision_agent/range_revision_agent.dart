@@ -1,5 +1,3 @@
-import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:equity_tracker/core/logging/data/api_log_manager.dart';
 import 'package:equity_tracker/core/logging/domain/api_log_category.dart';
 import 'package:equity_tracker/core/logging/domain/i_api_logger.dart';
 import 'package:equity_tracker/features/ai/domain/entities/transaction_query_criteria.dart';
@@ -7,7 +5,6 @@ import 'package:equity_tracker/features/ai/infrastructure/agents/base_agent.dart
 import 'package:equity_tracker/features/ai/infrastructure/agents/range_revision_agent/prompts.dart';
 import 'package:equity_tracker/features/ai/infrastructure/agents/range_revision_agent/range_revision_models.dart';
 import 'package:equity_tracker/features/ai/infrastructure/providers/ai_provider.dart';
-import 'package:equity_tracker/features/ai/infrastructure/providers/provider_factory.dart';
 
 class RangeRevisionAgent
     extends BaseAgent<RangeRevisionInput, RangeRevisionDecision> {
@@ -24,19 +21,12 @@ class RangeRevisionAgent
     RangeRevisionInput input, {
     void Function(String)? onChunk,
   }) async {
-    final systemPrompt = buildRangeRevisionSystemPrompt();
-    final userPrompt = buildRangeRevisionUserPrompt(input);
-
-    String resultText = '';
-    final stream = executeStreamPrompt(userPrompt, systemPrompt);
-
-    await for (final chunk in stream) {
-      resultText += chunk;
-      if (onChunk != null) onChunk(chunk);
-    }
-
     try {
-      final map = extractJson<Map<String, dynamic>>(resultText, 'object');
+      final map = await executeJsonObject(
+        buildRangeRevisionUserPrompt(input),
+        buildRangeRevisionSystemPrompt(),
+        onChunk: onChunk,
+      );
       final mode = (map['mode'] as String?)?.trim().toLowerCase();
 
       switch (mode) {
@@ -84,10 +74,3 @@ class RangeRevisionAgent
     }
   }
 }
-
-final rangeRevisionAgentProvider = Provider<RangeRevisionAgent>((ref) {
-  return RangeRevisionAgent(
-    ref.watch(aiProviderProvider),
-    ref.watch(apiLogManagerProvider.notifier),
-  );
-});

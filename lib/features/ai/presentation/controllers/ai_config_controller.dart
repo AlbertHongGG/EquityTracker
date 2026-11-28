@@ -2,47 +2,9 @@ import 'dart:convert';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:equity_tracker/features/ai/domain/models/ai_provider_config.dart';
-
 import 'package:equity_tracker/core/providers/shared_prefs_provider.dart';
 
-class AIConfigState {
-  final AIProviderType providerType;
-  final Map<AIProviderType, ProviderConfig> configs;
-  final String googleMapApiKey;
-  final bool isAIAgentEnabled;
-  final bool isGoogleMapEnabled;
-
-  AIConfigState({
-    this.providerType = AIProviderType.geminiflow,
-    Map<AIProviderType, ProviderConfig>? configs,
-    this.googleMapApiKey = '',
-    this.isAIAgentEnabled = false,
-    this.isGoogleMapEnabled = false,
-  }) : configs = configs ?? {
-         AIProviderType.geminiflow: const GeminiFlowConfig(),
-         AIProviderType.ollama: const OllamaConfig(),
-         AIProviderType.vertexai: const VertexAIConfig(),
-         AIProviderType.googleaistudio: const GoogleAiStudioConfig(),
-       };
-
-  ProviderConfig get activeConfig => configs[providerType]!;
-
-  AIConfigState copyWith({
-    AIProviderType? providerType,
-    Map<AIProviderType, ProviderConfig>? configs,
-    String? googleMapApiKey,
-    bool? isAIAgentEnabled,
-    bool? isGoogleMapEnabled,
-  }) {
-    return AIConfigState(
-      providerType: providerType ?? this.providerType,
-      configs: configs ?? this.configs,
-      googleMapApiKey: googleMapApiKey ?? this.googleMapApiKey,
-      isAIAgentEnabled: isAIAgentEnabled ?? this.isAIAgentEnabled,
-      isGoogleMapEnabled: isGoogleMapEnabled ?? this.isGoogleMapEnabled,
-    );
-  }
-}
+export 'package:equity_tracker/features/ai/domain/models/ai_provider_config.dart';
 
 class AIConfigController extends Notifier<AIConfigState> {
   @override

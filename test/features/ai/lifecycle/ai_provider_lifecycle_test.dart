@@ -8,9 +8,9 @@ import 'package:equity_tracker/features/category/data/category_repository.dart';
 import 'package:equity_tracker/features/transaction/data/transaction_model.dart';
 import 'package:equity_tracker/features/transaction/data/transaction_repository.dart';
 import 'package:equity_tracker/features/transaction/providers/transaction_notifier.dart';
+import 'package:equity_tracker/features/ai/di/ai_providers.dart';
 import 'package:equity_tracker/features/ai/infrastructure/gateways/ledger_gateway_impl.dart';
 import 'package:equity_tracker/features/ai/infrastructure/providers/ai_provider.dart';
-import 'package:equity_tracker/features/ai/infrastructure/providers/provider_factory.dart';
 import 'package:equity_tracker/features/ai/presentation/controllers/ai_session_controller.dart';
 
 class MockAIProvider implements AIProvider {

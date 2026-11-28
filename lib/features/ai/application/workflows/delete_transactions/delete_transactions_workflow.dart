@@ -1,4 +1,3 @@
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:equity_tracker/features/ai/application/workflows/delete_transactions/delete_transactions_state.dart';
 import 'package:equity_tracker/features/ai/domain/entities/ai_category_ref.dart';
 import 'package:equity_tracker/features/ai/domain/entities/transaction_query_criteria.dart';
@@ -9,11 +8,11 @@ import 'package:equity_tracker/features/ai/domain/ports/i_ledger_gateway.dart';
 import 'package:equity_tracker/features/ai/domain/services/criteria_label_formatter.dart';
 import 'package:equity_tracker/features/ai/domain/services/criteria_validator.dart';
 import 'package:equity_tracker/features/ai/domain/workflows/i_ai_workflow.dart';
+import 'package:equity_tracker/features/ai/domain/workflows/workflow_descriptor.dart';
 import 'package:equity_tracker/features/ai/infrastructure/agents/range_extraction_agent/range_extraction_agent.dart';
 import 'package:equity_tracker/features/ai/infrastructure/agents/range_extraction_agent/range_extraction_models.dart';
 import 'package:equity_tracker/features/ai/infrastructure/agents/range_revision_agent/range_revision_agent.dart';
 import 'package:equity_tracker/features/ai/infrastructure/agents/range_revision_agent/range_revision_models.dart';
-import 'package:equity_tracker/features/ai/infrastructure/gateways/ledger_gateway_impl.dart';
 
 class DeleteTransactionsWorkflow implements IAIWorkflow {
   final ILedgerGateway ledgerGateway;
@@ -33,7 +32,16 @@ class DeleteTransactionsWorkflow implements IAIWorkflow {
   }) : _now = nowProvider ?? DateTime.now;
 
   @override
-  AIIntent get supportedIntent => AIIntent.deleteTransactions;
+  WorkflowDescriptor get descriptor => const WorkflowDescriptor(
+        intent: AIIntent.deleteTransactions,
+        displayName: '範圍批次刪除記帳',
+        description: '使用者想要刪除、清除、移除某個時間區間、分類、店家或條件範圍內的記帳紀錄。',
+        examples: [
+          '幫我刪除昨天的餐飲消費',
+          '清除 11/1 到 11/15 的記帳',
+          '把這個月星巴克的消費刪掉',
+        ],
+      );
 
   @override
   Future<WorkflowStepResult> start(
@@ -228,12 +236,3 @@ class DeleteTransactionsWorkflow implements IAIWorkflow {
     }
   }
 }
-
-final deleteTransactionsWorkflowProvider =
-    Provider<DeleteTransactionsWorkflow>((ref) {
-  return DeleteTransactionsWorkflow(
-    ledgerGateway: ref.watch(ledgerGatewayProvider),
-    rangeExtractionAgent: ref.watch(rangeExtractionAgentProvider),
-    rangeRevisionAgent: ref.watch(rangeRevisionAgentProvider),
-  );
-});

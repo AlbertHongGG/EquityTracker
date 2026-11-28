@@ -1,11 +1,9 @@
 import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:equity_tracker/features/ai/infrastructure/map/i_map_search_service.dart';
-import 'package:equity_tracker/features/ai/presentation/controllers/ai_config_controller.dart';
 import 'package:equity_tracker/core/logging/domain/api_log_category.dart';
-import 'package:equity_tracker/core/logging/providers/logging_providers.dart';
+import 'package:equity_tracker/core/logging/data/api_call_recorder.dart';
 
 /// Google Places API (New) 單筆地點資料傳輸物件 (DTO)
 ///
@@ -145,11 +143,3 @@ class GoogleMapSearchService implements IMapSearchService {
     }
   }
 }
-
-final mapSearchServiceProvider = Provider<IMapSearchService>((ref) {
-  final config = ref.watch(aiConfigControllerProvider);
-  return GoogleMapSearchService(
-    apiKey: config.googleMapApiKey,
-    callRecorder: ref.watch(apiCallRecorderProvider),
-  );
-});

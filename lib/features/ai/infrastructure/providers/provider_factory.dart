@@ -1,11 +1,9 @@
-import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:equity_tracker/features/ai/domain/models/ai_provider_config.dart';
 import 'package:equity_tracker/features/ai/infrastructure/providers/ai_provider.dart';
 import 'package:equity_tracker/features/ai/infrastructure/providers/geminiflow/geminiflow_provider.dart';
 import 'package:equity_tracker/features/ai/infrastructure/providers/googleaistudio/googleaistudio_provider.dart';
 import 'package:equity_tracker/features/ai/infrastructure/providers/ollama/ollama_provider.dart';
 import 'package:equity_tracker/features/ai/infrastructure/providers/vertexai/vertexai_provider.dart';
-import 'package:equity_tracker/features/ai/presentation/controllers/ai_config_controller.dart';
-import 'package:equity_tracker/features/ai/domain/models/ai_provider_config.dart';
 
 class ProviderFactory {
   static AIProvider createProvider(AIConfigState state) {
@@ -16,7 +14,8 @@ class ProviderFactory {
       case AIProviderType.geminiflow:
         final geminiConfig = config as GeminiFlowConfig;
         if (geminiConfig.baseUrl.isEmpty) {
-          throw Exception('Geminiflow Base URL is empty. Please set it in Settings.');
+          throw Exception(
+              'Geminiflow Base URL is empty. Please set it in Settings.');
         }
         return GeminiFlowProvider(
           baseUrl: geminiConfig.baseUrl,
@@ -33,7 +32,8 @@ class ProviderFactory {
         );
       case AIProviderType.vertexai:
         final vertexConfig = config as VertexAIConfig;
-        if (vertexConfig.projectId.isEmpty || vertexConfig.accessToken.isEmpty) {
+        if (vertexConfig.projectId.isEmpty ||
+            vertexConfig.accessToken.isEmpty) {
           throw Exception('Vertex AI Project ID or Access Token is missing.');
         }
         return VertexAIProvider(
@@ -45,7 +45,8 @@ class ProviderFactory {
       case AIProviderType.googleaistudio:
         final studioConfig = config as GoogleAiStudioConfig;
         if (studioConfig.apiKey.isEmpty) {
-          throw Exception('Google AI Studio API Key is empty. Please set it in Settings.');
+          throw Exception(
+              'Google AI Studio API Key is empty. Please set it in Settings.');
         }
         return GoogleAiStudioProvider(
           apiKey: studioConfig.apiKey,
@@ -55,8 +56,3 @@ class ProviderFactory {
     }
   }
 }
-
-final aiProviderProvider = Provider<AIProvider>((ref) {
-  final config = ref.watch(aiConfigControllerProvider);
-  return ProviderFactory.createProvider(config);
-});
