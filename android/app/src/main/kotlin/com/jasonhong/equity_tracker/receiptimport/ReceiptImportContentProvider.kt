@@ -9,14 +9,16 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 /**
- * 多來源無頭批次收據匯入 ContentProvider (Protocol v2)。
+ * 多來源無頭批次收據匯入 ContentProvider (Protocol v3)。
  *
  * 契約：
  * - Authority: com.jasonhong.equitytracker.receipt.import
  * - Method: import_receipts_batch
  * - Input Bundle:
- *   - schema_version: Int (2)
- *   - payloads_json: String (JSON Array)
+ *   - schema_version: Int (必填，必須為 3)
+ *   - payloads_json: String (必填，標準 Protocol v3 JSON Array)
+ *   - import_mode: String (必填，"DEDUPLICATE" | "FORCE_INSERT")
+ *   - source_app: String? (選填，僅於 callingPackage 無法取得時作為備援)
  * - Output Bundle:
  *   - status: "OK" | "ERROR"
  *   - error_message: String?
@@ -26,13 +28,12 @@ class ReceiptImportContentProvider : ContentProvider() {
 
     companion object {
         const val METHOD_IMPORT_BATCH = "import_receipts_batch"
+        const val SUPPORTED_SCHEMA_VERSION = 3
+
         const val KEY_SCHEMA_VERSION = "schema_version"
         const val KEY_PAYLOADS_JSON = "payloads_json"
         const val KEY_IMPORT_MODE = "import_mode"
         const val KEY_SOURCE_APP_FALLBACK = "source_app"
-
-        const val IMPORT_MODE_DEDUPLICATE = "DEDUPLICATE"
-        const val IMPORT_MODE_FORCE_INSERT = "FORCE_INSERT"
 
         const val KEY_STATUS = "status"
         const val KEY_ERROR_MESSAGE = "error_message"
@@ -49,25 +50,38 @@ class ReceiptImportContentProvider : ContentProvider() {
         if (method != METHOD_IMPORT_BATCH) {
             return errorBundle("Unsupported method: $method")
         }
+        if (extras == null) {
+            return errorBundle("Missing request extras")
+        }
 
-        val payloadsJson = extras?.getString(KEY_PAYLOADS_JSON)
+        if (!extras.containsKey(KEY_SCHEMA_VERSION)) {
+            return errorBundle("Missing required extra: $KEY_SCHEMA_VERSION (expected: $SUPPORTED_SCHEMA_VERSION)")
+        }
+        val schemaVersion = extras.getInt(KEY_SCHEMA_VERSION, -1)
+        if (schemaVersion != SUPPORTED_SCHEMA_VERSION) {
+            return errorBundle("Unsupported $KEY_SCHEMA_VERSION: $schemaVersion (expected: $SUPPORTED_SCHEMA_VERSION)")
+        }
+
+        val payloadsJson = extras.getString(KEY_PAYLOADS_JSON)
         if (payloadsJson.isNullOrBlank()) {
             return errorBundle("Missing required extra: $KEY_PAYLOADS_JSON")
         }
 
-        val importMode = extras.getString(KEY_IMPORT_MODE, IMPORT_MODE_DEDUPLICATE)
-        val forceInsert = importMode == IMPORT_MODE_FORCE_INSERT
+        val rawImportMode = extras.getString(KEY_IMPORT_MODE)
+        val importMode = ReceiptImportMode.fromWireValue(rawImportMode)
+            ?: return errorBundle("Missing or invalid $KEY_IMPORT_MODE: ${rawImportMode ?: "null"}")
 
         val trustedSourceApp = callingPackage?.takeIf { it.isNotBlank() }
             ?: extras.getString(KEY_SOURCE_APP_FALLBACK)?.takeIf { it.isNotBlank() }
             ?: "unknown"
 
-        val batchResult = ReceiptImportPipeline.getInstance(ctx).processBatch(
+        val request = ReceiptImportRequest(
             sourceApp = trustedSourceApp,
             payloadsJson = payloadsJson,
-            forceInsert = forceInsert
+            mode = importMode
         )
 
+        val batchResult = ReceiptImportPipeline.getInstance(ctx).processBatch(request)
         if (batchResult.fatalError != null) {
             return errorBundle(batchResult.fatalError)
         }

@@ -1,5 +1,23 @@
 package com.jasonhong.equity_tracker.receiptimport
 
+enum class ReceiptImportMode {
+    DEDUPLICATE,
+    FORCE_INSERT;
+
+    companion object {
+        fun fromWireValue(raw: String?): ReceiptImportMode? {
+            val normalized = raw?.trim()?.ifEmpty { null } ?: return null
+            return values().firstOrNull { it.name == normalized }
+        }
+    }
+}
+
+data class ReceiptImportRequest(
+    val sourceApp: String,
+    val payloadsJson: String,
+    val mode: ReceiptImportMode
+)
+
 data class ReceiptMerchantInfo(
     val name: String? = null,
     val taxId: String? = null,
@@ -29,13 +47,6 @@ data class ReceiptPayloadDto(
     val dateIso: String,
     val items: List<ReceiptItemDto>,
     val idempotencyKey: String? = null
-)
-
-data class ReceiptImportResult(
-    val count: Int,
-    val merchant: String,
-    val totalAmount: Int,
-    val insertedIds: List<Long>
 )
 
 enum class ReceiptItemImportStatus {

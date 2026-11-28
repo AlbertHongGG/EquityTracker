@@ -10,55 +10,41 @@ import androidx.core.app.NotificationCompat
 import com.jasonhong.equity_tracker.MainActivity
 import com.jasonhong.equity_tracker.R
 import com.jasonhong.equity_tracker.autobookkeeping.AutoBookkeepingNotifier
+import java.util.concurrent.atomic.AtomicInteger
 
 class ReceiptImportNotifier {
 
     companion object {
         const val CHANNEL_ID = "receipt_import_channel"
         private const val NOTIFICATION_ID_BASE = 88000
-    }
-
-    fun sendSuccessNotification(context: Context, result: ReceiptImportResult) {
-        val title = "自動記帳：${result.merchant}"
-        val body = if (result.totalAmount > 0) {
-            "已成功匯入 ${result.count} 筆收據帳務（NT\$${result.totalAmount}）"
-        } else {
-            "已成功匯入 ${result.count} 筆收據帳務"
-        }
-        postNotification(
-            context = context,
-            title = title,
-            body = body,
-            firstTxId = result.insertedIds.firstOrNull()
-        )
+        private val notificationIdSeq = AtomicInteger(0)
     }
 
     fun sendBatchSuccessNotification(context: Context, batchResult: ReceiptBatchImportResult) {
         val importedItems = batchResult.results.filter { it.status == ReceiptItemImportStatus.IMPORTED }
         if (importedItems.isEmpty()) return
 
-        if (importedItems.size == 1) {
+        val (title, body, firstTxId) = if (importedItems.size == 1) {
             val single = importedItems.first()
-            sendSuccessNotification(
-                context = context,
-                result = ReceiptImportResult(
-                    count = single.insertedCount,
-                    merchant = single.merchant.ifBlank { "收據消費" },
-                    totalAmount = single.totalAmount,
-                    insertedIds = single.insertedIds
-                )
-            )
-            return
+            val merchant = single.merchant.ifBlank { "收據消費" }
+            val singleBody = if (single.totalAmount > 0) {
+                "已成功匯入 ${single.insertedCount} 筆收據帳務（NT\$${single.totalAmount}）"
+            } else {
+                "已成功匯入 ${single.insertedCount} 筆收據帳務"
+            }
+            Triple("自動記帳：$merchant", singleBody, single.insertedIds.firstOrNull())
+        } else {
+            val totalAmount = batchResult.totalImportedAmount
+            val batchBody =
+                "已匯入 ${batchResult.importedReceiptCount} 張收據，共 ${batchResult.totalInsertedTransactions} 筆帳務（NT\$$totalAmount）"
+            Triple("自動記帳完成", batchBody, batchResult.firstInsertedId)
         }
 
-        val totalAmount = batchResult.totalImportedAmount
-        val title = "自動記帳完成"
-        val body = "已匯入 ${batchResult.importedReceiptCount} 張收據，共 ${batchResult.totalInsertedTransactions} 筆帳務（NT\$$totalAmount）"
         postNotification(
             context = context,
             title = title,
             body = body,
-            firstTxId = batchResult.firstInsertedId
+            firstTxId = firstTxId
         )
     }
 
@@ -89,7 +75,7 @@ class ReceiptImportNotifier {
             }
         }
 
-        val notificationId = (NOTIFICATION_ID_BASE + (System.currentTimeMillis() % 10000)).toInt()
+        val notificationId = NOTIFICATION_ID_BASE + (notificationIdSeq.getAndIncrement() and 0x7FFF)
 
         val pendingIntent = PendingIntent.getActivity(
             context,

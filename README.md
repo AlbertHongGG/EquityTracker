@@ -9,7 +9,7 @@ EquityTracker 是一款以 Flutter 開發的本機優先（Offline-first）記�
 - **收支與資產管理**：日常收支記錄、分類管理、週期性帳目、資產統計圖表與本機資料快照備份。
 - **通知自動記帳 (Android)**：背景監聽銀行與行動支付的系統推播通知，依規則自動解析交易金額與交易對象並自動記錄。
 - **AI 智能記帳**：支援文字與語音輸入，串接大型語言模型自動辨識消費內容、店家與分類；支援 Google AI Studio、GeminiFlow、Vertex AI 與本地 Ollama。
-- **發票與外部資料匯入**：支援經由 URL Scheme (`equitytracker://receipt/import?data=...`) 或系統文字分享匯入記帳資料。
+- **發票與外部資料匯入 (Android)**：透過受 `signature` 權限保護的 `ContentProvider`（Protocol v3，`com.jasonhong.equitytracker.receipt.import`）支援同簽章外部 App 無頭批次匯入收據與 ACID 冪等去重。
 - **Notion 雲端同步**：可將帳目雙向同步至自訂的 Notion Database。
 - **應用程式自動更新**：內建 GitHub Releases 版本檢查，可於 App 內直接下載並安裝最新版本 APK。
 

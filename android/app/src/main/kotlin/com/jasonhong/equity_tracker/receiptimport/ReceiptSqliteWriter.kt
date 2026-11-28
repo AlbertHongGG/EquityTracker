@@ -4,10 +4,9 @@ import android.content.ContentValues
 import android.content.Context
 import android.database.sqlite.SQLiteDatabase
 import android.util.Log
-import java.text.SimpleDateFormat
-import java.util.Date
+import java.time.LocalDateTime
+import java.time.format.DateTimeFormatter
 import java.util.Locale
-import java.util.TimeZone
 import java.util.UUID
 
 class ReceiptSqliteWriter {
@@ -18,38 +17,15 @@ class ReceiptSqliteWriter {
         private const val PREFS_NAME = "FlutterSharedPreferences"
         private const val KEY_NOTION_ENABLED = "flutter.notion_enabled"
         private const val TABLE_IDEMPOTENCY = "receipt_import_idempotency"
+
+        private val ISO_DATE_FORMATTER: DateTimeFormatter =
+            DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm:ss.SSS", Locale.US)
     }
 
-    private val isoDateFormat = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSS", Locale.US).apply {
-        timeZone = TimeZone.getDefault()
-    }
-
-    /**
-     * 單筆 Intent 收據寫入：收斂委派至批次 ACID 冪等引擎，
-     * 確保 Intent 路徑與 ContentProvider 路徑共用同一套去重與寫入邏輯。
-     */
-    fun insertReceipt(context: Context, payload: ReceiptPayloadDto): ReceiptImportResult? {
-        val batchResult = insertReceiptsBatch(
-            context = context,
-            sourceApp = "intent",
-            parsedItems = listOf(Result.success(payload)),
-            forceInsert = false
-        )
-        val itemResult = batchResult.results.firstOrNull() ?: return null
-        if (itemResult.status != ReceiptItemImportStatus.IMPORTED || itemResult.insertedIds.isEmpty()) {
-            Log.i(TAG, "Receipt intent skipped or failed: status=${itemResult.status}, key=${itemResult.idempotencyKey}")
-            return null
-        }
-        return ReceiptImportResult(
-            count = itemResult.insertedCount,
-            merchant = itemResult.merchant,
-            totalAmount = itemResult.totalAmount,
-            insertedIds = itemResult.insertedIds
-        )
-    }
+    private val writeLock = Any()
 
     /**
-     * 多來源批次寫入引擎：
+     * 多來源批次寫入引擎（執行緒安全）：
      * - 透過複合鍵 (source_app, idempotency_key) 提供來源隔離的 ACID 冪等去重。
      * - 若 idempotency_key 為 null（例如無發票號碼的國外收據），不進行去重攔截，直接入帳。
      * - 每張收據採獨立事務，確保單張異常不影響同批次其餘收據。
@@ -58,8 +34,8 @@ class ReceiptSqliteWriter {
         context: Context,
         sourceApp: String,
         parsedItems: List<Result<ReceiptPayloadDto>>,
-        forceInsert: Boolean = false
-    ): ReceiptBatchImportResult {
+        mode: ReceiptImportMode
+    ): ReceiptBatchImportResult = synchronized(writeLock) {
         val dbFile = context.getDatabasePath(DB_NAME)
         if (!dbFile.exists()) {
             val msg = "EquityTracker 資料庫尚未初始化，請先開啟一次記帳軟體"
@@ -67,6 +43,7 @@ class ReceiptSqliteWriter {
             return ReceiptBatchImportResult(results = emptyList(), fatalError = msg)
         }
 
+        val forceInsert = mode == ReceiptImportMode.FORCE_INSERT
         var db: SQLiteDatabase? = null
         try {
             db = SQLiteDatabase.openDatabase(dbFile.absolutePath, null, SQLiteDatabase.OPEN_READWRITE)
@@ -91,7 +68,7 @@ class ReceiptSqliteWriter {
                 }
 
                 val key = payload.idempotencyKey?.trim()?.ifEmpty { null }
-                val createdAtStr = synchronized(isoDateFormat) { isoDateFormat.format(Date()) }
+                val createdAtStr = LocalDateTime.now().format(ISO_DATE_FORMATTER)
 
                 try {
                     db.beginTransaction()
