@@ -42,8 +42,6 @@ final class DeleteConfirmationState extends DeleteTransactionsSuspendedState {
     required this.matchedTransactions,
   });
 
-  String get confirmationMessage => '確認刪除($rangeLabel)的項目嗎?';
-
   int get totalAmount =>
       matchedTransactions.fold<int>(0, (sum, tx) => sum + tx.amount);
 
@@ -52,11 +50,11 @@ final class DeleteConfirmationState extends DeleteTransactionsSuspendedState {
 
   @override
   WorkflowInteractionSpec get interactionSpec => DestructiveConfirmationSpec(
-        confirmationMessage: confirmationMessage,
+        title: '確認刪除項目',
+        scopeSummary: rangeLabel,
         affectedCount: matchedTransactions.length,
         totalAmount: totalAmount,
         previewItems: matchedTransactions,
-        revisionHint: '點擊上方按鈕即可執行，或直接輸入文字更正／重新選取範圍',
         confirmLabel: DeleteConfirmationActions.confirm,
         confirmPayload: DeleteConfirmationActions.confirm,
         cancelLabel: DeleteConfirmationActions.cancel,

@@ -1,10 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:equity_tracker/core/theme/app_colors.dart';
 import 'package:equity_tracker/features/transaction/providers/recurring_transaction_notifier.dart';
 import 'package:equity_tracker/features/transaction/screens/add_edit_recurring_transaction/add_edit_recurring_transaction_screen.dart';
-import 'package:equity_tracker/features/settings/screens/settings_screen.dart';
 import 'package:equity_tracker/features/transaction/screens/recurring_transactions/recurring_transaction_empty_state.dart';
 import 'package:equity_tracker/features/transaction/screens/recurring_transactions/recurring_transaction_item.dart';
 
@@ -41,25 +39,12 @@ class _RecurringTransactionModelsScreenState
           // AppBar Style Header with Settings logic preserved
           SliverAppBar(
             pinned: true,
+            automaticallyImplyLeading: false,
             backgroundColor: isDark
                 ? AppColors.backgroundDark
                 : AppColors.backgroundLight,
             elevation: 0,
             scrolledUnderElevation: 0,
-            leading: IconButton(
-              icon: Icon(
-                Icons.settings_outlined,
-                color: isDark ? Colors.white70 : Colors.black54,
-              ),
-              onPressed: () {
-                Navigator.push(
-                  context,
-                  MaterialPageRoute(
-                    builder: (context) => const SettingsScreen(),
-                  ),
-                );
-              },
-            ),
             title: Text(
               'Recurring',
               style: Theme.of(context).textTheme.titleLarge?.copyWith(

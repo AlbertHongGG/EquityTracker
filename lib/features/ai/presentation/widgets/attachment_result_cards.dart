@@ -25,11 +25,10 @@ class AttachmentResultCards extends StatelessWidget {
       CategoryCorrectionAttachment(:final items) =>
         _buildCategoryCorrections(context, items),
       DeletedTransactionsAttachment(
-        :final rangeLabel,
         :final items,
         :final totalAmount,
       ) =>
-        _buildDeletedTransactions(context, rangeLabel, items, totalAmount),
+        _buildDeletedTransactions(context, items, totalAmount),
     };
   }
 
@@ -259,7 +258,6 @@ class AttachmentResultCards extends StatelessWidget {
 
   Widget _buildDeletedTransactions(
     BuildContext context,
-    String rangeLabel,
     List<AITransactionSummary> items,
     int totalAmount,
   ) {
@@ -300,12 +298,21 @@ class AttachmentResultCards extends StatelessWidget {
                 const SizedBox(width: 8),
                 Expanded(
                   child: Text(
-                    '$rangeLabel（${items.length} 筆・\$$totalAmount）',
+                    '已刪除明細',
                     style: TextStyle(
                       fontSize: 13,
                       fontWeight: FontWeight.w600,
                       color: isDark ? Colors.white : Colors.black87,
                     ),
+                  ),
+                ),
+                Text(
+                  '總計 \$$totalAmount',
+                  style: TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.bold,
+                    fontFamily: 'Outfit',
+                    color: Colors.redAccent.withValues(alpha: 0.9),
                   ),
                 ),
               ],

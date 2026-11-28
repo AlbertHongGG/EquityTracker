@@ -23,7 +23,7 @@ class SettingsScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     return ImmersiveScaffold(
       body: ListView(
-        padding: const EdgeInsets.only(bottom: 20),
+        padding: const EdgeInsets.only(bottom: 112),
         children: [
           const PremiumConfigHeader(
             title: 'Settings',

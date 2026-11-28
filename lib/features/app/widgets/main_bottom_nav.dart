@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
-import 'package:equity_tracker/core/theme/app_colors.dart';
-import 'package:equity_tracker/core/widgets/glass_container.dart';
 import 'package:go_router/go_router.dart';
-import 'package:equity_tracker/features/transaction/screens/transaction_list/transaction_list_screen.dart';
+import 'package:equity_tracker/core/widgets/glass_container.dart';
+import 'package:equity_tracker/core/widgets/scale_button.dart';
 import 'package:equity_tracker/features/ai/presentation/screens/ai_input_bottom_sheet.dart';
 
 class CustomBottomNavBar extends StatelessWidget {
@@ -33,9 +33,7 @@ class CustomBottomNavBar extends StatelessWidget {
               _buildNavItem(context, 1, FontAwesomeIcons.chartPie, 'Analysis'),
               _buildCenterAddButton(context),
               _buildNavItem(context, 2, FontAwesomeIcons.repeat, 'Recurring'),
-              _buildNavItem(context, 3, FontAwesomeIcons.robot, 'AI', onTapOverride: () {
-                showAiInputBottomSheet(context);
-              }),
+              _buildNavItem(context, 3, FontAwesomeIcons.gear, 'Settings'),
             ],
           ),
         ),
@@ -44,9 +42,12 @@ class CustomBottomNavBar extends StatelessWidget {
   }
 
   Widget _buildCenterAddButton(BuildContext context) {
-    return GestureDetector(
-      onTap: () {
-        context.push('/add-transaction');
+    return ScaleButton(
+      scale: 0.92,
+      onTap: () => context.push('/add-transaction'),
+      onLongPress: () {
+        HapticFeedback.mediumImpact();
+        showAiInputBottomSheet(context);
       },
       child: Container(
         height: 50,
@@ -79,11 +80,16 @@ class CustomBottomNavBar extends StatelessWidget {
     );
   }
 
-  Widget _buildNavItem(BuildContext context, int index, dynamic icon, String label, {VoidCallback? onTapOverride}) {
+  Widget _buildNavItem(
+    BuildContext context,
+    int index,
+    dynamic icon,
+    String label,
+  ) {
     final isSelected = selectedIndex == index;
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
-      onTap: onTapOverride ?? () => onItemTapped(index),
+      onTap: () => onItemTapped(index),
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 200),
         padding: const EdgeInsets.all(10),
@@ -94,8 +100,16 @@ class CustomBottomNavBar extends StatelessWidget {
               )
             : null,
         child: icon is IconData
-            ? Icon(icon, color: isSelected ? Theme.of(context).primaryColor : Colors.grey, size: 20)
-            : FaIcon(icon, color: isSelected ? Theme.of(context).primaryColor : Colors.grey, size: 20),
+            ? Icon(
+                icon,
+                color: isSelected ? Theme.of(context).primaryColor : Colors.grey,
+                size: 20,
+              )
+            : FaIcon(
+                icon,
+                color: isSelected ? Theme.of(context).primaryColor : Colors.grey,
+                size: 20,
+              ),
       ),
     );
   }

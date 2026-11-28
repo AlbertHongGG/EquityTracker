@@ -1,9 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
 
 import 'package:equity_tracker/core/widgets/month_selector_title.dart';
-import 'package:equity_tracker/core/widgets/segment_tab_selector.dart';
 import 'package:equity_tracker/core/widgets/pickers/date_time_wheel_picker.dart';
 import 'package:equity_tracker/core/widgets/search_dialog.dart';
 
@@ -36,13 +34,24 @@ class _StatsScreenState extends ConsumerState<StatsScreen> {
         automaticallyImplyLeading: false,
         backgroundColor: Colors.transparent,
         elevation: 0,
-        leading: IconButton(
-          onPressed: () {
-            context.push('/settings');
-          },
-          icon: Icon(
-            Icons.settings_outlined,
-            color: isDark ? Colors.white70 : Colors.black54,
+        leadingWidth: 56,
+        leading: Padding(
+          padding: const EdgeInsets.only(left: 12),
+          child: Center(
+            child: IconButton(
+              onPressed: () {
+                ref.read(statsTabProvider.notifier).toggle();
+              },
+              constraints: const BoxConstraints(minWidth: 36, minHeight: 36),
+              padding: EdgeInsets.zero,
+              icon: Icon(
+                currentTab == StatsTab.trend
+                    ? Icons.pie_chart_outline_rounded
+                    : Icons.show_chart_rounded,
+                color: isDark ? Colors.white70 : Colors.black54,
+                size: 24,
+              ),
+            ),
           ),
         ),
         title: MonthSelectorTitle(
@@ -71,65 +80,40 @@ class _StatsScreenState extends ConsumerState<StatsScreen> {
           Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Theme(
-                data: Theme.of(context).copyWith(
-                  materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                ),
-                child: IconButton(
-                  onPressed: () {
-                    ref.read(statsTabProvider.notifier).toggle();
-                  },
-                  constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
-                  padding: EdgeInsets.zero,
-                  icon: Icon(
-                    currentTab == StatsTab.trend 
-                        ? Icons.pie_chart_outline_rounded 
-                        : Icons.show_chart_rounded,
-                    color: isDark ? Colors.white70 : Colors.black54,
-                    size: 24,
-                  ),
-                ),
-              ),
-              const SizedBox(width: 8),
-              Theme(
-                data: Theme.of(context).copyWith(
-                  materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                ),
-                child: IconButton(
-                  onPressed: () {
-                    showDialog(
-                      context: context,
-                      builder: (context) {
-                        return SearchDialog(
-                          subtitle: 'Find transactions by title or note',
-                          initialQuery:
-                              ref.read(transactionFilterProvider).searchQuery ?? '',
-                          onChanged: (value) {
-                            ref.read(transactionFilterProvider.notifier).update(
-                                  ref
-                                      .read(transactionFilterProvider)
-                                      .copyWith(searchQuery: value),
-                                );
-                          },
-                          onClear: () {
-                            ref.read(transactionFilterProvider.notifier).update(
-                                  ref
-                                      .read(transactionFilterProvider)
-                                      .copyWith(searchQuery: ''),
-                                );
-                            Navigator.pop(context);
-                          },
-                        );
-                      },
-                    );
-                  },
-                  constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
-                  padding: EdgeInsets.zero,
-                  icon: Icon(
-                    Icons.search,
-                    color: isDark ? Colors.white70 : Colors.black54,
-                    size: 24,
-                  ),
+              IconButton(
+                onPressed: () {
+                  showDialog(
+                    context: context,
+                    builder: (context) {
+                      return SearchDialog(
+                        subtitle: 'Find transactions by title or note',
+                        initialQuery:
+                            ref.read(transactionFilterProvider).searchQuery ?? '',
+                        onChanged: (value) {
+                          ref.read(transactionFilterProvider.notifier).update(
+                                ref
+                                    .read(transactionFilterProvider)
+                                    .copyWith(searchQuery: value),
+                              );
+                        },
+                        onClear: () {
+                          ref.read(transactionFilterProvider.notifier).update(
+                                ref
+                                    .read(transactionFilterProvider)
+                                    .copyWith(searchQuery: ''),
+                              );
+                          Navigator.pop(context);
+                        },
+                      );
+                    },
+                  );
+                },
+                constraints: const BoxConstraints(minWidth: 36, minHeight: 36),
+                padding: EdgeInsets.zero,
+                icon: Icon(
+                  Icons.search,
+                  color: isDark ? Colors.white70 : Colors.black54,
+                  size: 24,
                 ),
               ),
               const SizedBox(width: 12),
@@ -140,23 +124,23 @@ class _StatsScreenState extends ConsumerState<StatsScreen> {
       body: Column(
         children: [
           Expanded(
-              child: AnimatedSwitcher(
-                duration: const Duration(milliseconds: 300),
-                switchInCurve: Curves.easeOutCubic,
-                switchOutCurve: Curves.easeInCubic,
-                transitionBuilder: (Widget child, Animation<double> animation) {
-                  return FadeTransition(
-                    opacity: animation,
-                    child: child,
-                  );
-                },
-                child: currentTab == StatsTab.trend 
-                    ? const MonthlyTrendTab(key: ValueKey('trend'))
-                    : const CategoryAnalysisTab(key: ValueKey('category')),
-              ),
+            child: AnimatedSwitcher(
+              duration: const Duration(milliseconds: 300),
+              switchInCurve: Curves.easeOutCubic,
+              switchOutCurve: Curves.easeInCubic,
+              transitionBuilder: (Widget child, Animation<double> animation) {
+                return FadeTransition(
+                  opacity: animation,
+                  child: child,
+                );
+              },
+              child: currentTab == StatsTab.trend
+                  ? const MonthlyTrendTab(key: ValueKey('trend'))
+                  : const CategoryAnalysisTab(key: ValueKey('category')),
             ),
-          ],
-        ),
+          ),
+        ],
+      ),
     );
   }
 }

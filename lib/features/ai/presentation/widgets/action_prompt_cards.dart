@@ -166,11 +166,11 @@ class ActionPromptCards extends StatelessWidget {
       decoration: BoxDecoration(
         color: isDark ? AppColors.surfaceDark : Colors.white,
         borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: dangerColor.withValues(alpha: 0.45)),
+        border: Border.all(color: dangerColor.withValues(alpha: 0.35)),
         boxShadow: [
           BoxShadow(
-            color: dangerColor.withValues(alpha: 0.08),
-            blurRadius: 18,
+            color: dangerColor.withValues(alpha: 0.06),
+            blurRadius: 16,
             offset: const Offset(0, 4),
           ),
         ],
@@ -179,7 +179,6 @@ class ActionPromptCards extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Container(
                 padding: const EdgeInsets.all(8),
@@ -190,36 +189,58 @@ class ActionPromptCards extends StatelessWidget {
                 child: const Icon(
                   Icons.delete_sweep_rounded,
                   color: dangerColor,
-                  size: 20,
+                  size: 18,
                 ),
               ),
-              const SizedBox(width: 12),
+              const SizedBox(width: 10),
               Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      spec.confirmationMessage,
-                      style: TextStyle(
-                        fontSize: 15,
-                        fontWeight: FontWeight.bold,
-                        color: isDark ? Colors.white : Colors.black87,
-                      ),
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      '共 ${spec.affectedCount} 筆項目・總計 \$${spec.totalAmount}',
-                      style: TextStyle(
-                        fontSize: 13,
-                        fontWeight: FontWeight.w600,
-                        color: dangerColor.withValues(alpha: 0.9),
-                      ),
-                    ),
-                  ],
+                child: Text(
+                  spec.title,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 15,
+                    fontWeight: FontWeight.bold,
+                    color: isDark ? Colors.white : Colors.black87,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Text(
+                '${spec.affectedCount} 筆 · \$${spec.totalAmount}',
+                style: TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w700,
+                  fontFamily: 'Outfit',
+                  color: dangerColor.withValues(alpha: 0.9),
                 ),
               ),
             ],
           ),
+          if (spec.scopeSummary.isNotEmpty) ...[
+            const SizedBox(height: 10),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                decoration: BoxDecoration(
+                  color: isDark
+                      ? Colors.white.withValues(alpha: 0.07)
+                      : Colors.black.withValues(alpha: 0.05),
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: Text(
+                  spec.scopeSummary,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 12,
+                    color: isDark ? Colors.white70 : Colors.black54,
+                  ),
+                ),
+              ),
+            ),
+          ],
           if (visibleItems.isNotEmpty) ...[
             const SizedBox(height: 12),
             Container(
@@ -290,28 +311,29 @@ class ActionPromptCards extends StatelessWidget {
           const SizedBox(height: 14),
           Row(
             children: [
-              Expanded(
-                child: OutlinedButton(
-                  onPressed: () => onOptionSelected(spec.cancelPayload),
-                  style: OutlinedButton.styleFrom(
-                    foregroundColor: isDark ? Colors.white70 : Colors.black54,
-                    side: BorderSide(
-                      color: isDark ? Colors.white24 : Colors.black26,
-                    ),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(14),
-                    ),
-                    padding: const EdgeInsets.symmetric(vertical: 12),
+              TextButton(
+                onPressed: () => onOptionSelected(spec.cancelPayload),
+                style: TextButton.styleFrom(
+                  foregroundColor: isDark ? Colors.white54 : Colors.black54,
+                  padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(14),
                   ),
-                  child: Text(spec.cancelLabel),
+                ),
+                child: Text(
+                  spec.cancelLabel,
+                  style: const TextStyle(fontWeight: FontWeight.w500),
                 ),
               ),
-              const SizedBox(width: 10),
+              const SizedBox(width: 8),
               Expanded(
                 child: FilledButton.icon(
                   onPressed: () => onOptionSelected(spec.confirmPayload),
                   icon: const Icon(Icons.delete_forever_rounded, size: 18),
-                  label: Text(spec.confirmLabel),
+                  label: Text(
+                    spec.confirmLabel,
+                    style: const TextStyle(fontWeight: FontWeight.w600),
+                  ),
                   style: FilledButton.styleFrom(
                     backgroundColor: dangerColor,
                     foregroundColor: Colors.white,
@@ -324,17 +346,6 @@ class ActionPromptCards extends StatelessWidget {
               ),
             ],
           ),
-          if (spec.revisionHint != null && spec.revisionHint!.isNotEmpty) ...[
-            const SizedBox(height: 10),
-            Text(
-              spec.revisionHint!,
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                fontSize: 11,
-                color: isDark ? Colors.white38 : Colors.black45,
-              ),
-            ),
-          ],
         ],
       ),
     );

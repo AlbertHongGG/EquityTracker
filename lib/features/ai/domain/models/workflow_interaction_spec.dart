@@ -31,8 +31,11 @@ final class TextClarificationSpec extends WorkflowInteractionSpec {
 
 /// 高風險破壞性操作確認規格（例如：範圍批次刪除記帳項目）
 final class DestructiveConfirmationSpec extends WorkflowInteractionSpec {
-  /// 呈現給使用者的主確認標題（例如：「確認刪除(範圍)的項目嗎?」）
-  final String confirmationMessage;
+  /// 精簡單行主標題（例如：「確認刪除項目」）
+  final String title;
+
+  /// 獨立呈現的範圍摘要標籤（例如：「2026/11/01 ~ 2026/11/30 的包含「超商」」）
+  final String scopeSummary;
 
   /// 受影響項目總筆數
   final int affectedCount;
@@ -43,9 +46,6 @@ final class DestructiveConfirmationSpec extends WorkflowInteractionSpec {
   /// 預覽清單（UI 可依需要截斷顯示前 N 筆）
   final List<AITransactionSummary> previewItems;
 
-  /// 補充引導提示（例如：引導使用者可直接輸入文字修改範圍）
-  final String? revisionHint;
-
   /// 確認按鈕顯示文字與點擊回傳之確定性指令
   final String confirmLabel;
   final String confirmPayload;
@@ -55,11 +55,11 @@ final class DestructiveConfirmationSpec extends WorkflowInteractionSpec {
   final String cancelPayload;
 
   const DestructiveConfirmationSpec({
-    required this.confirmationMessage,
+    required this.title,
+    required this.scopeSummary,
     required this.affectedCount,
     required this.totalAmount,
     required this.previewItems,
-    this.revisionHint,
     required this.confirmLabel,
     required this.confirmPayload,
     required this.cancelLabel,

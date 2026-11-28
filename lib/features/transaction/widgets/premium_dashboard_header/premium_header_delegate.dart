@@ -337,7 +337,7 @@ class _PremiumHeaderContentState extends State<_PremiumHeaderContent> {
                             GestureDetector(
                               onTap: delegate.onDateTap,
                               child: Text(
-                                DateFormat('yy / MM').format(delegate.selectedDate),
+                                DateFormat('yyyy/MM').format(delegate.selectedDate),
                                 style: TextStyle(color: textColor, fontWeight: FontWeight.w700, fontSize: 16),
                               ),
                             ),

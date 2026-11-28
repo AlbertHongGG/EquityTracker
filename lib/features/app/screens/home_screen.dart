@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:equity_tracker/features/transaction/screens/transaction_list/transaction_list_screen.dart';
 import 'package:equity_tracker/features/stats/screens/stats_screen.dart';
 import 'package:equity_tracker/features/transaction/screens/recurring_transactions/recurring_transactions_screen.dart';
+import 'package:equity_tracker/features/settings/screens/settings_screen.dart';
 import 'package:equity_tracker/features/app/widgets/main_bottom_nav.dart';
 import 'package:equity_tracker/core/theme/app_colors.dart';
 
@@ -32,6 +33,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
     const TransactionListScreen(),
     const StatsScreen(),
     const RecurringTransactionModelsScreen(),
+    const SettingsScreen(),
   ];
 
   @override

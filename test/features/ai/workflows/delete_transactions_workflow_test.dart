@@ -162,10 +162,11 @@ void main() {
 
       final confirmState =
           (result as WorkflowRequiresInput).suspendedState as DeleteConfirmationState;
-      expect(confirmState.confirmationMessage, '確認刪除(2026/11/27)的項目嗎?');
+      final spec = confirmState.interactionSpec as DestructiveConfirmationSpec;
+      expect(spec.title, '確認刪除項目');
+      expect(spec.scopeSummary, '2026/11/27');
       expect(confirmState.totalAmount, 200);
       expect(confirmState.lockedTransactionIds, [10, 11]);
-      expect(confirmState.interactionSpec, isA<DestructiveConfirmationSpec>());
     });
 
     test('按下確認刪除按鈕 → 零 LLM 呼叫，直接刪除快照鎖定的 IDs', () async {
@@ -250,10 +251,9 @@ void main() {
 
       final newConfirmState = (revisedResult as WorkflowRequiresInput)
           .suspendedState as DeleteConfirmationState;
-      expect(
-        newConfirmState.confirmationMessage,
-        '確認刪除(2026/11/20 ~ 2026/11/27 的「餐飲」分類)的項目嗎?',
-      );
+      final spec = newConfirmState.interactionSpec as DestructiveConfirmationSpec;
+      expect(spec.title, '確認刪除項目');
+      expect(spec.scopeSummary, '2026/11/20 ~ 2026/11/27 的「餐飲」分類');
       expect(newConfirmState.lockedTransactionIds, [40]);
 
       await workflow.resume(DeleteConfirmationActions.confirm, newConfirmState);
@@ -307,8 +307,7 @@ void main() {
 
       expect(gateway.lastQueriedCriteria?.categoryIds, isEmpty);
       expect(gateway.lastQueriedCriteria?.startDate, oldCriteria.startDate);
-      expect(newConfirmState.confirmationMessage,
-          '確認刪除(2026/11/20 ~ 2026/11/27)的項目嗎?');
+      expect(newConfirmState.rangeLabel, '2026/11/20 ~ 2026/11/27');
     });
 
     test('重新選取範圍 (replace) → 徹底清空舊條件並以全新條件重查', () async {
@@ -350,7 +349,7 @@ void main() {
       expect(gateway.lastQueriedCriteria?.startDate, isNull);
       expect(gateway.lastQueriedCriteria?.categoryIds, isEmpty);
       expect(gateway.lastQueriedCriteria?.keyword, '星巴克');
-      expect(newConfirmState.confirmationMessage, '確認刪除(包含「星巴克」)的項目嗎?');
+      expect(newConfirmState.rangeLabel, '包含「星巴克」');
     });
 
     test('確認階段打字說「好，刪掉」(confirm_hint) → 維持原快照不誤刪並提示按按鈕', () async {

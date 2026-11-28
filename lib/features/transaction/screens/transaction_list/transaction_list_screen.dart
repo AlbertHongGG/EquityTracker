@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:equity_tracker/features/settings/screens/settings_screen.dart';
 import 'package:equity_tracker/core/widgets/search_dialog.dart';
 import 'package:equity_tracker/features/transaction/providers/transaction_notifier.dart';
 import 'package:equity_tracker/features/transaction/controllers/transaction_list_controller.dart';
@@ -42,21 +41,10 @@ class _TransactionListScreenState extends ConsumerState<TransactionListScreen> {
           SliverAppBar(
             floating: false,
             pinned: false,
+            automaticallyImplyLeading: false,
             backgroundColor: Theme.of(context).scaffoldBackgroundColor,
             elevation: 0,
             scrolledUnderElevation: 0,
-            leading: IconButton(
-              onPressed: () {
-                Navigator.push(
-                  context,
-                  MaterialPageRoute(builder: (context) => const SettingsScreen()),
-                );
-              },
-              icon: Icon(
-                Icons.settings_outlined,
-                color: Theme.of(context).brightness == Brightness.dark ? Colors.white70 : Colors.black54,
-              ),
-            ),
             title: MonthSelectorTitle(
               selectedDate: selectedMonth,
               onPrevious: () {

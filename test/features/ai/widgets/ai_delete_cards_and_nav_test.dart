@@ -1,0 +1,161 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:font_awesome_flutter/font_awesome_flutter.dart';
+import 'package:equity_tracker/core/widgets/month_selector_title.dart';
+import 'package:equity_tracker/features/app/widgets/main_bottom_nav.dart';
+import 'package:equity_tracker/features/ai/application/workflows/delete_transactions/delete_transactions_state.dart';
+import 'package:equity_tracker/features/ai/domain/entities/ai_transaction_summary.dart';
+import 'package:equity_tracker/features/ai/domain/entities/transaction_query_criteria.dart';
+import 'package:equity_tracker/features/ai/domain/models/chat_message.dart';
+import 'package:equity_tracker/features/ai/presentation/widgets/action_prompt_cards.dart';
+import 'package:equity_tracker/features/ai/presentation/widgets/attachment_result_cards.dart';
+
+void main() {
+  group('MonthSelectorTitle', () {
+    testWidgets('formats selected date as yyyy/MM', (tester) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: MonthSelectorTitle(
+              selectedDate: DateTime(2026, 11, 1),
+              onPrevious: () {},
+              onNext: () {},
+            ),
+          ),
+        ),
+      );
+
+      expect(find.text('2026/11'), findsOneWidget);
+      expect(find.text('26 / 11'), findsNothing);
+    });
+  });
+
+  group('CustomBottomNavBar', () {
+    testWidgets('uses index 3 for Settings tab instead of AI button',
+        (tester) async {
+      int? tappedIndex;
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: CustomBottomNavBar(
+              selectedIndex: 0,
+              onItemTapped: (i) => tappedIndex = i,
+            ),
+          ),
+        ),
+      );
+
+      final gearFinder = find.byWidgetPredicate(
+        (w) => w is FaIcon && w.icon?.codePoint == FontAwesomeIcons.gear.codePoint,
+      );
+      final robotFinder = find.byWidgetPredicate(
+        (w) => w is FaIcon && w.icon?.codePoint == FontAwesomeIcons.robot.codePoint,
+      );
+      expect(gearFinder, findsOneWidget);
+      expect(robotFinder, findsNothing);
+
+      await tester.tap(gearFinder);
+      await tester.pump();
+      expect(tappedIndex, 3);
+    });
+  });
+
+  group('AI Delete Cards Redesign', () {
+    testWidgets(
+        'ActionPromptCards renders clean title, scope pill, button hierarchy, and no verbose footer hint',
+        (tester) async {
+      String? selectedAction;
+      final state = DeleteConfirmationState(
+        criteria: TransactionQueryCriteria(
+          startDate: DateTime(2026, 11, 1),
+          endDate: DateTime(2026, 11, 30),
+          keyword: '超商',
+        ),
+        rangeLabel: '2026/11/01 ~ 2026/11/30 的包含「超商」',
+        matchedTransactions: [
+          AITransactionSummary(
+            id: 1,
+            title: '統一超商',
+            amount: 6,
+            categoryId: 'cat_food',
+            date: DateTime(2026, 11, 11),
+          ),
+          AITransactionSummary(
+            id: 2,
+            title: '統一超商',
+            amount: 6,
+            categoryId: 'cat_food',
+            date: DateTime(2026, 11, 11),
+          ),
+        ],
+      );
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: ActionPromptCards(
+              suspendedState: state,
+              isDark: false,
+              onOptionSelected: (opt) => selectedAction = opt,
+            ),
+          ),
+        ),
+      );
+
+      expect(find.text('確認刪除項目'), findsOneWidget);
+      expect(find.text('2 筆 · \$12'), findsOneWidget);
+      expect(find.text('2026/11/01 ~ 2026/11/30 的包含「超商」'), findsOneWidget);
+      expect(find.textContaining('點擊上方按鈕即可執行'), findsNothing);
+      expect(find.byType(TextButton), findsOneWidget);
+      expect(find.byType(FilledButton), findsOneWidget);
+
+      await tester.tap(find.text('取消'));
+      await tester.pump();
+      expect(selectedAction, DeleteConfirmationActions.cancel);
+
+      await tester.tap(find.text('確認刪除'));
+      await tester.pump();
+      expect(selectedAction, DeleteConfirmationActions.confirm);
+    });
+
+    testWidgets(
+        'AttachmentResultCards renders concise deleted summary header without duplicated range label',
+        (tester) async {
+      final payload = DeletedTransactionsAttachment(
+        items: [
+          AITransactionSummary(
+            id: 1,
+            title: '統一超商',
+            amount: 6,
+            categoryId: 'cat_food',
+            date: DateTime(2026, 11, 11),
+          ),
+          AITransactionSummary(
+            id: 2,
+            title: '統一超商',
+            amount: 6,
+            categoryId: 'cat_food',
+            date: DateTime(2026, 11, 11),
+          ),
+        ],
+        totalAmount: 12,
+      );
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: AttachmentResultCards(
+              payload: payload,
+              isDark: false,
+            ),
+          ),
+        ),
+      );
+
+      expect(find.text('已刪除明細'), findsOneWidget);
+      expect(find.text('總計 \$12'), findsOneWidget);
+      expect(find.text('統一超商'), findsNWidgets(2));
+    });
+  });
+}

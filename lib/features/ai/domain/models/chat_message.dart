@@ -23,12 +23,10 @@ final class CategoryCorrectionAttachment extends ChatAttachmentPayload {
 
 /// 範圍刪除交易完成附件 (唯讀摘要清單，不可點擊跳轉編輯)
 final class DeletedTransactionsAttachment extends ChatAttachmentPayload {
-  final String rangeLabel;
   final List<AITransactionSummary> items;
   final int totalAmount;
 
   const DeletedTransactionsAttachment({
-    required this.rangeLabel,
     required this.items,
     required this.totalAmount,
   });
