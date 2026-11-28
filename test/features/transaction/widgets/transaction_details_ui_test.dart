@@ -2,12 +2,14 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:equity_tracker/features/transaction/data/merchant_info.dart';
 import 'package:equity_tracker/features/transaction/data/transaction_details_draft.dart';
+import 'package:equity_tracker/features/transaction/screens/add_edit_transaction/animated_save_button.dart';
+import 'package:equity_tracker/features/transaction/screens/add_edit_transaction/save_button_status.dart';
 import 'package:equity_tracker/features/transaction/screens/add_edit_transaction/transaction_details_bottom_sheet.dart';
 import 'package:equity_tracker/features/transaction/screens/add_edit_transaction/transaction_footer.dart';
 
 void main() {
-  group('TransactionFooter', () {
-    testWidgets('renders icon-only details button and save button without text on icon button',
+  group('TransactionFooter (Floating Action Island)', () {
+    testWidgets('renders icon-only details button and icon-only save button without text',
         (tester) async {
       bool detailsTapped = false;
       bool saved = false;
@@ -25,20 +27,20 @@ void main() {
       );
 
       expect(find.byIcon(Icons.receipt_long_outlined), findsOneWidget);
-      expect(find.text('Save'), findsOneWidget);
-      // 確認沒有任何明細文字標籤
+      expect(find.byIcon(Icons.check_rounded), findsOneWidget);
+      expect(find.text('Save'), findsNothing);
       expect(find.text('明細'), findsNothing);
 
       await tester.tap(find.byIcon(Icons.receipt_long_outlined));
       await tester.pumpAndSettle();
       expect(detailsTapped, isTrue);
 
-      await tester.tap(find.text('Save'));
+      await tester.tap(find.byIcon(Icons.check_rounded));
       await tester.pumpAndSettle();
       expect(saved, isTrue);
     });
 
-    testWidgets('shows indicator dot only when hasDetails is true', (tester) async {
+    testWidgets('animates indicator dot scale based on hasDetails', (tester) async {
       await tester.pumpWidget(
         MaterialApp(
           home: Scaffold(
@@ -51,21 +53,77 @@ void main() {
         ),
       );
 
-      expect(find.byType(Positioned), findsNothing);
+      final dotFinder = find.byType(AnimatedScale);
+      expect(dotFinder, findsOneWidget);
+      expect(tester.widget<AnimatedScale>(dotFinder).scale, 0.0);
 
       await tester.pumpWidget(
         MaterialApp(
           home: Scaffold(
             body: TransactionFooter(
               hasDetails: true,
+              detailsVersion: 1,
               onDetailsTap: () {},
               onSave: () {},
             ),
           ),
         ),
       );
+      await tester.pumpAndSettle();
 
-      expect(find.byType(Positioned), findsOneWidget);
+      expect(tester.widget<AnimatedScale>(dotFinder).scale, 1.0);
+    });
+  });
+
+  group('AnimatedSaveButton', () {
+    testWidgets('handles idle, saving (blocks taps), success (CustomPaint), and error states',
+        (tester) async {
+      int tapCount = 0;
+
+      Widget buildSubject(SaveButtonStatus status) {
+        return MaterialApp(
+          home: Scaffold(
+            body: AnimatedSaveButton(
+              status: status,
+              onPressed: () => tapCount++,
+            ),
+          ),
+        );
+      }
+
+      // 1. idle
+      await tester.pumpWidget(buildSubject(SaveButtonStatus.idle));
+      expect(find.byIcon(Icons.check_rounded), findsOneWidget);
+      await tester.tap(find.byType(AnimatedSaveButton));
+      await tester.pump();
+      expect(tapCount, 1);
+
+      // 2. saving: blocks duplicate taps and shows progress indicator
+      await tester.pumpWidget(buildSubject(SaveButtonStatus.saving));
+      await tester.pump();
+      expect(find.byType(CircularProgressIndicator), findsOneWidget);
+      await tester.tap(find.byType(AnimatedSaveButton));
+      await tester.pump();
+      expect(tapCount, 1);
+
+      // 3. success: renders CustomPaint checkmark path
+      await tester.pumpWidget(buildSubject(SaveButtonStatus.success));
+      await tester.pump(const Duration(milliseconds: 250));
+      expect(
+        find.descendant(
+          of: find.byType(AnimatedSaveButton),
+          matching: find.byType(CustomPaint),
+        ),
+        findsAtLeastNWidgets(1),
+      );
+
+      // 4. error: triggers shake animation cleanly and allows retry
+      await tester.pumpWidget(buildSubject(SaveButtonStatus.error));
+      await tester.pumpAndSettle();
+      expect(find.byIcon(Icons.check_rounded), findsOneWidget);
+      await tester.tap(find.byType(AnimatedSaveButton));
+      await tester.pump();
+      expect(tapCount, 2);
     });
   });
 

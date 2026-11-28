@@ -5,7 +5,6 @@ import 'package:equity_tracker/features/category/providers/category_notifier.dar
 import 'package:equity_tracker/core/theme/app_colors.dart';
 import 'package:equity_tracker/features/category/widgets/common/category_grid.dart';
 import 'package:equity_tracker/core/widgets/calculator_pad.dart';
-import 'package:equity_tracker/core/widgets/pickers/date_time_wheel_picker.dart';
 import 'package:equity_tracker/core/widgets/pickers/premium_calendar_picker.dart';
 import 'package:go_router/go_router.dart';
 import 'package:equity_tracker/core/notifications/providers/notification_providers.dart';
@@ -14,6 +13,7 @@ import 'package:equity_tracker/features/transaction/screens/add_edit_transaction
 import 'package:equity_tracker/core/widgets/segmented_type_tab.dart';
 import 'package:equity_tracker/features/transaction/screens/add_edit_transaction/transaction_footer.dart';
 import 'package:equity_tracker/features/transaction/screens/add_edit_transaction/transaction_details_bottom_sheet.dart';
+import 'package:equity_tracker/features/transaction/screens/add_edit_transaction/save_button_status.dart';
 import 'package:equity_tracker/core/widgets/inline_delete_button.dart';
 import 'package:equity_tracker/features/transaction/data/transaction_model.dart';
 import 'package:equity_tracker/features/transaction/controllers/add_edit_transaction_controller.dart';
@@ -39,6 +39,9 @@ class _AddEditTransactionScreenState extends ConsumerState<AddEditTransactionScr
 
   final FocusNode _titleFocusNode = FocusNode();
   final ScrollController _suggestionsScrollController = ScrollController();
+
+  SaveButtonStatus _saveStatus = SaveButtonStatus.idle;
+  int _detailsVersion = 0;
 
   @override
   void initState() {
@@ -114,22 +117,41 @@ class _AddEditTransactionScreenState extends ConsumerState<AddEditTransactionScr
       ref
           .read(addEditTransactionControllerProvider.notifier)
           .updateExtraDetails(updatedDraft);
+      setState(() => _detailsVersion++);
     }
   }
 
   Future<void> _saveTransaction() async {
-    final success = await ref.read(addEditTransactionControllerProvider.notifier).saveTransaction(
-      titleText: _titleController.text,
-      amountText: _amountController.text,
-    );
+    if (_saveStatus == SaveButtonStatus.saving ||
+        _saveStatus == SaveButtonStatus.success) {
+      return;
+    }
+    setState(() => _saveStatus = SaveButtonStatus.saving);
 
-    if (success && mounted) {
+    final success = await ref
+        .read(addEditTransactionControllerProvider.notifier)
+        .saveTransaction(
+          titleText: _titleController.text,
+          amountText: _amountController.text,
+        );
+
+    if (!mounted) return;
+
+    if (success) {
+      setState(() => _saveStatus = SaveButtonStatus.success);
+      await Future.delayed(const Duration(milliseconds: 360));
+      if (!mounted) return;
       ref.read(inAppNotificationServiceProvider).showSuccess('Transaction saved');
       Navigator.pop(context);
-    } else if (mounted) {
+    } else {
+      setState(() => _saveStatus = SaveButtonStatus.error);
       final error = ref.read(addEditTransactionControllerProvider).error;
       if (error != null) {
         ref.read(inAppNotificationServiceProvider).showError(error);
+      }
+      await Future.delayed(const Duration(milliseconds: 350));
+      if (mounted) {
+        setState(() => _saveStatus = SaveButtonStatus.idle);
       }
     }
   }
@@ -255,48 +277,84 @@ class _AddEditTransactionScreenState extends ConsumerState<AddEditTransactionScr
                       ),
 
                       Expanded(
-                        child: categoriesAsync.when(
-                          data: (categories) {
-                            final filtered = categories.where((c) => c.type == state.type && c.isEnabled).toList();
+                        child: Stack(
+                          children: [
+                            Positioned.fill(
+                              child: categoriesAsync.when(
+                                data: (categories) {
+                                  final filtered = categories
+                                      .where((c) => c.type == state.type && c.isEnabled)
+                                      .toList();
 
-                            if (state.categoryId == null && filtered.isNotEmpty) {
-                              final defaultCat = filtered.firstWhere(
-                                (c) => c.name == '伙食',
-                                orElse: () => filtered.first,
-                              );
-                              Future.microtask(() {
-                                if (mounted && state.categoryId == null) {
-                                  controller.updateCategory(defaultCat.id);
-                                }
-                              });
-                            }
+                                  if (state.categoryId == null && filtered.isNotEmpty) {
+                                    final defaultCat = filtered.firstWhere(
+                                      (c) => c.name == '伙食',
+                                      orElse: () => filtered.first,
+                                    );
+                                    Future.microtask(() {
+                                      if (mounted && state.categoryId == null) {
+                                        controller.updateCategory(defaultCat.id);
+                                      }
+                                    });
+                                  }
 
-                            if (filtered.isEmpty) {
-                              return const Center(
-                                child: Text(
-                                  'No Categories',
-                                  style: TextStyle(color: Colors.grey),
-                                ),
-                              );
-                            }
-                            return SingleChildScrollView(
-                              padding: const EdgeInsets.symmetric(horizontal: 16),
-                              child: CategoryGrid(
-                                categories: filtered,
-                                selectedCategoryId: state.categoryId,
-                                onSelected: controller.updateCategory,
+                                  if (filtered.isEmpty) {
+                                    return const Center(
+                                      child: Text(
+                                        'No Categories',
+                                        style: TextStyle(color: Colors.grey),
+                                      ),
+                                    );
+                                  }
+                                  return SingleChildScrollView(
+                                    padding: const EdgeInsets.fromLTRB(16, 0, 16, 96),
+                                    child: CategoryGrid(
+                                      categories: filtered,
+                                      selectedCategoryId: state.categoryId,
+                                      onSelected: controller.updateCategory,
+                                    ),
+                                  );
+                                },
+                                loading: () =>
+                                    const Center(child: CircularProgressIndicator()),
+                                error: (_, _) => const Center(child: Text('Error')),
                               ),
-                            );
-                          },
-                          loading: () => const Center(child: CircularProgressIndicator()),
-                          error: (_, __) => const Center(child: Text('Error')),
+                            ),
+                            Positioned(
+                              left: 0,
+                              right: 0,
+                              bottom: 0,
+                              height: 84,
+                              child: IgnorePointer(
+                                child: DecoratedBox(
+                                  decoration: BoxDecoration(
+                                    gradient: LinearGradient(
+                                      begin: Alignment.topCenter,
+                                      end: Alignment.bottomCenter,
+                                      colors: [
+                                        surfaceColor.withValues(alpha: 0.0),
+                                        surfaceColor.withValues(alpha: 0.85),
+                                        surfaceColor,
+                                      ],
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ),
+                            Positioned(
+                              left: 24,
+                              right: 24,
+                              bottom: 16,
+                              child: TransactionFooter(
+                                hasDetails: state.hasExtraDetails,
+                                detailsVersion: _detailsVersion,
+                                saveStatus: _saveStatus,
+                                onDetailsTap: _openDetailsSheet,
+                                onSave: _saveTransaction,
+                              ),
+                            ),
+                          ],
                         ),
-                      ),
-
-                      TransactionFooter(
-                        hasDetails: state.hasExtraDetails,
-                        onDetailsTap: _openDetailsSheet,
-                        onSave: _saveTransaction,
                       ),
                     ],
                   ),
