@@ -5,6 +5,7 @@ import 'package:equity_tracker/core/currency/money_input_parser.dart';
 import 'package:equity_tracker/core/providers/repository_providers.dart';
 import 'package:equity_tracker/features/settings/providers/settings_notifier.dart';
 import 'package:equity_tracker/features/transaction/data/transaction_model.dart';
+import 'package:equity_tracker/features/transaction/domain/exchange_triad_solver.dart';
 import 'package:equity_tracker/features/transaction/providers/transaction_notifier.dart';
 
 class AddEditExchangeState {
@@ -12,7 +13,7 @@ class AddEditExchangeState {
   final String toCurrencyCode;
   final DateTime date;
   final String note;
-  final bool inverseQuote;
+  final ExchangeTriadState triad;
   final bool isSaving;
   final List<TransactionModel> recentExchanges;
   final String? error;
@@ -22,7 +23,7 @@ class AddEditExchangeState {
     required this.toCurrencyCode,
     required this.date,
     this.note = '',
-    this.inverseQuote = false,
+    this.triad = const ExchangeTriadState.empty(),
     this.isSaving = false,
     this.recentExchanges = const [],
     this.error,
@@ -36,7 +37,7 @@ class AddEditExchangeState {
     String? toCurrencyCode,
     DateTime? date,
     String? note,
-    bool? inverseQuote,
+    ExchangeTriadState? triad,
     bool? isSaving,
     List<TransactionModel>? recentExchanges,
     String? error,
@@ -46,7 +47,7 @@ class AddEditExchangeState {
       toCurrencyCode: toCurrencyCode ?? this.toCurrencyCode,
       date: date ?? this.date,
       note: note ?? this.note,
-      inverseQuote: inverseQuote ?? this.inverseQuote,
+      triad: triad ?? this.triad,
       isSaving: isSaving ?? this.isSaving,
       recentExchanges: recentExchanges ?? this.recentExchanges,
       error: error,
@@ -83,11 +84,16 @@ class AddEditExchangeController extends Notifier<AddEditExchangeState> {
   void init(TransactionModel? transaction) {
     _transaction = transaction;
     if (transaction != null && transaction.isExchange) {
+      final initialTriad = ExchangeTriadSolver.fromInitialAmounts(
+        spent: transaction.money,
+        received: transaction.exchangeDetail!.received,
+      );
       state = AddEditExchangeState(
         fromCurrencyCode: transaction.money.currencyCode,
         toCurrencyCode: transaction.exchangeDetail!.received.currencyCode,
         date: transaction.date,
         note: transaction.note ?? '',
+        triad: initialTriad,
       );
     } else {
       final from = ref.read(selectedCurrencyProvider);
@@ -117,11 +123,31 @@ class AddEditExchangeController extends Notifier<AddEditExchangeState> {
     }
   }
 
+  void updateInput(ExchangeInputField field, String rawValue) {
+    final nextTriad = ExchangeTriadSolver.onFieldEdited(
+      state.triad,
+      field: field,
+      rawText: rawValue,
+      fromCurrency: state.fromCurrency,
+      toCurrency: state.toCurrency,
+    );
+    state = state.copyWith(triad: nextTriad);
+  }
+
   void applyReference(TransactionModel reference) {
     if (!reference.isExchange || reference.exchangeDetail == null) return;
+    final nextFrom = CurrencyRegistry.of(reference.money.currencyCode);
+    final nextTo =
+        CurrencyRegistry.of(reference.exchangeDetail!.received.currencyCode);
+    final nextTriad = ExchangeTriadSolver.onCurrenciesChanged(
+      state.triad,
+      fromCurrency: nextFrom,
+      toCurrency: nextTo,
+    );
     state = state.copyWith(
-      fromCurrencyCode: reference.money.currencyCode,
-      toCurrencyCode: reference.exchangeDetail!.received.currencyCode,
+      fromCurrencyCode: nextFrom.code,
+      toCurrencyCode: nextTo.code,
+      triad: nextTriad,
     );
   }
 
@@ -131,80 +157,78 @@ class AddEditExchangeController extends Notifier<AddEditExchangeState> {
 
   void updateFromCurrency(String code) {
     final normalized = CurrencyRegistry.of(code).code;
-    if (normalized == state.toCurrencyCode) {
-      state = state.copyWith(
-        fromCurrencyCode: normalized,
-        toCurrencyCode: state.fromCurrencyCode,
-      );
-    } else {
-      state = state.copyWith(fromCurrencyCode: normalized);
-    }
+    final nextFromCode = normalized;
+    final nextToCode = normalized == state.toCurrencyCode
+        ? state.fromCurrencyCode
+        : state.toCurrencyCode;
+    final nextTriad = ExchangeTriadSolver.onCurrenciesChanged(
+      state.triad,
+      fromCurrency: CurrencyRegistry.of(nextFromCode),
+      toCurrency: CurrencyRegistry.of(nextToCode),
+    );
+    state = state.copyWith(
+      fromCurrencyCode: nextFromCode,
+      toCurrencyCode: nextToCode,
+      triad: nextTriad,
+    );
   }
 
   void updateToCurrency(String code) {
     final normalized = CurrencyRegistry.of(code).code;
-    if (normalized == state.fromCurrencyCode) {
-      state = state.copyWith(
-        fromCurrencyCode: state.toCurrencyCode,
-        toCurrencyCode: normalized,
-      );
-    } else {
-      state = state.copyWith(toCurrencyCode: normalized);
-    }
-  }
-
-  void swapCurrencies() {
+    final nextToCode = normalized;
+    final nextFromCode = normalized == state.fromCurrencyCode
+        ? state.toCurrencyCode
+        : state.fromCurrencyCode;
+    final nextTriad = ExchangeTriadSolver.onCurrenciesChanged(
+      state.triad,
+      fromCurrency: CurrencyRegistry.of(nextFromCode),
+      toCurrency: CurrencyRegistry.of(nextToCode),
+    );
     state = state.copyWith(
-      fromCurrencyCode: state.toCurrencyCode,
-      toCurrencyCode: state.fromCurrencyCode,
+      fromCurrencyCode: nextFromCode,
+      toCurrencyCode: nextToCode,
+      triad: nextTriad,
     );
   }
 
-  void toggleQuoteDirection() {
-    state = state.copyWith(inverseQuote: !state.inverseQuote);
+  void swapCurrencies() {
+    final nextFrom = state.toCurrency;
+    final nextTo = state.fromCurrency;
+    final nextTriad = ExchangeTriadSolver.onCurrenciesSwapped(
+      state.triad,
+      newFromCurrency: nextFrom,
+      newToCurrency: nextTo,
+    );
+    state = state.copyWith(
+      fromCurrencyCode: nextFrom.code,
+      toCurrencyCode: nextTo.code,
+      triad: nextTriad,
+    );
   }
 
   void updateDate(DateTime date) {
     state = state.copyWith(date: date);
   }
 
-  /// 依雙邊輸入文字即時計算純數值匯率字串；任一側未填或無效則回傳 `null`。
-  String? computeLiveRate({
-    required String spentText,
-    required String receivedText,
-  }) {
-    final spent = MoneyInputParser.tryParse(spentText, state.fromCurrencyCode);
-    final received =
-        MoneyInputParser.tryParse(receivedText, state.toCurrencyCode);
-    if (spent == null ||
-        !spent.isPositive ||
-        received == null ||
-        !received.isPositive) {
-      return null;
-    }
-    final rate = state.inverseQuote
-        ? received.majorUnits / spent.majorUnits
-        : spent.majorUnits / received.majorUnits;
-    return rate.toStringAsFixed(4);
-  }
-
   Future<bool> saveExchange({
-    required String spentText,
-    required String receivedText,
     required String titleText,
     String? noteText,
   }) async {
     if (state.isSaving) return false;
 
-    final spentMoney =
-        MoneyInputParser.tryParse(spentText, state.fromCurrencyCode);
+    final spentMoney = MoneyInputParser.tryParse(
+      state.triad.spentText,
+      state.fromCurrencyCode,
+    );
     if (spentMoney == null || !spentMoney.isPositive) {
       state = state.copyWith(error: '請輸入大於 0 的換出金額');
       return false;
     }
 
-    final receivedMoney =
-        MoneyInputParser.tryParse(receivedText, state.toCurrencyCode);
+    final receivedMoney = MoneyInputParser.tryParse(
+      state.triad.receivedText,
+      state.toCurrencyCode,
+    );
     if (receivedMoney == null || !receivedMoney.isPositive) {
       state = state.copyWith(error: '請輸入大於 0 的換入金額');
       return false;

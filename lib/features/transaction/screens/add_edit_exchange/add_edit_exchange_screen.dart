@@ -2,8 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import 'package:equity_tracker/core/currency/currency_formatter.dart';
-import 'package:equity_tracker/core/currency/currency_registry.dart';
 import 'package:equity_tracker/core/notifications/providers/notification_providers.dart';
 import 'package:equity_tracker/core/theme/app_colors.dart';
 import 'package:equity_tracker/core/widgets/calculator_pad.dart';
@@ -16,13 +14,14 @@ import 'package:equity_tracker/core/widgets/sheet/lens_wise_text_field.dart';
 import 'package:equity_tracker/features/settings/providers/settings_notifier.dart';
 import 'package:equity_tracker/features/transaction/controllers/add_edit_exchange_controller.dart';
 import 'package:equity_tracker/features/transaction/data/transaction_model.dart';
+import 'package:equity_tracker/features/transaction/domain/exchange_triad_solver.dart';
 import 'package:equity_tracker/features/transaction/screens/add_edit_exchange/widgets/recent_exchange_reference_list.dart';
 import 'package:equity_tracker/features/transaction/screens/add_edit_transaction/transaction_date_selector.dart';
 import 'package:equity_tracker/features/transaction/widgets/form/amount_currency_display.dart';
 import 'package:equity_tracker/features/transaction/widgets/form/save_button_status.dart';
 import 'package:equity_tracker/features/transaction/widgets/form/transaction_footer.dart';
 
-/// 獨立換匯頁面（上方中繼互換鈕＋右側純匯率數值 ＋ 下方近期換匯參考）。
+/// 獨立換匯頁面（支援 From / To / 匯率 任填兩項自動推算第三項）。
 class AddEditExchangeScreen extends ConsumerStatefulWidget {
   final TransactionModel? transaction;
 
@@ -37,8 +36,6 @@ class AddEditExchangeScreen extends ConsumerStatefulWidget {
 }
 
 class _AddEditExchangeScreenState extends ConsumerState<AddEditExchangeScreen> {
-  late final TextEditingController _spentController;
-  late final TextEditingController _receivedController;
   late final TextEditingController _titleController;
   final FocusNode _titleFocusNode = FocusNode();
 
@@ -47,16 +44,9 @@ class _AddEditExchangeScreenState extends ConsumerState<AddEditExchangeScreen> {
   @override
   void initState() {
     super.initState();
-    final t = widget.transaction;
-    _spentController = TextEditingController(
-      text: t != null ? CurrencyFormatter.toEditableText(t.money) : '',
+    _titleController = TextEditingController(
+      text: widget.transaction?.title ?? '',
     );
-    _receivedController = TextEditingController(
-      text: t?.exchangeDetail != null
-          ? CurrencyFormatter.toEditableText(t!.exchangeDetail!.received)
-          : '',
-    );
-    _titleController = TextEditingController(text: t?.title ?? '');
 
     WidgetsBinding.instance.addPostFrameCallback((_) {
       ref
@@ -64,7 +54,7 @@ class _AddEditExchangeScreenState extends ConsumerState<AddEditExchangeScreen> {
           .init(widget.transaction);
       if (widget.transaction == null) {
         Future.delayed(const Duration(milliseconds: 350), () {
-          if (mounted) _showCalculator(isSpentSide: true);
+          if (mounted) _showCalculator(ExchangeInputField.spent);
         });
       }
     });
@@ -72,20 +62,26 @@ class _AddEditExchangeScreenState extends ConsumerState<AddEditExchangeScreen> {
 
   @override
   void dispose() {
-    _spentController.dispose();
-    _receivedController.dispose();
     _titleController.dispose();
     _titleFocusNode.dispose();
     super.dispose();
   }
 
-  void _showCalculator({required bool isSpentSide}) {
+  int _digitsForField(AddEditExchangeState state, ExchangeInputField field) {
+    switch (field) {
+      case ExchangeInputField.spent:
+        return state.fromCurrency.minorUnitDigits;
+      case ExchangeInputField.received:
+        return state.toCurrency.minorUnitDigits;
+      case ExchangeInputField.rate:
+        return 4;
+    }
+  }
+
+  void _showCalculator(ExchangeInputField field) {
     FocusScope.of(context).unfocus();
     final state = ref.read(addEditExchangeControllerProvider);
-    final controller = isSpentSide ? _spentController : _receivedController;
-    final digits = isSpentSide
-        ? state.fromCurrency.minorUnitDigits
-        : state.toCurrency.minorUnitDigits;
+    final digits = _digitsForField(state, field);
 
     showModalBottomSheet(
       context: context,
@@ -99,21 +95,20 @@ class _AddEditExchangeScreenState extends ConsumerState<AddEditExchangeScreen> {
       builder: (ctx) {
         return StatefulBuilder(
           builder: (context, setSheetState) {
+            final currentValue = ref
+                .read(addEditExchangeControllerProvider)
+                .triad
+                .textFor(field);
             return CalculatorPad(
-              value: controller.text,
+              value: currentValue,
               minorUnitDigits: digits,
               onChanged: (val) {
-                setState(() {
-                  controller.text = val;
-                });
+                ref
+                    .read(addEditExchangeControllerProvider.notifier)
+                    .updateInput(field, val);
                 setSheetState(() {});
               },
-              onSubmit: () {
-                Navigator.pop(context);
-                if (isSpentSide && _receivedController.text.isEmpty) {
-                  _showCalculator(isSpentSide: false);
-                }
-              },
+              onSubmit: () => Navigator.pop(context),
             );
           },
         );
@@ -144,55 +139,22 @@ class _AddEditExchangeScreenState extends ConsumerState<AddEditExchangeScreen> {
       } else {
         ctrl.updateToCurrency(picked.code);
       }
-      _normalizeAmountTextForDigits(
-        isSpentSide ? _spentController : _receivedController,
-        picked.minorUnitDigits,
-      );
     }
   }
 
   void _applyReference(TransactionModel reference) {
-    final detail = reference.exchangeDetail;
-    if (detail == null) return;
     ref
         .read(addEditExchangeControllerProvider.notifier)
         .applyReference(reference);
-    _normalizeAmountTextForDigits(
-      _spentController,
-      CurrencyRegistry.of(reference.money.currencyCode).minorUnitDigits,
-    );
-    _normalizeAmountTextForDigits(
-      _receivedController,
-      CurrencyRegistry.of(detail.received.currencyCode).minorUnitDigits,
-    );
     if (_titleController.text.trim().isEmpty &&
         (reference.title?.trim().isNotEmpty ?? false)) {
       _titleController.text = reference.title!.trim();
     }
   }
 
-  void _normalizeAmountTextForDigits(
-    TextEditingController textCtrl,
-    int minorUnitDigits,
-  ) {
-    if (minorUnitDigits == 0 && textCtrl.text.contains('.')) {
-      final parsed = double.tryParse(textCtrl.text);
-      if (parsed != null) {
-        setState(() {
-          textCtrl.text = parsed.round().toString();
-        });
-      }
-    }
-  }
-
   void _swapCurrencies() {
     HapticFeedback.selectionClick();
     ref.read(addEditExchangeControllerProvider.notifier).swapCurrencies();
-    setState(() {
-      final tmp = _spentController.text;
-      _spentController.text = _receivedController.text;
-      _receivedController.text = tmp;
-    });
   }
 
   Future<void> _openNoteSheet() async {
@@ -265,8 +227,6 @@ class _AddEditExchangeScreenState extends ConsumerState<AddEditExchangeScreen> {
 
     final controller = ref.read(addEditExchangeControllerProvider.notifier);
     final success = await controller.saveExchange(
-      spentText: _spentController.text,
-      receivedText: _receivedController.text,
       titleText: _titleController.text,
     );
 
@@ -315,10 +275,9 @@ class _AddEditExchangeScreenState extends ConsumerState<AddEditExchangeScreen> {
     final txtColor = isDark ? Colors.white : Colors.black;
     final primaryColor = Theme.of(context).primaryColor;
 
-    final liveRate = controller.computeLiveRate(
-      spentText: _spentController.text,
-      receivedText: _receivedController.text,
-    );
+    final triad = state.triad;
+    final hasRate = triad.rateText.isNotEmpty;
+    final isRateAnchored = triad.isAnchored(ExchangeInputField.rate);
 
     return Scaffold(
       backgroundColor: bgColor,
@@ -343,21 +302,22 @@ class _AddEditExchangeScreenState extends ConsumerState<AddEditExchangeScreen> {
                 ),
               ),
 
-              // 上方金額區：換出金額 → 置中互換鈕 + 右側純匯率數值 → 換入金額
+              // 上方金額區：換出金額 → 置中互換鈕 + 右側可編輯純匯率膠囊 → 換入金額
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 24.0),
                 child: Column(
                   children: [
                     AmountCurrencyDisplay(
                       currencySymbol: state.fromCurrency.symbol,
-                      amountText: _spentController.text,
+                      amountText: triad.spentText,
                       accentColor: AppColors.expense,
                       amountFontSize: 44,
                       symbolFontSize: 24,
-                      onAmountTap: () => _showCalculator(isSpentSide: true),
+                      onAmountTap: () =>
+                          _showCalculator(ExchangeInputField.spent),
                       onCurrencyTap: () => _pickCurrency(isSpentSide: true),
                     ),
-                    // 視覺對稱補償：下方 44sp 數字自帶約 12px 頂部行高留白，因此上方補齊 12px
+                    // 視覺對稱補償：下方 44sp 數字自帶約 12px 頂部行高留白
                     const SizedBox(height: 12),
                     SizedBox(
                       height: 32,
@@ -381,42 +341,51 @@ class _AddEditExchangeScreenState extends ConsumerState<AddEditExchangeScreen> {
                           Expanded(
                             child: Align(
                               alignment: Alignment.centerLeft,
-                              child: AnimatedSwitcher(
-                                duration: const Duration(milliseconds: 180),
-                                child: liveRate == null
-                                    ? const SizedBox.shrink()
-                                    : GestureDetector(
-                                        key: ValueKey(liveRate),
-                                        behavior: HitTestBehavior.opaque,
-                                        onTap: () {
-                                          HapticFeedback.selectionClick();
-                                          controller.toggleQuoteDirection();
-                                        },
-                                        child: Container(
-                                          margin:
-                                              const EdgeInsets.only(left: 4),
-                                          padding: const EdgeInsets.symmetric(
-                                            horizontal: 10,
-                                            vertical: 4,
-                                          ),
-                                          decoration: BoxDecoration(
-                                            color: primaryColor.withValues(
-                                              alpha: 0.1,
-                                            ),
-                                            borderRadius:
-                                                BorderRadius.circular(12),
-                                          ),
-                                          child: Text(
-                                            liveRate,
-                                            style: TextStyle(
-                                              fontFamily: 'Outfit',
-                                              fontSize: 13,
-                                              fontWeight: FontWeight.w700,
-                                              color: primaryColor,
-                                            ),
-                                          ),
-                                        ),
-                                      ),
+                              child: GestureDetector(
+                                behavior: HitTestBehavior.opaque,
+                                onTap: () {
+                                  HapticFeedback.selectionClick();
+                                  _showCalculator(ExchangeInputField.rate);
+                                },
+                                child: AnimatedContainer(
+                                  duration: const Duration(milliseconds: 180),
+                                  margin: const EdgeInsets.only(left: 4),
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 10,
+                                    vertical: 4,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: hasRate
+                                        ? primaryColor.withValues(alpha: 0.1)
+                                        : (isDark
+                                            ? Colors.white
+                                                .withValues(alpha: 0.06)
+                                            : Colors.black
+                                                .withValues(alpha: 0.045)),
+                                    borderRadius: BorderRadius.circular(12),
+                                    border: Border.all(
+                                      color: isRateAnchored
+                                          ? primaryColor.withValues(alpha: 0.45)
+                                          : Colors.transparent,
+                                      width: 1,
+                                    ),
+                                  ),
+                                  child: Text(
+                                    hasRate ? triad.rateText : '匯率',
+                                    style: TextStyle(
+                                      fontFamily: 'Outfit',
+                                      fontSize: 13,
+                                      fontWeight: hasRate
+                                          ? FontWeight.w700
+                                          : FontWeight.w500,
+                                      color: hasRate
+                                          ? primaryColor
+                                          : (isDark
+                                              ? Colors.white38
+                                              : Colors.black38),
+                                    ),
+                                  ),
+                                ),
                               ),
                             ),
                           ),
@@ -425,11 +394,12 @@ class _AddEditExchangeScreenState extends ConsumerState<AddEditExchangeScreen> {
                     ),
                     AmountCurrencyDisplay(
                       currencySymbol: state.toCurrency.symbol,
-                      amountText: _receivedController.text,
+                      amountText: triad.receivedText,
                       accentColor: AppColors.income,
                       amountFontSize: 44,
                       symbolFontSize: 24,
-                      onAmountTap: () => _showCalculator(isSpentSide: false),
+                      onAmountTap: () =>
+                          _showCalculator(ExchangeInputField.received),
                       onCurrencyTap: () => _pickCurrency(isSpentSide: false),
                     ),
                     const SizedBox(height: 12),

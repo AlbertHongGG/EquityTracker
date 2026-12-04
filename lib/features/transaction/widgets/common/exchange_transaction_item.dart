@@ -7,7 +7,7 @@ import 'package:equity_tracker/core/widgets/scale_button.dart';
 import 'package:equity_tracker/features/notion_sync/controllers/notion_config_controller.dart';
 import 'package:equity_tracker/features/transaction/data/transaction_model.dart';
 
-/// 換匯交易專屬列表項目，依當前所在幣別分頁呈現金流進出與自動計算匯率。
+/// 換匯交易專屬列表項目，依當前所在幣別分頁呈現金流進出。
 class ExchangeTransactionItem extends ConsumerWidget {
   final TransactionModel transaction;
   final String activeCurrencyCode;
@@ -38,7 +38,6 @@ class ExchangeTransactionItem extends ConsumerWidget {
     final displayTitle = transaction.title?.isNotEmpty == true
         ? transaction.title!
         : '${spent.currencyCode} → ${received.currencyCode}';
-    final rateQuote = detail.formatQuote(spent);
 
     const exchangeAccent = Color(0xFF6366F1);
 
@@ -92,7 +91,7 @@ class ExchangeTransactionItem extends ConsumerWidget {
                     ],
                   ),
                   Text(
-                    '換匯 · $rateQuote',
+                    '換匯',
                     style: Theme.of(context).textTheme.bodySmall?.copyWith(
                           color: Theme.of(context)
                               .colorScheme

@@ -225,6 +225,16 @@ void main() {
       expect(find.byType(RecentExchangeReferenceList), findsOneWidget);
       expect(find.byType(TransactionFooter), findsOneWidget);
       expect(find.text('What is this for?'), findsOneWidget);
+
+      // 點擊交換按鈕會反轉方向並同步反轉匯率 (95000 / 20000 = 4.7500)
+      await tester.tap(find.byIcon(Icons.swap_vert_rounded));
+      await tester.pumpAndSettle();
+      expect(find.text('4.7500'), findsOneWidget);
+
+      // 點擊匯率膠囊可開啟 4 位小數計算機編輯匯率
+      await tester.tap(find.text('4.7500'));
+      await tester.pumpAndSettle();
+      expect(find.byType(CalculatorPad), findsOneWidget);
     });
   });
 }
