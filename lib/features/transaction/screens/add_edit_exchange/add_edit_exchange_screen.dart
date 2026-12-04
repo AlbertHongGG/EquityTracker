@@ -16,19 +16,20 @@ import 'package:equity_tracker/core/widgets/sheet/lens_wise_text_field.dart';
 import 'package:equity_tracker/features/settings/providers/settings_notifier.dart';
 import 'package:equity_tracker/features/transaction/controllers/add_edit_exchange_controller.dart';
 import 'package:equity_tracker/features/transaction/data/transaction_model.dart';
+import 'package:equity_tracker/features/transaction/screens/add_edit_exchange/widgets/recent_exchange_reference_list.dart';
 import 'package:equity_tracker/features/transaction/screens/add_edit_transaction/transaction_date_selector.dart';
 import 'package:equity_tracker/features/transaction/widgets/form/amount_currency_display.dart';
 import 'package:equity_tracker/features/transaction/widgets/form/save_button_status.dart';
 import 'package:equity_tracker/features/transaction/widgets/form/transaction_footer.dart';
 
-/// 獨立換匯頁面（1:1 延續 [AddEditTransactionScreen] 極簡設計語言）。
-///
-/// - 換出金額與換入金額皆必填，即時自動計算匯率。
-/// - 底部沿用懸浮膠囊島 [TransactionFooter]（左側開備註抽屜、右側動態儲存鈕）。
+/// 獨立換匯頁面（上方中繼互換鈕＋右側純匯率數值 ＋ 下方近期換匯參考）。
 class AddEditExchangeScreen extends ConsumerStatefulWidget {
   final TransactionModel? transaction;
 
-  const AddEditExchangeScreen({super.key, this.transaction});
+  const AddEditExchangeScreen({
+    super.key,
+    this.transaction,
+  });
 
   @override
   ConsumerState<AddEditExchangeScreen> createState() =>
@@ -125,7 +126,7 @@ class _AddEditExchangeScreenState extends ConsumerState<AddEditExchangeScreen> {
     final state = ref.read(addEditExchangeControllerProvider);
     final enabledCodes =
         ref.read(settingsNotifierProvider).value?.enabledCurrencyCodes ??
-        const [];
+            const [];
     final picked = await CurrencyPickerSheet.show(
       context,
       selectedCode: isSpentSide ? state.fromCurrencyCode : state.toCurrencyCode,
@@ -147,6 +148,26 @@ class _AddEditExchangeScreenState extends ConsumerState<AddEditExchangeScreen> {
         isSpentSide ? _spentController : _receivedController,
         picked.minorUnitDigits,
       );
+    }
+  }
+
+  void _applyReference(TransactionModel reference) {
+    final detail = reference.exchangeDetail;
+    if (detail == null) return;
+    ref
+        .read(addEditExchangeControllerProvider.notifier)
+        .applyReference(reference);
+    _normalizeAmountTextForDigits(
+      _spentController,
+      CurrencyRegistry.of(reference.money.currencyCode).minorUnitDigits,
+    );
+    _normalizeAmountTextForDigits(
+      _receivedController,
+      CurrencyRegistry.of(detail.received.currencyCode).minorUnitDigits,
+    );
+    if (_titleController.text.trim().isEmpty &&
+        (reference.title?.trim().isNotEmpty ?? false)) {
+      _titleController.text = reference.title!.trim();
     }
   }
 
@@ -204,14 +225,12 @@ class _AddEditExchangeScreenState extends ConsumerState<AddEditExchangeScreen> {
                   LensWiseSheetHeader(
                     title: '換匯備註',
                     isDark: isDark,
-                    onConfirm: () =>
-                        Navigator.of(ctx).pop(noteCtrl.text.trim()),
+                    onConfirm: () => Navigator.of(ctx).pop(noteCtrl.text.trim()),
                   ),
                   const SizedBox(height: 12),
                   Padding(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 24,
-                    ).copyWith(bottom: 32),
+                    padding: const EdgeInsets.symmetric(horizontal: 24)
+                        .copyWith(bottom: 32),
                     child: LensWiseTextField(
                       controller: noteCtrl,
                       label: '備註',
@@ -231,9 +250,9 @@ class _AddEditExchangeScreenState extends ConsumerState<AddEditExchangeScreen> {
 
     noteCtrl.dispose();
     if (updatedNote != null && mounted) {
-      ref
-          .read(addEditExchangeControllerProvider.notifier)
-          .updateNote(updatedNote);
+      ref.read(addEditExchangeControllerProvider.notifier).updateNote(
+            updatedNote,
+          );
     }
   }
 
@@ -273,7 +292,9 @@ class _AddEditExchangeScreenState extends ConsumerState<AddEditExchangeScreen> {
   }
 
   Future<void> _deleteExchange() async {
-    await ref.read(addEditExchangeControllerProvider.notifier).deleteExchange();
+    await ref
+        .read(addEditExchangeControllerProvider.notifier)
+        .deleteExchange();
     if (mounted) {
       ref
           .read(inAppNotificationServiceProvider)
@@ -282,43 +303,22 @@ class _AddEditExchangeScreenState extends ConsumerState<AddEditExchangeScreen> {
     }
   }
 
-  List<(String, String)> _buildQuickPairs(List<String> enabledCodes) {
-    final codes = enabledCodes.length >= 2
-        ? enabledCodes
-        : CurrencyRegistry.defaultEnabledCodes;
-    final primary = codes.first;
-    final pairs = <(String, String)>[];
-    for (final code in codes.skip(1)) {
-      pairs.add((primary, code));
-      if (pairs.length >= 3) break;
-    }
-    if (codes.length >= 2) {
-      pairs.add((codes[1], primary));
-    }
-    return pairs;
-  }
-
   @override
   Widget build(BuildContext context) {
     final state = ref.watch(addEditExchangeControllerProvider);
     final controller = ref.read(addEditExchangeControllerProvider.notifier);
-    final enabledCodes =
-        ref.watch(settingsNotifierProvider).value?.enabledCurrencyCodes ??
-        CurrencyRegistry.defaultEnabledCodes;
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
-    final bgColor = isDark
-        ? AppColors.backgroundDark
-        : AppColors.backgroundLight;
+    final bgColor =
+        isDark ? AppColors.backgroundDark : AppColors.backgroundLight;
     final surfaceColor = isDark ? AppColors.surfaceDark : Colors.white;
     final txtColor = isDark ? Colors.white : Colors.black;
     final primaryColor = Theme.of(context).primaryColor;
 
-    final liveQuote = controller.computeLiveQuote(
+    final liveRate = controller.computeLiveRate(
       spentText: _spentController.text,
       receivedText: _receivedController.text,
     );
-    final quickPairs = _buildQuickPairs(enabledCodes);
 
     return Scaffold(
       backgroundColor: bgColor,
@@ -343,57 +343,94 @@ class _AddEditExchangeScreenState extends ConsumerState<AddEditExchangeScreen> {
                 ),
               ),
 
-              // 雙行極簡金額區（上紅換出、下綠換入）+ 右側無框反轉鍵
+              // 上方金額區：換出金額 → 置中互換鈕 + 右側純匯率數值 → 換入金額
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 24.0),
                 child: Column(
                   children: [
-                    Stack(
-                      alignment: Alignment.center,
-                      children: [
-                        Padding(
-                          padding: const EdgeInsets.symmetric(horizontal: 40),
-                          child: Column(
-                            children: [
-                              AmountCurrencyDisplay(
-                                currencySymbol: state.fromCurrency.symbol,
-                                amountText: _spentController.text,
-                                accentColor: AppColors.expense,
-                                amountFontSize: 44,
-                                symbolFontSize: 24,
-                                onAmountTap: () =>
-                                    _showCalculator(isSpentSide: true),
-                                onCurrencyTap: () =>
-                                    _pickCurrency(isSpentSide: true),
-                              ),
-                              const SizedBox(height: 6),
-                              AmountCurrencyDisplay(
-                                currencySymbol: state.toCurrency.symbol,
-                                amountText: _receivedController.text,
-                                accentColor: AppColors.income,
-                                amountFontSize: 44,
-                                symbolFontSize: 24,
-                                onAmountTap: () =>
-                                    _showCalculator(isSpentSide: false),
-                                onCurrencyTap: () =>
-                                    _pickCurrency(isSpentSide: false),
-                              ),
-                            ],
-                          ),
-                        ),
-                        Positioned(
-                          right: 0,
-                          child: IconButton(
+                    AmountCurrencyDisplay(
+                      currencySymbol: state.fromCurrency.symbol,
+                      amountText: _spentController.text,
+                      accentColor: AppColors.expense,
+                      amountFontSize: 44,
+                      symbolFontSize: 24,
+                      onAmountTap: () => _showCalculator(isSpentSide: true),
+                      onCurrencyTap: () => _pickCurrency(isSpentSide: true),
+                    ),
+                    // 視覺對稱補償：下方 44sp 數字自帶約 12px 頂部行高留白，因此上方補齊 12px
+                    const SizedBox(height: 12),
+                    SizedBox(
+                      height: 32,
+                      child: Row(
+                        children: [
+                          const Expanded(child: SizedBox()),
+                          IconButton(
                             onPressed: _swapCurrencies,
                             tooltip: '互換幣別',
+                            padding: EdgeInsets.zero,
+                            constraints: const BoxConstraints(
+                              minWidth: 36,
+                              minHeight: 32,
+                            ),
                             icon: Icon(
                               Icons.swap_vert_rounded,
                               size: 22,
                               color: isDark ? Colors.white54 : Colors.black45,
                             ),
                           ),
-                        ),
-                      ],
+                          Expanded(
+                            child: Align(
+                              alignment: Alignment.centerLeft,
+                              child: AnimatedSwitcher(
+                                duration: const Duration(milliseconds: 180),
+                                child: liveRate == null
+                                    ? const SizedBox.shrink()
+                                    : GestureDetector(
+                                        key: ValueKey(liveRate),
+                                        behavior: HitTestBehavior.opaque,
+                                        onTap: () {
+                                          HapticFeedback.selectionClick();
+                                          controller.toggleQuoteDirection();
+                                        },
+                                        child: Container(
+                                          margin:
+                                              const EdgeInsets.only(left: 4),
+                                          padding: const EdgeInsets.symmetric(
+                                            horizontal: 10,
+                                            vertical: 4,
+                                          ),
+                                          decoration: BoxDecoration(
+                                            color: primaryColor.withValues(
+                                              alpha: 0.1,
+                                            ),
+                                            borderRadius:
+                                                BorderRadius.circular(12),
+                                          ),
+                                          child: Text(
+                                            liveRate,
+                                            style: TextStyle(
+                                              fontFamily: 'Outfit',
+                                              fontSize: 13,
+                                              fontWeight: FontWeight.w700,
+                                              color: primaryColor,
+                                            ),
+                                          ),
+                                        ),
+                                      ),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    AmountCurrencyDisplay(
+                      currencySymbol: state.toCurrency.symbol,
+                      amountText: _receivedController.text,
+                      accentColor: AppColors.income,
+                      amountFontSize: 44,
+                      symbolFontSize: 24,
+                      onAmountTap: () => _showCalculator(isSpentSide: false),
+                      onCurrencyTap: () => _pickCurrency(isSpentSide: false),
                     ),
                     const SizedBox(height: 12),
 
@@ -422,15 +459,14 @@ class _AddEditExchangeScreenState extends ConsumerState<AddEditExchangeScreen> {
 
               const SizedBox(height: 12),
 
-              // 下方白色圓角 Sheet（與 AddEditTransactionScreen 1:1 一致）
+              // 下方白色圓角 Sheet（日期 + 近期換匯參考 + TransactionFooter）
               Expanded(
                 child: Container(
                   width: double.infinity,
                   decoration: BoxDecoration(
                     color: surfaceColor,
-                    borderRadius: const BorderRadius.vertical(
-                      top: Radius.circular(30),
-                    ),
+                    borderRadius:
+                        const BorderRadius.vertical(top: Radius.circular(30)),
                     boxShadow: [
                       BoxShadow(
                         color: Colors.black.withValues(alpha: 0.05),
@@ -455,16 +491,14 @@ class _AddEditExchangeScreenState extends ConsumerState<AddEditExchangeScreen> {
                             initialDate: state.date,
                           );
                           if (picked != null) {
-                            controller.updateDate(
-                              DateTime(
-                                picked.year,
-                                picked.month,
-                                picked.day,
-                                state.date.hour,
-                                state.date.minute,
-                                state.date.second,
-                              ),
-                            );
+                            controller.updateDate(DateTime(
+                              picked.year,
+                              picked.month,
+                              picked.day,
+                              state.date.hour,
+                              state.date.minute,
+                              state.date.second,
+                            ));
                           }
                         },
                       ),
@@ -475,151 +509,22 @@ class _AddEditExchangeScreenState extends ConsumerState<AddEditExchangeScreen> {
                               child: SingleChildScrollView(
                                 padding: const EdgeInsets.fromLTRB(
                                   24,
-                                  16,
+                                  14,
                                   24,
                                   96,
                                 ),
                                 child: Column(
                                   children: [
-                                    // 即時自動計算匯率資訊列
-                                    GestureDetector(
-                                      behavior: HitTestBehavior.opaque,
-                                      onTap: liveQuote == null
-                                          ? null
-                                          : () {
-                                              HapticFeedback.selectionClick();
-                                              controller.toggleQuoteDirection();
-                                            },
-                                      child: Container(
-                                        padding: const EdgeInsets.symmetric(
-                                          horizontal: 14,
-                                          vertical: 8,
-                                        ),
-                                        decoration: BoxDecoration(
-                                          color: isDark
-                                              ? Colors.white.withValues(
-                                                  alpha: 0.05,
-                                                )
-                                              : Colors.black.withValues(
-                                                  alpha: 0.035,
-                                                ),
-                                          borderRadius: BorderRadius.circular(
-                                            16,
-                                          ),
-                                        ),
-                                        child: Row(
-                                          mainAxisSize: MainAxisSize.min,
-                                          children: [
-                                            Icon(
-                                              Icons.sync_alt_rounded,
-                                              size: 15,
-                                              color: liveQuote != null
-                                                  ? primaryColor
-                                                  : Colors.grey.withValues(
-                                                      alpha: 0.6,
-                                                    ),
-                                            ),
-                                            const SizedBox(width: 8),
-                                            Text(
-                                              liveQuote ?? '輸入雙方金額後自動計算匯率',
-                                              style: TextStyle(
-                                                fontFamily: 'Outfit',
-                                                fontSize: 13,
-                                                fontWeight: liveQuote != null
-                                                    ? FontWeight.w600
-                                                    : FontWeight.w400,
-                                                color: liveQuote != null
-                                                    ? (isDark
-                                                          ? Colors.white70
-                                                          : Colors.black87)
-                                                    : Colors.grey.withValues(
-                                                        alpha: 0.7,
-                                                      ),
-                                              ),
-                                            ),
-                                          ],
-                                        ),
-                                      ),
+                                    RecentExchangeReferenceList(
+                                      exchanges: state.recentExchanges,
+                                      activeFromCurrencyCode:
+                                          state.fromCurrencyCode,
+                                      activeToCurrencyCode:
+                                          state.toCurrencyCode,
+                                      onSelectReference: _applyReference,
                                     ),
-                                    const SizedBox(height: 20),
-
-                                    // 常用幣別配對快捷膠囊
-                                    Wrap(
-                                      spacing: 8,
-                                      runSpacing: 8,
-                                      alignment: WrapAlignment.center,
-                                      children: quickPairs.map((pair) {
-                                        final isSelected =
-                                            state.fromCurrencyCode == pair.$1 &&
-                                            state.toCurrencyCode == pair.$2;
-                                        return GestureDetector(
-                                          onTap: () {
-                                            HapticFeedback.selectionClick();
-                                            controller.applyCurrencyPair(
-                                              pair.$1,
-                                              pair.$2,
-                                            );
-                                            _normalizeAmountTextForDigits(
-                                              _spentController,
-                                              CurrencyRegistry.of(
-                                                pair.$1,
-                                              ).minorUnitDigits,
-                                            );
-                                            _normalizeAmountTextForDigits(
-                                              _receivedController,
-                                              CurrencyRegistry.of(
-                                                pair.$2,
-                                              ).minorUnitDigits,
-                                            );
-                                          },
-                                          child: AnimatedContainer(
-                                            duration: const Duration(
-                                              milliseconds: 180,
-                                            ),
-                                            padding: const EdgeInsets.symmetric(
-                                              horizontal: 14,
-                                              vertical: 8,
-                                            ),
-                                            decoration: BoxDecoration(
-                                              color: isSelected
-                                                  ? primaryColor.withValues(
-                                                      alpha: 0.14,
-                                                    )
-                                                  : (isDark
-                                                        ? Colors.white
-                                                              .withValues(
-                                                                alpha: 0.06,
-                                                              )
-                                                        : Colors.black
-                                                              .withValues(
-                                                                alpha: 0.04,
-                                                              )),
-                                              borderRadius:
-                                                  BorderRadius.circular(18),
-                                            ),
-                                            child: Text(
-                                              '${pair.$1} → ${pair.$2}',
-                                              style: TextStyle(
-                                                fontFamily: 'Outfit',
-                                                fontSize: 13,
-                                                fontWeight: isSelected
-                                                    ? FontWeight.w700
-                                                    : FontWeight.w500,
-                                                color: isSelected
-                                                    ? primaryColor
-                                                    : (isDark
-                                                          ? Colors.white70
-                                                          : Colors.black54),
-                                              ),
-                                            ),
-                                          ),
-                                        );
-                                      }).toList(),
-                                    ),
-
-                                    // 若已填寫備註則顯示輕量摘要（點擊可編輯）
                                     if (state.note.isNotEmpty) ...[
-                                      const SizedBox(height: 18),
+                                      const SizedBox(height: 14),
                                       GestureDetector(
                                         onTap: _openNoteSheet,
                                         child: Text(
@@ -640,8 +545,6 @@ class _AddEditExchangeScreenState extends ConsumerState<AddEditExchangeScreen> {
                                 ),
                               ),
                             ),
-
-                            // 底部漸層過渡（與 AddEditTransactionScreen 一致）
                             Positioned(
                               left: 0,
                               right: 0,
@@ -663,8 +566,6 @@ class _AddEditExchangeScreenState extends ConsumerState<AddEditExchangeScreen> {
                                 ),
                               ),
                             ),
-
-                            // 懸浮膠囊島底部操作列（100% 複用 TransactionFooter）
                             Positioned(
                               left: 24,
                               right: 24,

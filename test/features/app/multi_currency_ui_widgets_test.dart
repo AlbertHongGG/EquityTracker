@@ -8,6 +8,7 @@ import 'package:equity_tracker/features/app/domain/creation_mode.dart';
 import 'package:equity_tracker/features/app/widgets/center_action_dial_button.dart';
 import 'package:equity_tracker/features/transaction/data/transaction_model.dart';
 import 'package:equity_tracker/features/transaction/screens/add_edit_exchange/add_edit_exchange_screen.dart';
+import 'package:equity_tracker/features/transaction/screens/add_edit_exchange/widgets/recent_exchange_reference_list.dart';
 import 'package:equity_tracker/features/transaction/widgets/form/amount_currency_display.dart';
 import 'package:equity_tracker/features/transaction/widgets/form/transaction_footer.dart';
 
@@ -161,7 +162,41 @@ void main() {
       expect(amountTapped, isTrue);
     });
 
-    testWidgets('AddEditExchangeScreen uses minimalist layout with TransactionFooter and live rate',
+    testWidgets('RecentExchangeReferenceList renders items with pure rate and emits selection',
+        (tester) async {
+      TransactionModel? selected;
+      final sample = TransactionModel.exchange(
+        id: 10,
+        title: '台銀結匯',
+        spent: Money(minorUnits: 20000, currencyCode: 'TWD'),
+        received: Money(minorUnits: 95000, currencyCode: 'JPY'),
+        date: DateTime(2026, 11, 18),
+      );
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: RecentExchangeReferenceList(
+              exchanges: [sample],
+              activeFromCurrencyCode: 'TWD',
+              activeToCurrencyCode: 'JPY',
+              onSelectReference: (tx) => selected = tx,
+            ),
+          ),
+        ),
+      );
+
+      expect(find.text('近期換匯參考'), findsOneWidget);
+      expect(find.text('11/18'), findsOneWidget);
+      expect(find.text('台銀結匯'), findsOneWidget);
+      expect(find.text('0.2105'), findsOneWidget);
+
+      await tester.tap(find.text('台銀結匯'));
+      await tester.pump();
+      expect(selected, sample);
+    });
+
+    testWidgets('AddEditExchangeScreen renders centered swap, pure rate, and recent references',
         (tester) async {
       final existingExchange = TransactionModel.exchange(
         id: 1,
@@ -181,10 +216,15 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('換匯紀錄'), findsNothing);
+      expect(find.textContaining('FROM'), findsNothing);
+      expect(find.textContaining('TO'), findsNothing);
       expect(find.byType(AmountCurrencyDisplay), findsNWidgets(2));
+      expect(find.byIcon(Icons.swap_vert_rounded), findsOneWidget);
+      expect(find.text('0.2105'), findsOneWidget);
+      expect(find.textContaining('1 JPY ='), findsNothing);
+      expect(find.byType(RecentExchangeReferenceList), findsOneWidget);
       expect(find.byType(TransactionFooter), findsOneWidget);
       expect(find.text('What is this for?'), findsOneWidget);
-      expect(find.textContaining('1 JPY ='), findsOneWidget);
     });
   });
 }

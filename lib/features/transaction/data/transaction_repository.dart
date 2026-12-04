@@ -89,6 +89,22 @@ class TransactionRepository {
     return maps.map(TransactionModel.fromMap).toList();
   }
 
+  /// 跨月份查詢最近的真實換匯紀錄（自動排除 pendingDelete）。
+  Future<List<TransactionModel>> getRecentExchanges({int limit = 10}) async {
+    final db = await _dbHelper.database;
+    final maps = await db.query(
+      'transactions',
+      where: 'type = ? AND syncStatus != ?',
+      whereArgs: [
+        TransactionType.exchange.name,
+        SyncStatus.pendingDelete.name,
+      ],
+      orderBy: 'date DESC, id DESC',
+      limit: limit,
+    );
+    return maps.map(TransactionModel.fromMap).toList();
+  }
+
   /// 依多維度條件查詢交易清單（自動排除 pendingDelete 項目）
   Future<List<TransactionModel>> queryTransactions({
     DateTime? startDate,

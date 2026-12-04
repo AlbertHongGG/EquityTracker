@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:equity_tracker/core/currency/currency.dart';
 import 'package:equity_tracker/core/currency/currency_registry.dart';
 import 'package:equity_tracker/core/currency/money_input_parser.dart';
+import 'package:equity_tracker/core/providers/repository_providers.dart';
 import 'package:equity_tracker/features/settings/providers/settings_notifier.dart';
 import 'package:equity_tracker/features/transaction/data/transaction_model.dart';
 import 'package:equity_tracker/features/transaction/providers/transaction_notifier.dart';
@@ -13,6 +14,7 @@ class AddEditExchangeState {
   final String note;
   final bool inverseQuote;
   final bool isSaving;
+  final List<TransactionModel> recentExchanges;
   final String? error;
 
   const AddEditExchangeState({
@@ -22,6 +24,7 @@ class AddEditExchangeState {
     this.note = '',
     this.inverseQuote = false,
     this.isSaving = false,
+    this.recentExchanges = const [],
     this.error,
   });
 
@@ -35,6 +38,7 @@ class AddEditExchangeState {
     String? note,
     bool? inverseQuote,
     bool? isSaving,
+    List<TransactionModel>? recentExchanges,
     String? error,
   }) {
     return AddEditExchangeState(
@@ -44,6 +48,7 @@ class AddEditExchangeState {
       note: note ?? this.note,
       inverseQuote: inverseQuote ?? this.inverseQuote,
       isSaving: isSaving ?? this.isSaving,
+      recentExchanges: recentExchanges ?? this.recentExchanges,
       error: error,
     );
   }
@@ -92,15 +97,31 @@ class AddEditExchangeController extends Notifier<AddEditExchangeState> {
         date: DateTime.now(),
       );
     }
+    _loadRecentExchanges();
   }
 
-  void applyCurrencyPair(String fromCode, String toCode) {
-    final normalizedFrom = CurrencyRegistry.of(fromCode).code;
-    final normalizedTo = CurrencyRegistry.of(toCode).code;
-    if (normalizedFrom == normalizedTo) return;
+  Future<void> _loadRecentExchanges() async {
+    try {
+      final list = await ref
+          .read(transactionRepositoryProvider)
+          .getRecentExchanges(limit: 10);
+      final editingId = _transaction?.id;
+      final filtered = editingId == null
+          ? list
+          : list.where((tx) => tx.id != editingId).toList();
+      if (ref.mounted) {
+        state = state.copyWith(recentExchanges: filtered);
+      }
+    } catch (_) {
+      // 無本地 DB（例如獨立 Widget 測試環境）時靜默維持空清單，不中斷介面。
+    }
+  }
+
+  void applyReference(TransactionModel reference) {
+    if (!reference.isExchange || reference.exchangeDetail == null) return;
     state = state.copyWith(
-      fromCurrencyCode: normalizedFrom,
-      toCurrencyCode: normalizedTo,
+      fromCurrencyCode: reference.money.currencyCode,
+      toCurrencyCode: reference.exchangeDetail!.received.currencyCode,
     );
   }
 
@@ -147,8 +168,8 @@ class AddEditExchangeController extends Notifier<AddEditExchangeState> {
     state = state.copyWith(date: date);
   }
 
-  /// 依雙邊輸入文字即時計算匯率報價字串；任一側未填或無效則回傳 `null`。
-  String? computeLiveQuote({
+  /// 依雙邊輸入文字即時計算純數值匯率字串；任一側未填或無效則回傳 `null`。
+  String? computeLiveRate({
     required String spentText,
     required String receivedText,
   }) {
@@ -164,11 +185,7 @@ class AddEditExchangeController extends Notifier<AddEditExchangeState> {
     final rate = state.inverseQuote
         ? received.majorUnits / spent.majorUnits
         : spent.majorUnits / received.majorUnits;
-    final baseCode =
-        state.inverseQuote ? spent.currencyCode : received.currencyCode;
-    final quoteCode =
-        state.inverseQuote ? received.currencyCode : spent.currencyCode;
-    return '1 $baseCode = ${rate.toStringAsFixed(4)} $quoteCode';
+    return rate.toStringAsFixed(4);
   }
 
   Future<bool> saveExchange({
@@ -212,11 +229,12 @@ class AddEditExchangeController extends Notifier<AddEditExchangeState> {
       date: state.date,
       createdAt: _transaction?.createdAt ?? DateTime.now(),
       note: trimmedNote.isNotEmpty ? trimmedNote : null,
-      syncStatus: _transaction?.syncStatus ?? TransactionModel.exchange(
-        spent: spentMoney,
-        received: receivedMoney,
-        date: state.date,
-      ).syncStatus,
+      syncStatus: _transaction?.syncStatus ??
+          TransactionModel.exchange(
+            spent: spentMoney,
+            received: receivedMoney,
+            date: state.date,
+          ).syncStatus,
       syncVersion: _transaction?.syncVersion ?? 0,
     );
 
@@ -224,7 +242,9 @@ class AddEditExchangeController extends Notifier<AddEditExchangeState> {
       if (_transaction == null) {
         await ref.read(transactionListProvider.notifier).addTransaction(newTx);
       } else {
-        await ref.read(transactionListProvider.notifier).updateTransaction(newTx);
+        await ref
+            .read(transactionListProvider.notifier)
+            .updateTransaction(newTx);
       }
       state = state.copyWith(isSaving: false);
       return true;
