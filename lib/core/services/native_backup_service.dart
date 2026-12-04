@@ -6,7 +6,6 @@ import 'package:equity_tracker/core/currency/currency_registry.dart';
 import 'package:equity_tracker/features/auto_bookkeeping/data/auto_bookkeeping_repository.dart';
 import 'package:equity_tracker/features/category/data/category_model.dart';
 import 'package:equity_tracker/features/category/data/category_repository.dart';
-import 'package:equity_tracker/features/data_management/migration/legacy_v2_backup_migrator.dart';
 import 'package:equity_tracker/features/notion_sync/domain/sync_state_repository.dart';
 import 'package:equity_tracker/features/settings/data/settings_repository.dart';
 import 'package:equity_tracker/features/transaction/data/recurring_transaction_model.dart';
@@ -119,8 +118,12 @@ class NativeBackupService {
       throw const FormatException('Root must be object');
     }
 
-    final backupVersion = (json['version'] as num?)?.toInt() ?? 2;
-    final isLegacyV2 = backupVersion < currentBackupVersion;
+    final backupVersion = (json['version'] as num?)?.toInt() ?? 0;
+    if (backupVersion < currentBackupVersion) {
+      throw FormatException(
+        '不支援的舊版備份格式 (v$backupVersion)，請使用 v$currentBackupVersion 以上版本。',
+      );
+    }
 
     final List<dynamic> catList = json['categories'] ?? [];
     final List<dynamic> txnList = json['transactions'] ?? [];
@@ -146,9 +149,7 @@ class NativeBackupService {
     for (final txnMap in txnList) {
       if (txnMap is! Map<String, dynamic>) continue;
       try {
-        final importedTxn = isLegacyV2
-            ? LegacyV2BackupMigrator.migrateTransaction(txnMap)
-            : TransactionModel.fromMap(txnMap);
+        final importedTxn = TransactionModel.fromMap(txnMap);
         await _transactionRepo.insertTransaction(importedTxn);
         transactionsImported++;
       } catch (_) {}
@@ -157,16 +158,14 @@ class NativeBackupService {
     for (final recMap in recurringList) {
       if (recMap is! Map<String, dynamic>) continue;
       try {
-        final importedRec = isLegacyV2
-            ? LegacyV2BackupMigrator.migrateRecurring(recMap)
-            : RecurringTransactionModel.fromMap(recMap);
+        final importedRec = RecurringTransactionModel.fromMap(recMap);
         await _transactionRepo.insertRecurringTransaction(importedRec);
         recurringTransactionsImported++;
       } catch (_) {}
     }
 
     // 還原幣別偏好（v3 以上）
-    if (!isLegacyV2 && json['currency_settings'] is Map<String, dynamic>) {
+    if (json['currency_settings'] is Map<String, dynamic>) {
       final cs = json['currency_settings'] as Map<String, dynamic>;
       final primary = cs['primary_currency'] as String?;
       final enabled = cs['enabled_currencies'] as List<dynamic>?;
@@ -182,10 +181,6 @@ class NativeBackupService {
           await _settingsRepo?.setEnabledCurrencyCodes(validEnabled);
         }
       }
-    } else if (isLegacyV2) {
-      await _settingsRepo?.setPrimaryCurrencyCode(
-        LegacyV2BackupMigrator.legacyDefaultCurrency,
-      );
     }
 
     if (json.containsKey('notion_config') &&

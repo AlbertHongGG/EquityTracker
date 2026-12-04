@@ -3,7 +3,6 @@ import 'package:path/path.dart';
 import 'package:flutter/material.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:uuid/uuid.dart';
-import 'package:equity_tracker/core/database/legacy_v6_db_migrator.dart';
 import 'package:equity_tracker/core/enums/transaction_type.dart';
 
 class DatabaseHelper {
@@ -24,7 +23,6 @@ class DatabaseHelper {
       path,
       version: 7,
       onCreate: _onCreate,
-      onUpgrade: LegacyV6DbMigrator.onUpgrade,
     );
     await _ensureDefaultCategoriesExist(db);
     return db;

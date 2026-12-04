@@ -2,7 +2,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:equity_tracker/core/currency/money.dart';
 import 'package:equity_tracker/core/enums/transaction_type.dart';
 import 'package:equity_tracker/features/category/data/category_model.dart';
-import 'package:equity_tracker/features/data_management/migration/legacy_v2_backup_migrator.dart';
 import 'package:equity_tracker/features/stats/domain/calculate_category_stats_usecase.dart';
 import 'package:equity_tracker/features/stats/domain/calculate_monthly_trend_usecase.dart';
 import 'package:equity_tracker/features/transaction/data/transaction_model.dart';
@@ -146,39 +145,6 @@ void main() {
         currencyCode: 'JPY',
       );
       expect(jpyList.map((t) => t.id), [3, 4]);
-    });
-  });
-
-  group('LegacyV2BackupMigrator (Phase 6 removal target)', () {
-    test('migrates v2 transaction and recurring maps to TWD models', () {
-      final v2TxMap = {
-        'id': 1,
-        'title': '便當',
-        'type': 'expense',
-        'amount': 120,
-        'categoryId': 'food',
-        'date': '2026-12-01T12:00:00.000',
-        'createdAt': '2026-12-01T12:00:00.000',
-      };
-      final v2RecMap = {
-        'id': 1,
-        'title': '房租',
-        'type': 'expense',
-        'amount': 15000,
-        'categoryId': 'food',
-        'frequency': 'monthly',
-        'nextDueDate': '2027-01-01T09:00:00.000',
-        'isEnabled': 1,
-        'createdAt': '2026-12-01T12:00:00.000',
-      };
-
-      final tx = LegacyV2BackupMigrator.migrateTransaction(v2TxMap);
-      expect(tx.money, Money(minorUnits: 120, currencyCode: 'TWD'));
-      expect(tx.title, '便當');
-
-      final rec = LegacyV2BackupMigrator.migrateRecurring(v2RecMap);
-      expect(rec.money, Money(minorUnits: 15000, currencyCode: 'TWD'));
-      expect(rec.title, '房租');
     });
   });
 }
