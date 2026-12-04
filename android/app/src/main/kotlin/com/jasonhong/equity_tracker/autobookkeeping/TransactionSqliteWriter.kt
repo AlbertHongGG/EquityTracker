@@ -42,13 +42,10 @@ class TransactionSqliteWriter {
             ensureNotificationDedupTable(db)
 
             val normalizedDedupKey = dedupKey?.trim()?.ifEmpty { null }
-
-            // 1. 檢查 Notion Sync 狀態
             val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
             val isNotionEnabled = prefs.getBoolean(KEY_NOTION_ENABLED, false)
             val syncStatus = if (isNotionEnabled) "pendingCreate" else "synced"
 
-            // 2. 準備寫入欄位（SimpleDateFormat 非執行緒安全，需同步保護）
             val nowMs = System.currentTimeMillis()
             val now = Date(nowMs)
             val expenseDate = if (expense.timestamp > 0) Date(expense.timestamp) else now
@@ -75,7 +72,8 @@ class TransactionSqliteWriter {
                 val values = ContentValues().apply {
                     put("title", expense.transactionTitle)
                     put("type", "expense")
-                    put("amount", expense.amount)
+                    put("currencyCode", expense.currencyCode)
+                    put("amountMinor", expense.amountMinor)
                     put("categoryId", resolvedCatId)
                     put("date", dateStr)
                     put("createdAt", createdAtStr)
@@ -98,12 +96,13 @@ class TransactionSqliteWriter {
                 db.endTransaction()
             }
 
-            Log.i(TAG, "Successfully inserted auto-bookkeeping transaction: id=$insertedId, title=${expense.transactionTitle}, amount=${expense.amount}")
+            Log.i(TAG, "Successfully inserted auto-bookkeeping transaction: id=$insertedId, title=${expense.transactionTitle}, currency=${expense.currencyCode}, amountMinor=${expense.amountMinor}")
 
             return InsertedTransactionResult(
                 id = insertedId,
                 title = expense.transactionTitle,
-                amount = expense.amount,
+                currencyCode = expense.currencyCode,
+                amountMinor = expense.amountMinor,
                 categoryId = resolvedCatId,
                 categoryName = resolvedCatName,
                 dateIso = dateStr
@@ -155,7 +154,6 @@ class TransactionSqliteWriter {
     ): Pair<String, String> {
         val candidateId = targetCatId ?: fallbackCatId
 
-        // 1. 嘗試查詢候選 ID
         if (!candidateId.isNullOrEmpty()) {
             db.rawQuery("SELECT id, name FROM categories WHERE id = ? LIMIT 1", arrayOf(candidateId)).use { cursor ->
                 if (cursor.moveToFirst()) {
@@ -166,7 +164,6 @@ class TransactionSqliteWriter {
             }
         }
 
-        // 2. 優先尋找名稱為「信用卡」的支出類別 (使用者預設核心需求)
         db.rawQuery("SELECT id, name FROM categories WHERE name = '信用卡' AND type = 'expense' LIMIT 1", null).use { cursor ->
             if (cursor.moveToFirst()) {
                 val id = cursor.getString(0)
@@ -175,7 +172,6 @@ class TransactionSqliteWriter {
             }
         }
 
-        // 3. 次選尋找名稱為「其他」的支出類別
         db.rawQuery("SELECT id, name FROM categories WHERE name = '其他' AND type = 'expense' LIMIT 1", null).use { cursor ->
             if (cursor.moveToFirst()) {
                 val id = cursor.getString(0)
@@ -184,7 +180,6 @@ class TransactionSqliteWriter {
             }
         }
 
-        // 4. 尋找任意支出類別
         db.rawQuery("SELECT id, name FROM categories WHERE type = 'expense' LIMIT 1", null).use { cursor ->
             if (cursor.moveToFirst()) {
                 val id = cursor.getString(0)
@@ -193,7 +188,6 @@ class TransactionSqliteWriter {
             }
         }
 
-        // 5. 若 categories 表為空，兜底回傳信用卡分類
         return Pair("default_credit_card", "信用卡")
     }
 }

@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:equity_tracker/core/enums/sync_status.dart';
+import 'package:equity_tracker/core/enums/transaction_type.dart';
 import 'package:equity_tracker/features/transaction/data/frequent_suggestion_query_builder.dart';
 import 'package:equity_tracker/features/transaction/domain/frequent_suggestion.dart';
 
@@ -7,7 +8,7 @@ void main() {
   const builder = FrequentSuggestionQueryBuilder();
 
   group('FrequentSuggestionQueryBuilder & Domain Model Tests', () {
-    test('空查詢時以 COUNT(DISTINCT SUBSTR(date, 1, 10)) 計天數並排除 pendingDelete', () {
+    test('空查詢時以 COUNT(DISTINCT SUBSTR(date, 1, 10)) 計天數並排除 pendingDelete 與 exchange', () {
       final spec = builder.build(
         SuggestionQuery(field: SuggestionField.title, query: '   ', limit: 10),
       );
@@ -15,13 +16,17 @@ void main() {
       expect(spec.sql, contains('COUNT(DISTINCT SUBSTR(date, 1, 10)) AS activeDays'));
       expect(spec.sql, contains('MAX(date) AS lastUsedDate'));
       expect(spec.sql, contains('syncStatus != ?'));
+      expect(spec.sql, contains('type != ?'));
       expect(spec.sql, contains('GROUP BY TRIM(title)'));
       expect(
         spec.sql,
         contains('ORDER BY activeDays DESC, lastUsedDate DESC, value ASC'),
       );
       expect(spec.sql, isNot(contains('LIKE')));
-      expect(spec.args, [SyncStatus.pendingDelete.name, 10]);
+      expect(
+        spec.args,
+        [SyncStatus.pendingDelete.name, TransactionType.exchange.name, 10],
+      );
     });
 
     test('帶關鍵字查詢時正確轉義 LIKE 萬用字元（%、_、\\）', () {
@@ -37,6 +42,7 @@ void main() {
       expect(spec.sql, contains("TRIM(merchantName) LIKE ? ESCAPE '\\'"));
       expect(spec.args, [
         SyncStatus.pendingDelete.name,
+        TransactionType.exchange.name,
         r'%50\%\_嵐\\店%',
         5,
       ]);

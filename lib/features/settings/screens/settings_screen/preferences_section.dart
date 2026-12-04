@@ -5,7 +5,6 @@ import 'package:equity_tracker/features/settings/providers/settings_notifier.dar
 import 'package:equity_tracker/features/settings/widgets/common/settings_section.dart';
 import 'package:equity_tracker/features/settings/widgets/common/settings_tile.dart';
 import 'package:equity_tracker/core/widgets/app_switch.dart';
-import 'package:equity_tracker/features/settings/widgets/premium_currency_picker.dart';
 import 'package:equity_tracker/core/notifications/providers/notification_providers.dart';
 
 class PreferencesSection extends ConsumerWidget {
@@ -13,7 +12,7 @@ class PreferencesSection extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final themeModeAsync = ref.watch(settingsNotifierProvider);
+    final settingsAsync = ref.watch(settingsNotifierProvider);
 
     return SettingsSection(
       title: 'PREFERENCES',
@@ -21,16 +20,16 @@ class PreferencesSection extends ConsumerWidget {
         SettingsTile(
           icon: Icons.dark_mode_rounded,
           title: 'Dark Mode',
-          trailing: themeModeAsync.when(
+          trailing: settingsAsync.when(
             data: (settings) => AppSwitch(
               value: settings.themeMode == ThemeMode.dark,
               onChanged: (val) {
                 ref
                     .read(settingsNotifierProvider.notifier)
-                    .setThemeMode(
-                      val ? ThemeMode.dark : ThemeMode.light,
+                    .setThemeMode(val ? ThemeMode.dark : ThemeMode.light);
+                ref.read(inAppNotificationServiceProvider).showInfo(
+                      val ? 'Dark Mode Enabled' : 'Light Mode Enabled',
                     );
-                ref.read(inAppNotificationServiceProvider).showInfo(val ? 'Dark Mode Enabled' : 'Light Mode Enabled');
               },
             ),
             loading: () => const SizedBox(
@@ -45,12 +44,14 @@ class PreferencesSection extends ConsumerWidget {
           icon: Icons.security_rounded,
           title: 'Privacy Mode',
           subtitle: 'Hide balance on dashboard',
-          trailing: themeModeAsync.when(
+          trailing: settingsAsync.when(
             data: (settings) => AppSwitch(
               value: settings.isPrivacyModeEnabled,
               onChanged: (val) {
                 ref.read(settingsNotifierProvider.notifier).setPrivacyMode(val);
-                ref.read(inAppNotificationServiceProvider).showInfo(val ? 'Privacy Mode Enabled' : 'Privacy Mode Disabled');
+                ref.read(inAppNotificationServiceProvider).showInfo(
+                      val ? 'Privacy Mode Enabled' : 'Privacy Mode Disabled',
+                    );
               },
             ),
             loading: () => const SizedBox(height: 0),
@@ -59,17 +60,14 @@ class PreferencesSection extends ConsumerWidget {
         ),
         SettingsTile(
           icon: Icons.currency_exchange,
-          title: 'Currency Symbol',
-          subtitle: themeModeAsync.when(
-            data: (settings) => settings.currencySymbol,
+          title: 'Currencies',
+          subtitle: settingsAsync.when(
+            data: (settings) =>
+                '${settings.primaryCurrencyCode} · ${settings.enabledCurrencyCodes.join(', ')}',
             loading: () => '...',
             error: (e, s) => 'Error',
           ),
-          onTap: () {
-            if (themeModeAsync.hasValue) {
-              _showCurrencyDialog(context, ref, themeModeAsync.value!.currencySymbol);
-            }
-          },
+          onTap: () => context.push('/settings/currencies'),
         ),
         SettingsTile(
           icon: Icons.notifications_active_rounded,
@@ -77,14 +75,18 @@ class PreferencesSection extends ConsumerWidget {
           onTap: () {
             context.push('/logs/notifications');
           },
-          trailing: themeModeAsync.when(
+          trailing: settingsAsync.when(
             data: (settings) => AppSwitch(
               value: settings.isNotificationLogEnabled,
               onChanged: (val) {
-                ref.read(settingsNotifierProvider.notifier).setNotificationLogEnabled(val);
+                ref
+                    .read(settingsNotifierProvider.notifier)
+                    .setNotificationLogEnabled(val);
                 ref.read(inAppNotificationServiceProvider).showInfo(
-                  val ? 'Notification Logging Enabled' : 'Notification Logging Disabled',
-                );
+                      val
+                          ? 'Notification Logging Enabled'
+                          : 'Notification Logging Disabled',
+                    );
               },
             ),
             loading: () => const SizedBox(height: 0),
@@ -92,17 +94,6 @@ class PreferencesSection extends ConsumerWidget {
           ),
         ),
       ],
-    );
-  }
-
-  void _showCurrencyDialog(BuildContext context, WidgetRef ref, String currentSymbol) {
-    PremiumCurrencyPicker.show(
-      context, 
-      currentSymbol, 
-      (sym) {
-        ref.read(settingsNotifierProvider.notifier).setCurrencySymbol(sym);
-        ref.read(inAppNotificationServiceProvider).showSuccess('Currency updated to \$sym');
-      },
     );
   }
 }

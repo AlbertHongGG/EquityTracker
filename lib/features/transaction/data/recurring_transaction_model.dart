@@ -1,12 +1,13 @@
-import 'package:equity_tracker/core/enums/transaction_type.dart';
+import 'package:equity_tracker/core/currency/money.dart';
 import 'package:equity_tracker/core/enums/frequency.dart';
+import 'package:equity_tracker/core/enums/transaction_type.dart';
 import 'package:equity_tracker/features/transaction/data/merchant_info.dart';
 
 class RecurringTransactionModel {
   final int? id;
   final String title;
   final TransactionType type;
-  final int amount;
+  final Money money;
   final String categoryId;
   final Frequency frequency;
   final DateTime nextDueDate;
@@ -16,11 +17,11 @@ class RecurringTransactionModel {
   final String note;
   final MerchantInfo merchantInfo;
 
-  const RecurringTransactionModel({
+  RecurringTransactionModel({
     this.id,
     required this.title,
     required this.type,
-    required this.amount,
+    required this.money,
     required this.categoryId,
     required this.frequency,
     required this.nextDueDate,
@@ -29,13 +30,24 @@ class RecurringTransactionModel {
     required this.createdAt,
     this.note = '',
     this.merchantInfo = const MerchantInfo.empty(),
-  });
+  }) {
+    if (type.isExchange) {
+      throw ArgumentError('Recurring transactions do not support exchange type');
+    }
+    if (!money.isPositive) {
+      throw ArgumentError.value(
+        money.minorUnits,
+        'money.minorUnits',
+        'Recurring transaction amount must be positive',
+      );
+    }
+  }
 
   RecurringTransactionModel copyWith({
     int? id,
     String? title,
     TransactionType? type,
-    int? amount,
+    Money? money,
     String? categoryId,
     Frequency? frequency,
     DateTime? nextDueDate,
@@ -49,7 +61,7 @@ class RecurringTransactionModel {
       id: id ?? this.id,
       title: title ?? this.title,
       type: type ?? this.type,
-      amount: amount ?? this.amount,
+      money: money ?? this.money,
       categoryId: categoryId ?? this.categoryId,
       frequency: frequency ?? this.frequency,
       nextDueDate: nextDueDate ?? this.nextDueDate,
@@ -63,19 +75,22 @@ class RecurringTransactionModel {
 
   factory RecurringTransactionModel.fromMap(Map<String, dynamic> map) {
     return RecurringTransactionModel(
-      id: map['id'],
-      title: map['title'],
-      type: TransactionType.values.byName(map['type']),
-      amount: map['amount'],
-      categoryId: map['categoryId'],
-      frequency: Frequency.values.byName(map['frequency']),
-      nextDueDate: DateTime.parse(map['nextDueDate']),
+      id: (map['id'] as num?)?.toInt(),
+      title: map['title'] as String,
+      type: TransactionType.values.byName(map['type'] as String),
+      money: Money(
+        minorUnits: (map['amountMinor'] as num).toInt(),
+        currencyCode: map['currencyCode'] as String,
+      ),
+      categoryId: map['categoryId'] as String,
+      frequency: Frequency.values.byName(map['frequency'] as String),
+      nextDueDate: DateTime.parse(map['nextDueDate'] as String),
       lastGeneratedDate: map['lastGeneratedDate'] != null
-          ? DateTime.parse(map['lastGeneratedDate'])
+          ? DateTime.parse(map['lastGeneratedDate'] as String)
           : null,
-      isEnabled: map['isEnabled'] == 1,
-      createdAt: DateTime.parse(map['createdAt']),
-      note: map['note'] ?? '',
+      isEnabled: map['isEnabled'] == 1 || map['isEnabled'] == true,
+      createdAt: DateTime.parse(map['createdAt'] as String),
+      note: (map['note'] as String?) ?? '',
       merchantInfo: MerchantInfo.fromMap(map),
     );
   }
@@ -85,7 +100,8 @@ class RecurringTransactionModel {
       'id': id,
       'title': title,
       'type': type.name,
-      'amount': amount,
+      'currencyCode': money.currencyCode,
+      'amountMinor': money.minorUnits,
       'categoryId': categoryId,
       'frequency': frequency.name,
       'nextDueDate': nextDueDate.toIso8601String(),

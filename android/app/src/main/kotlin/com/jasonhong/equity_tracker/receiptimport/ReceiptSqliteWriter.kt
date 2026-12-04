@@ -4,6 +4,7 @@ import android.content.ContentValues
 import android.content.Context
 import android.database.sqlite.SQLiteDatabase
 import android.util.Log
+import com.jasonhong.equity_tracker.currency.CurrencySpec
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
 import java.util.Locale
@@ -24,12 +25,6 @@ class ReceiptSqliteWriter {
 
     private val writeLock = Any()
 
-    /**
-     * 多來源批次寫入引擎（執行緒安全）：
-     * - 透過複合鍵 (source_app, idempotency_key) 提供來源隔離的 ACID 冪等去重。
-     * - 若 idempotency_key 為 null（例如無發票號碼的國外收據），不進行去重攔截，直接入帳。
-     * - 每張收據採獨立事務，確保單張異常不影響同批次其餘收據。
-     */
     fun insertReceiptsBatch(
         context: Context,
         sourceApp: String,
@@ -44,6 +39,7 @@ class ReceiptSqliteWriter {
         }
 
         val forceInsert = mode == ReceiptImportMode.FORCE_INSERT
+        val fallbackCurrencyCode = CurrencySpec.readPrimaryCurrencyCode(context)
         var db: SQLiteDatabase? = null
         try {
             db = SQLiteDatabase.openDatabase(dbFile.absolutePath, null, SQLiteDatabase.OPEN_READWRITE)
@@ -68,6 +64,7 @@ class ReceiptSqliteWriter {
                 }
 
                 val key = payload.idempotencyKey?.trim()?.ifEmpty { null }
+                val currencyCode = payload.currencyCode ?: fallbackCurrencyCode
                 val createdAtStr = LocalDateTime.now().format(ISO_DATE_FORMATTER)
 
                 try {
@@ -80,6 +77,7 @@ class ReceiptSqliteWriter {
                                     index = index,
                                     idempotencyKey = key,
                                     status = ReceiptItemImportStatus.ALREADY_EXISTS,
+                                    currencyCode = currencyCode,
                                     insertedCount = 0
                                 )
                             )
@@ -87,11 +85,21 @@ class ReceiptSqliteWriter {
                         }
 
                         val insertedIds = ArrayList<Long>(payload.items.size)
-                        var itemTotalAmount = 0
+                        var itemTotalMinor = 0L
                         for (item in payload.items) {
-                            val insertedId = insertTransactionRow(db, payload, item, resolvedCatId, createdAtStr, syncStatus)
+                            val amountMinor = CurrencySpec.majorToMinorUnits(item.amountMajor, currencyCode)
+                            val insertedId = insertTransactionRow(
+                                db = db,
+                                payload = payload,
+                                item = item,
+                                currencyCode = currencyCode,
+                                amountMinor = amountMinor,
+                                categoryId = resolvedCatId,
+                                createdAtStr = createdAtStr,
+                                syncStatus = syncStatus
+                            )
                             insertedIds.add(insertedId)
-                            itemTotalAmount += item.amount
+                            itemTotalMinor += amountMinor
                         }
 
                         if (key != null) {
@@ -105,7 +113,8 @@ class ReceiptSqliteWriter {
                                 idempotencyKey = key,
                                 status = ReceiptItemImportStatus.IMPORTED,
                                 merchant = payload.title,
-                                totalAmount = itemTotalAmount,
+                                currencyCode = currencyCode,
+                                totalAmountMinor = itemTotalMinor,
                                 insertedCount = insertedIds.size,
                                 insertedIds = insertedIds
                             )
@@ -120,6 +129,7 @@ class ReceiptSqliteWriter {
                             index = index,
                             idempotencyKey = key,
                             status = ReceiptItemImportStatus.FAILED,
+                            currencyCode = currencyCode,
                             error = e.message ?: "SQLite write error"
                         )
                     )
@@ -189,6 +199,8 @@ class ReceiptSqliteWriter {
         db: SQLiteDatabase,
         payload: ReceiptPayloadDto,
         item: ReceiptItemDto,
+        currencyCode: String,
+        amountMinor: Long,
         categoryId: String,
         createdAtStr: String,
         syncStatus: String
@@ -198,7 +210,8 @@ class ReceiptSqliteWriter {
         val values = ContentValues().apply {
             put("title", payload.title)
             put("type", "expense")
-            put("amount", item.amount)
+            put("currencyCode", currencyCode)
+            put("amountMinor", amountMinor)
             put("categoryId", categoryId)
             put("date", payload.dateIso)
             put("createdAt", createdAtStr)

@@ -1,12 +1,12 @@
 import 'dart:convert';
-import 'package:http/http.dart' as http;
 import 'package:flutter/foundation.dart';
-import 'package:equity_tracker/features/transaction/data/transaction_model.dart';
+import 'package:http/http.dart' as http;
+import 'package:equity_tracker/core/logging/data/api_call_recorder.dart';
+import 'package:equity_tracker/core/logging/domain/api_log_category.dart';
 import 'package:equity_tracker/features/category/data/category_model.dart';
 import 'package:equity_tracker/features/notion_sync/data/notion_date_codec.dart';
 import 'package:equity_tracker/features/notion_sync/domain/notion_models.dart';
-import 'package:equity_tracker/core/logging/domain/api_log_category.dart';
-import 'package:equity_tracker/core/logging/data/api_call_recorder.dart';
+import 'package:equity_tracker/features/transaction/data/transaction_model.dart';
 
 class NotionApiClient {
   static const String _kApiUrl = 'https://api.notion.com/v1/pages';
@@ -15,6 +15,48 @@ class NotionApiClient {
   final ApiCallRecorder? callRecorder;
 
   NotionApiClient([this.callRecorder]);
+
+  Map<String, dynamic> _buildProperties(
+    TransactionModel transaction,
+    String? categoryName,
+  ) {
+    final properties = <String, dynamic>{
+      '名稱': {
+        'title': [
+          {
+            'text': {'content': transaction.title ?? 'Transaction'},
+          },
+        ],
+      },
+      '交易類型': {
+        'select': {'name': transaction.type.name},
+      },
+      '幣別': {
+        'select': {'name': transaction.money.currencyCode},
+      },
+      '金額': {'number': transaction.money.majorUnits},
+      '時間': {
+        'date': {'start': NotionDateCodec.formatLocalDateTime(transaction.date)},
+      },
+    };
+
+    if (transaction.isExchange) {
+      final received = transaction.exchangeDetail!.received;
+      properties['換入幣別'] = {
+        'select': {'name': received.currencyCode},
+      };
+      properties['換入金額'] = {'number': received.majorUnits};
+      properties['類別'] = {'select': null};
+    } else if (categoryName != null && categoryName.isNotEmpty) {
+      properties['類別'] = {
+        'select': {'name': categoryName},
+      };
+      properties['換入幣別'] = {'select': null};
+      properties['換入金額'] = {'number': null};
+    }
+
+    return properties;
+  }
 
   Future<bool> testConnection(String token, String dbId) async {
     if (token.isEmpty || dbId.isEmpty) return false;
@@ -54,21 +96,21 @@ class NotionApiClient {
       final url = Uri.parse('https://api.notion.com/v1/databases/$dbId/query');
       final List<TransactionModel> allTransactions = [];
 
-      bool hasMore = true;
+      var hasMore = true;
       String? nextCursor;
 
       while (hasMore) {
-        Map<String, dynamic> body = {};
+        final Map<String, dynamic> body = {};
 
         if (since != null) {
-          body["filter"] = {
-            "timestamp": "created_time",
-            "created_time": {"after": NotionDateCodec.formatUtcCursor(since)},
+          body['filter'] = {
+            'timestamp': 'created_time',
+            'created_time': {'after': NotionDateCodec.formatUtcCursor(since)},
           };
         }
 
         if (nextCursor != null) {
-          body["start_cursor"] = nextCursor;
+          body['start_cursor'] = nextCursor;
         }
 
         final headers = {
@@ -104,26 +146,31 @@ class NotionApiClient {
           hasMore = data['has_more'] as bool? ?? false;
           nextCursor = data['next_cursor'] as String?;
 
-          for (var page in results) {
+          for (final page in results) {
             try {
               final dto = NotionPageDto.fromJson(page);
-              final transaction = NotionTransactionMapper.toTransactionModel(dto, categories);
+              final transaction =
+                  NotionTransactionMapper.toTransactionModel(dto, categories);
               allTransactions.add(transaction);
             } on FormatException catch (e) {
-              debugPrint('NotionAPI: Skipped transaction ID ${page["id"]}. Reason: ${e.message}');
+              debugPrint(
+                'NotionAPI: Skipped transaction ID ${page["id"]}. Reason: ${e.message}',
+              );
               continue;
             } catch (e) {
-              debugPrint('NotionAPI: Unexpected error parsing transaction ${page["id"]}: $e');
+              debugPrint(
+                'NotionAPI: Unexpected error parsing transaction ${page["id"]}: $e',
+              );
               continue;
             }
           }
 
-          if (onProgress != null) {
-            onProgress(allTransactions.length);
-          }
+          onProgress?.call(allTransactions.length);
         } else {
           hasMore = false;
-          debugPrint('NotionAPI: fetchTransactions failed with status ${response.statusCode}, body: ${response.body}');
+          debugPrint(
+            'NotionAPI: fetchTransactions failed with status ${response.statusCode}, body: ${response.body}',
+          );
         }
       }
       return allTransactions;
@@ -136,28 +183,13 @@ class NotionApiClient {
     String token,
     String dbId,
     TransactionModel transaction,
-    String categoryName,
+    String? categoryName,
   ) async {
     try {
       final url = Uri.parse(_kApiUrl);
       final body = {
-        "parent": {"database_id": dbId},
-        "properties": {
-          "名稱": {
-            "title": [
-              {
-                "text": {"content": transaction.title ?? 'Transaction'}
-              }
-            ]
-          },
-          "金額": {"number": transaction.amount},
-          "時間": {
-            "date": {"start": NotionDateCodec.formatLocalDateTime(transaction.date)}
-          },
-          "類別": {
-            "select": {"name": categoryName}
-          }
-        }
+        'parent': {'database_id': dbId},
+        'properties': _buildProperties(transaction, categoryName),
       };
 
       final headers = {
@@ -190,9 +222,7 @@ class NotionApiClient {
         final data = jsonDecode(response.body);
         return data['id'] as String?;
       }
-    } catch (e) {
-      // Ignore
-    }
+    } catch (_) {}
     return null;
   }
 
@@ -200,27 +230,12 @@ class NotionApiClient {
     String token,
     String pageId,
     TransactionModel transaction,
-    String categoryName,
+    String? categoryName,
   ) async {
     try {
       final url = Uri.parse('$_kApiUrl/$pageId');
       final body = {
-        "properties": {
-          "名稱": {
-            "title": [
-              {
-                "text": {"content": transaction.title ?? 'Transaction'}
-              }
-            ]
-          },
-          "金額": {"number": transaction.amount},
-          "時間": {
-            "date": {"start": NotionDateCodec.formatLocalDateTime(transaction.date)}
-          },
-          "類別": {
-            "select": {"name": categoryName}
-          }
-        }
+        'properties': _buildProperties(transaction, categoryName),
       };
 
       final headers = {
@@ -258,9 +273,7 @@ class NotionApiClient {
   Future<bool> deleteTransaction(String token, String pageId) async {
     try {
       final url = Uri.parse('$_kApiUrl/$pageId');
-      final body = {
-        "archived": true
-      };
+      final body = {'archived': true};
 
       final headers = {
         'Authorization': 'Bearer $token',

@@ -3,10 +3,12 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 
+import 'package:equity_tracker/core/currency/currency_formatter.dart';
 import 'package:equity_tracker/core/enums/frequency.dart';
 import 'package:equity_tracker/core/notifications/providers/notification_providers.dart';
 import 'package:equity_tracker/core/theme/app_colors.dart';
 import 'package:equity_tracker/core/widgets/calculator_pad.dart';
+import 'package:equity_tracker/core/widgets/currency_picker_sheet.dart';
 import 'package:equity_tracker/core/widgets/inline_delete_button.dart';
 import 'package:equity_tracker/core/widgets/pickers/date_time_wheel_picker.dart';
 import 'package:equity_tracker/core/widgets/pickers/premium_calendar_picker.dart';
@@ -14,6 +16,7 @@ import 'package:equity_tracker/core/widgets/pickers/string_wheel_picker.dart';
 import 'package:equity_tracker/core/widgets/segmented_type_tab.dart';
 import 'package:equity_tracker/features/category/providers/category_notifier.dart';
 import 'package:equity_tracker/features/category/widgets/common/category_grid.dart';
+import 'package:equity_tracker/features/settings/providers/settings_notifier.dart';
 import 'package:equity_tracker/features/transaction/controllers/add_edit_recurring_transaction_controller.dart';
 import 'package:equity_tracker/features/transaction/data/recurring_transaction_model.dart';
 import 'package:equity_tracker/features/transaction/screens/add_edit_recurring_transaction/frequency_selector.dart';
@@ -46,7 +49,7 @@ class _AddEditRecurringTransactionModelScreenState
     super.initState();
     final t = widget.transaction;
     _amountController = TextEditingController(
-      text: t != null ? t.amount.toString() : '',
+      text: t != null ? CurrencyFormatter.toEditableText(t.money) : '',
     );
     _titleController = TextEditingController(text: t?.title ?? '');
 
@@ -308,6 +311,10 @@ class _AddEditRecurringTransactionModelScreenState
   }
 
   void _showCalculatorSheet() {
+    final digits = ref
+        .read(addEditRecurringTransactionControllerProvider)
+        .currency
+        .minorUnitDigits;
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
@@ -318,6 +325,7 @@ class _AddEditRecurringTransactionModelScreenState
           builder: (c, setStateSheet) {
             return CalculatorPad(
               value: _amountController.text,
+              minorUnitDigits: digits,
               onChanged: (val) {
                 setState(() {
                   _amountController.text = val;
@@ -333,6 +341,32 @@ class _AddEditRecurringTransactionModelScreenState
         );
       },
     );
+  }
+
+  Future<void> _pickCurrency() async {
+    FocusScope.of(context).unfocus();
+    final state = ref.read(addEditRecurringTransactionControllerProvider);
+    final enabledCodes =
+        ref.read(settingsNotifierProvider).value?.enabledCurrencyCodes ??
+            const [];
+    final picked = await CurrencyPickerSheet.show(
+      context,
+      selectedCode: state.currencyCode,
+      prioritizedCodes: enabledCodes,
+    );
+    if (picked != null && mounted) {
+      ref
+          .read(addEditRecurringTransactionControllerProvider.notifier)
+          .updateCurrency(picked.code);
+      if (picked.minorUnitDigits == 0 && _amountController.text.contains('.')) {
+        final parsed = double.tryParse(_amountController.text);
+        if (parsed != null) {
+          setState(() {
+            _amountController.text = parsed.round().toString();
+          });
+        }
+      }
+    }
   }
 
   Future<void> _deleteTransaction() async {
@@ -397,10 +431,12 @@ class _AddEditRecurringTransactionModelScreenState
 
               RecurringTransactionHeader(
                 type: state.type,
+                currency: state.currency,
                 amountController: _amountController,
                 titleController: _titleController,
                 titleFocusNode: _titleFocusNode,
                 onAmountTap: _showCalculatorSheet,
+                onCurrencyTap: _pickCurrency,
               ),
 
               Expanded(

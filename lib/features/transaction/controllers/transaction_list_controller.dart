@@ -1,105 +1,68 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:equity_tracker/core/enums/transaction_type.dart';
+import 'package:equity_tracker/core/currency/currency_registry.dart';
+import 'package:equity_tracker/core/currency/money.dart';
 import 'package:equity_tracker/core/providers/repository_providers.dart';
 import 'package:equity_tracker/features/transaction/data/transaction_model.dart';
+import 'package:equity_tracker/features/transaction/domain/calculate_currency_overview_usecase.dart';
 import 'package:equity_tracker/features/transaction/providers/transaction_notifier.dart';
 
 class TransactionListState {
-  final int totalBalance;
-  final int totalIncome;
-  final int totalExpense;
-  final int monthlyBalance;
-  final int monthlyIncome;
-  final int monthlyExpense;
+  final CurrencyOverview overview;
   final Map<DateTime, List<TransactionModel>> groupedTransactions;
   final bool isLoading;
   final String? errorMessage;
 
-  TransactionListState({
-    required this.totalBalance,
-    required this.totalIncome,
-    required this.totalExpense,
-    required this.monthlyBalance,
-    required this.monthlyIncome,
-    required this.monthlyExpense,
+  const TransactionListState({
+    required this.overview,
     required this.groupedTransactions,
     this.isLoading = false,
     this.errorMessage,
   });
 
-  factory TransactionListState.initial() => TransactionListState(
-        totalBalance: 0,
-        totalIncome: 0,
-        totalExpense: 0,
-        monthlyBalance: 0,
-        monthlyIncome: 0,
-        monthlyExpense: 0,
-        groupedTransactions: {},
+  String get currencyCode => overview.currencyCode;
+  Money get totalBalance => overview.totalBalance;
+  Money get totalIncome => overview.totalIncome;
+  Money get totalExpense => overview.totalExpense;
+  Money get monthlyBalance => overview.monthlyBalance;
+  Money get monthlyIncome => overview.monthlyIncome;
+  Money get monthlyExpense => overview.monthlyExpense;
+
+  factory TransactionListState.initial([
+    String currencyCode = CurrencyRegistry.defaultPrimaryCode,
+  ]) =>
+      TransactionListState(
+        overview: CurrencyOverview.zero(currencyCode),
+        groupedTransactions: const {},
         isLoading: true,
       );
 }
 
-final transactionListControllerProvider = FutureProvider<TransactionListState>((ref) async {
+final transactionListControllerProvider =
+    FutureProvider<TransactionListState>((ref) async {
+  final selectedCurrency = ref.watch(selectedCurrencyProvider);
   final filteredTransactionsAsync = ref.watch(filteredTransactionsProvider);
   final groupedTransactionsAsync = ref.watch(groupedTransactionsProvider);
-  
-  // This watch ensures that when we add/delete, this provider invalidates and rebuilds
+
   ref.watch(transactionListProvider);
 
-  // We DO NOT return initial() on loading. This allows the UI to show the old state 
-  // while fetching new data, enabling seamless Optimistic Updates.
-  if (!filteredTransactionsAsync.hasValue && filteredTransactionsAsync.isLoading) {
-    return TransactionListState.initial();
+  if (!filteredTransactionsAsync.hasValue &&
+      filteredTransactionsAsync.isLoading) {
+    return TransactionListState.initial(selectedCurrency);
   }
 
-  // 1. Fetch All-Time Stats from SQLite directly (Extremely Fast, NO memory loops)
   final repo = ref.watch(transactionRepositoryProvider);
-  final totalIncome = await repo.getTotalAmountByType(TransactionType.income);
-  final totalExpense = await repo.getTotalAmountByType(TransactionType.expense);
-  final totalBalance = totalIncome - totalExpense;
+  final totalSummary = await repo.getCurrencyTotalSummary(selectedCurrency);
+  final overviewUseCase = ref.watch(calculateCurrencyOverviewUseCaseProvider);
 
-  // 2. Calculate Monthly Stats from memory (Only a few dozen items, extremely fast)
-  int monthlyBalance = 0;
-  int monthlyIncome = 0;
-  int monthlyExpense = 0;
-
-  if (filteredTransactionsAsync.hasValue) {
-    for (var t in filteredTransactionsAsync.value!) {
-      if (t.type == TransactionType.income) {
-        monthlyIncome += t.amount;
-        monthlyBalance += t.amount;
-      } else {
-        monthlyExpense += t.amount;
-        monthlyBalance -= t.amount;
-      }
-    }
-  }
+  final overview = overviewUseCase.execute(
+    currencyCode: selectedCurrency,
+    totalSummary: totalSummary,
+    monthlyTransactions: filteredTransactionsAsync.value ?? const [],
+  );
 
   return TransactionListState(
-    totalBalance: totalBalance,
-    totalIncome: totalIncome,
-    totalExpense: totalExpense,
-    monthlyBalance: monthlyBalance,
-    monthlyIncome: monthlyIncome,
-    monthlyExpense: monthlyExpense,
-    groupedTransactions: groupedTransactionsAsync.value ?? {},
+    overview: overview,
+    groupedTransactions: groupedTransactionsAsync.value ?? const {},
     isLoading: false,
   );
 });
-
-extension TransactionListStateExt on TransactionListState {
-  TransactionListState copyWithError(String err) {
-    return TransactionListState(
-      totalBalance: totalBalance,
-      totalIncome: totalIncome,
-      totalExpense: totalExpense,
-      monthlyBalance: monthlyBalance,
-      monthlyIncome: monthlyIncome,
-      monthlyExpense: monthlyExpense,
-      groupedTransactions: groupedTransactions,
-      isLoading: false,
-      errorMessage: err,
-    );
-  }
-}
-

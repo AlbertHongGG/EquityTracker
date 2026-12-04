@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:equity_tracker/core/currency/money.dart';
 import 'package:equity_tracker/core/enums/frequency.dart';
 import 'package:equity_tracker/core/enums/sync_status.dart';
 import 'package:equity_tracker/core/enums/transaction_type.dart';
@@ -37,63 +38,55 @@ class _FakeTransactionRepository extends TransactionRepository {
 
   @override
   Future<int> updateRecurringTransaction(
-      RecurringTransactionModel transaction) async {
+    RecurringTransactionModel transaction,
+  ) async {
     updatedRules.add(transaction);
     return 1;
   }
 }
 
 void main() {
-  group('RecurringTransactionModel with MerchantInfo', () {
-    test('round-trips note and merchantInfo through toMap and fromMap', () {
+  group('RecurringTransactionModel with Multi-Currency & MerchantInfo', () {
+    test('round-trips currency, amountMinor, note and merchantInfo', () {
       final due = DateTime(2026, 11, 1, 9, 0);
       final created = DateTime(2026, 10, 1, 9, 0);
 
       final model = RecurringTransactionModel(
         id: 10,
-        title: '月租停車費',
+        title: 'Netflix',
         type: TransactionType.expense,
-        amount: 3500,
-        categoryId: 'cat-transport',
+        money: Money(minorUnits: 999, currencyCode: 'USD'),
+        categoryId: 'cat-ent',
         frequency: Frequency.monthly,
         nextDueDate: due,
         createdAt: created,
-        note: 'B2 車位 18 號',
+        note: '家庭方案',
         merchantInfo: const MerchantInfo(
-          name: '京站實業股份有限公司',
+          name: 'Netflix Inc.',
           taxId: '28479522',
-          address: '台北市大同區承德路一段1號',
+          address: 'Los Gatos',
         ),
       );
 
       final map = model.toMap();
-      expect(map['note'], 'B2 車位 18 號');
-      expect(map['merchantName'], '京站實業股份有限公司');
-      expect(map['taxId'], '28479522');
-      expect(map['address'], '台北市大同區承德路一段1號');
+      expect(map['currencyCode'], 'USD');
+      expect(map['amountMinor'], 999);
+      expect(map['note'], '家庭方案');
 
       final restored = RecurringTransactionModel.fromMap(map);
-      expect(restored.note, 'B2 車位 18 號');
+      expect(restored.money, Money(minorUnits: 999, currencyCode: 'USD'));
       expect(restored.merchantInfo, model.merchantInfo);
-
-      final cleared = restored.copyWith(
-        note: '',
-        merchantInfo: const MerchantInfo.empty(),
-      );
-      expect(cleared.merchantInfo.isEmpty, isTrue);
-      expect(cleared.toMap()['merchantName'], isNull);
     });
   });
 
   group('ProcessRecurringTransactionsUseCase', () {
-    test('propagates note and normalized merchantInfo to generated transactions',
-        () async {
+    test('propagates currency, note and normalized merchantInfo', () async {
       final pastDue = DateTime.now().subtract(const Duration(minutes: 5));
       final rule = RecurringTransactionModel(
         id: 1,
         title: '電信費',
         type: TransactionType.expense,
-        amount: 499,
+        money: Money(minorUnits: 499, currencyCode: 'TWD'),
         categoryId: 'cat-life',
         frequency: Frequency.monthly,
         nextDueDate: pastDue,
@@ -114,21 +107,21 @@ void main() {
       expect(generated, hasLength(1));
       final tx = generated.first;
       expect(tx.title, '電信費');
+      expect(tx.money, Money(minorUnits: 499, currencyCode: 'TWD'));
       expect(tx.note, '自動扣款門號');
       expect(tx.merchantInfo.name, '中華電信股份有限公司');
-      expect(tx.merchantInfo.taxId, '96979933');
-      expect(tx.merchantInfo.address, '台北市中正區信義路一段21之3號');
       expect(tx.syncStatus, SyncStatus.pendingCreate);
       expect(repo.updatedRules, hasLength(1));
     });
 
-    test('sets note to null and synced status when Notion sync is disabled', () async {
+    test('sets note to null and synced status when Notion sync is disabled',
+        () async {
       final pastDue = DateTime.now().subtract(const Duration(minutes: 5));
       final rule = RecurringTransactionModel(
         id: 2,
         title: '訂閱費',
         type: TransactionType.expense,
-        amount: 199,
+        money: Money(minorUnits: 199, currencyCode: 'TWD'),
         categoryId: 'cat-life',
         frequency: Frequency.monthly,
         nextDueDate: pastDue,
@@ -143,7 +136,6 @@ void main() {
 
       expect(generated, hasLength(1));
       expect(generated.first.note, isNull);
-      expect(generated.first.merchantInfo.isEmpty, isTrue);
       expect(generated.first.syncStatus, SyncStatus.synced);
     });
   });

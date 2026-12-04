@@ -1,6 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:equity_tracker/core/services/native_backup_service.dart';
 import 'package:equity_tracker/core/providers/repository_providers.dart';
+import 'package:equity_tracker/core/services/native_backup_service.dart';
 
 final nativeBackupServiceProvider = Provider<NativeBackupService>((ref) {
   return NativeBackupService(
@@ -8,10 +8,12 @@ final nativeBackupServiceProvider = Provider<NativeBackupService>((ref) {
     ref.read(transactionRepositoryProvider),
     ref.read(syncStateRepositoryProvider),
     ref.read(autoBookkeepingRepositoryProvider),
+    ref.read(settingsRepositoryProvider),
   );
 });
 
-final snapshotNotifierProvider = NotifierProvider<SnapshotNotifier, Map<SnapshotSource, bool>>(
+final snapshotNotifierProvider =
+    NotifierProvider<SnapshotNotifier, Map<SnapshotSource, bool>>(
   SnapshotNotifier.new,
 );
 

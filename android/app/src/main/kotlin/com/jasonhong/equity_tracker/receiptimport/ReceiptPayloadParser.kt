@@ -1,15 +1,17 @@
 package com.jasonhong.equity_tracker.receiptimport
 
 import android.util.Log
+import com.jasonhong.equity_tracker.currency.CurrencySpec
 import org.json.JSONArray
 import org.json.JSONObject
+import java.math.BigDecimal
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
 /**
- * Protocol v3 收據批次 JSON 解析器。
- * 僅處理標準契約欄位，不依賴任何 Android Intent / URI 機制。
+ * Protocol v4 收據批次 JSON 解析器。
+ * 支援選填 `currency`（ISO 4217）與十進位小數 `items[].amount`（以 BigDecimal 無誤差解析）。
  */
 class ReceiptPayloadParser {
 
@@ -22,9 +24,6 @@ class ReceiptPayloadParser {
             DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm:ss.SSS", Locale.US)
     }
 
-    /**
-     * 解析批次 JSON Array，保留原始輸入索引順序；單筆解析錯誤不會中斷整批解析。
-     */
     fun parseBatchJson(rawJsonArray: String): Result<List<Result<ReceiptPayloadDto>>> {
         return try {
             val array = JSONArray(rawJsonArray)
@@ -54,6 +53,13 @@ class ReceiptPayloadParser {
     private fun parseJsonObject(json: JSONObject): ReceiptPayloadDto? {
         return try {
             val idempotencyKey = json.optNullableString("idempotencyKey")
+            val rawCurrency = json.optNullableString("currency")
+            val currencyCode = if (rawCurrency != null) {
+                CurrencySpec.tryResolve(rawCurrency)?.code
+                    ?: throw IllegalArgumentException("Unsupported currency: $rawCurrency")
+            } else {
+                null
+            }
 
             val merchantInfoObj = json.optJSONObject("merchantInfo")
             val merchantInfo = if (merchantInfoObj != null) {
@@ -79,16 +85,24 @@ class ReceiptPayloadParser {
                 for (i in 0 until itemsArray.length()) {
                     val itemObj = itemsArray.optJSONObject(i) ?: continue
                     val name = itemObj.optNullableString("name") ?: DEFAULT_ITEM_NAME
-                    val amount = Math.round(itemObj.optDouble("amount", 0.0)).toInt()
+                    val rawAmount = itemObj.opt("amount")
+                    val amountMajor = parseBigDecimal(rawAmount)
                     val rawQty = itemObj.optInt("quantity", 1)
                     val quantity = if (rawQty > 0) rawQty else 1
 
-                    items.add(ReceiptItemDto(name = name, amount = amount, quantity = quantity))
+                    items.add(
+                        ReceiptItemDto(
+                            name = name,
+                            amountMajor = amountMajor,
+                            quantity = quantity
+                        )
+                    )
                 }
             }
 
             ReceiptPayloadDto(
                 title = title,
+                currencyCode = currencyCode,
                 merchantInfo = merchantInfo,
                 dateIso = dateIso,
                 items = items,
@@ -97,6 +111,15 @@ class ReceiptPayloadParser {
         } catch (e: Exception) {
             Log.e(TAG, "Failed to parse receipt JSON object", e)
             null
+        }
+    }
+
+    private fun parseBigDecimal(raw: Any?): BigDecimal {
+        return when (raw) {
+            is BigDecimal -> raw
+            is Number -> BigDecimal(raw.toString())
+            is String -> raw.trim().replace(",", "").toBigDecimalOrNull() ?: BigDecimal.ZERO
+            else -> BigDecimal.ZERO
         }
     }
 

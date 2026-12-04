@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:equity_tracker/core/currency/money.dart';
 import 'package:equity_tracker/features/ai/application/workflows/delete_transactions/delete_transactions_state.dart';
 import 'package:equity_tracker/features/ai/application/workflows/delete_transactions/delete_transactions_workflow.dart';
 import 'package:equity_tracker/features/ai/domain/entities/ai_category_ref.dart';
@@ -144,14 +145,14 @@ void main() {
         AITransactionSummary(
           id: 10,
           title: '便當',
-          amount: 120,
+          money: Money(minorUnits: 120, currencyCode: 'TWD'),
           categoryId: 'cat_food',
           date: DateTime(2026, 11, 27, 12, 0),
         ),
         AITransactionSummary(
           id: 11,
           title: '拿鐵',
-          amount: 80,
+          money: Money(minorUnits: 80, currencyCode: 'TWD'),
           categoryId: 'cat_food',
           date: DateTime(2026, 11, 27, 15, 0),
         ),
@@ -168,7 +169,7 @@ void main() {
       final spec = confirmState.interactionSpec as DestructiveConfirmationSpec;
       expect(spec.title, '確認刪除項目');
       expect(spec.scopeSummary, '2026/11/27');
-      expect(confirmState.totalAmount, 200);
+      expect(confirmState.totalAmountSummary, 'NT\$200');
       expect(confirmState.lockedTransactionIds, [10, 11]);
     });
 
@@ -183,7 +184,7 @@ void main() {
           AITransactionSummary(
             id: 21,
             title: '午餐',
-            amount: 150,
+            money: Money(minorUnits: 150, currencyCode: 'TWD'),
             categoryId: 'cat_food',
             date: DateTime(2026, 11, 27),
           ),
@@ -217,14 +218,14 @@ void main() {
           AITransactionSummary(
             id: 40,
             title: '便當',
-            amount: 100,
+            money: Money(minorUnits: 100, currencyCode: 'TWD'),
             categoryId: 'cat_food',
             date: DateTime(2026, 11, 25),
           ),
           AITransactionSummary(
             id: 41,
             title: '高鐵',
-            amount: 1490,
+            money: Money(minorUnits: 1490, currencyCode: 'TWD'),
             categoryId: 'cat_traffic',
             date: DateTime(2026, 11, 26),
           ),
@@ -238,7 +239,7 @@ void main() {
         AITransactionSummary(
           id: 40,
           title: '便當',
-          amount: 100,
+          money: Money(minorUnits: 100, currencyCode: 'TWD'),
           categoryId: 'cat_food',
           date: DateTime(2026, 11, 25),
         ),
@@ -276,7 +277,7 @@ void main() {
           AITransactionSummary(
             id: 40,
             title: '便當',
-            amount: 100,
+            money: Money(minorUnits: 100, currencyCode: 'TWD'),
             categoryId: 'cat_food',
             date: DateTime(2026, 11, 25),
           ),
@@ -290,14 +291,14 @@ void main() {
         AITransactionSummary(
           id: 40,
           title: '便當',
-          amount: 100,
+          money: Money(minorUnits: 100, currencyCode: 'TWD'),
           categoryId: 'cat_food',
           date: DateTime(2026, 11, 25),
         ),
         AITransactionSummary(
           id: 41,
           title: '高鐵',
-          amount: 1490,
+          money: Money(minorUnits: 1490, currencyCode: 'TWD'),
           categoryId: 'cat_traffic',
           date: DateTime(2026, 11, 26),
         ),
@@ -325,7 +326,7 @@ void main() {
           AITransactionSummary(
             id: 40,
             title: '便當',
-            amount: 100,
+            money: Money(minorUnits: 100, currencyCode: 'TWD'),
             categoryId: 'cat_food',
             date: DateTime(2026, 11, 25),
           ),
@@ -339,7 +340,7 @@ void main() {
         AITransactionSummary(
           id: 99,
           title: '星巴克',
-          amount: 165,
+          money: Money(minorUnits: 165, currencyCode: 'TWD'),
           categoryId: 'cat_food',
           date: DateTime(2026, 11, 28),
         ),
@@ -363,7 +364,7 @@ void main() {
           AITransactionSummary(
             id: 50,
             title: '測試',
-            amount: 100,
+            money: Money(minorUnits: 100, currencyCode: 'TWD'),
             categoryId: 'cat_food',
             date: DateTime(2026, 11, 27),
           ),
@@ -388,7 +389,7 @@ void main() {
           AITransactionSummary(
             id: 50,
             title: '測試',
-            amount: 100,
+            money: Money(minorUnits: 100, currencyCode: 'TWD'),
             categoryId: 'cat_food',
             date: DateTime(2026, 11, 27),
           ),

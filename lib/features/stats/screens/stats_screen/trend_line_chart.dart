@@ -11,7 +11,7 @@ class TrendLineChart extends StatefulWidget {
   final DateTime month; // For tooltip formatting
   final int? selectedDay;
   final Function(int day)? onDateSelected;
-  final String currencySymbol;
+  final String currencyCode;
 
   const TrendLineChart({
     super.key,
@@ -21,7 +21,7 @@ class TrendLineChart extends StatefulWidget {
     required this.month,
     this.selectedDay,
     this.onDateSelected,
-    required this.currencySymbol,
+    required this.currencyCode,
   });
 
   @override
@@ -294,7 +294,7 @@ class _TrendLineChartState extends State<TrendLineChart> {
               expenseSpots: widget.expenseSpots,
               daysInMonth: widget.daysInMonth,
               month: widget.month,
-              currencySymbol: widget.currencySymbol,
+              currencyCode: widget.currencyCode,
               constraints: constraints,
               incomeColor: incomeColor,
               expenseColor: expenseColor,

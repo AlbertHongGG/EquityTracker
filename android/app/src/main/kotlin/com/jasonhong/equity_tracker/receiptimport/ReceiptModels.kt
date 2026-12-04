@@ -1,5 +1,7 @@
 package com.jasonhong.equity_tracker.receiptimport
 
+import java.math.BigDecimal
+
 enum class ReceiptImportMode {
     DEDUPLICATE,
     FORCE_INSERT;
@@ -37,12 +39,13 @@ data class ReceiptMerchantInfo(
 
 data class ReceiptItemDto(
     val name: String,
-    val amount: Int,
+    val amountMajor: BigDecimal,
     val quantity: Int
 )
 
 data class ReceiptPayloadDto(
     val title: String,
+    val currencyCode: String? = null,
     val merchantInfo: ReceiptMerchantInfo = ReceiptMerchantInfo(),
     val dateIso: String,
     val items: List<ReceiptItemDto>,
@@ -60,7 +63,8 @@ data class ReceiptBatchItemResult(
     val idempotencyKey: String?,
     val status: ReceiptItemImportStatus,
     val merchant: String = "",
-    val totalAmount: Int = 0,
+    val currencyCode: String = "TWD",
+    val totalAmountMinor: Long = 0L,
     val insertedCount: Int = 0,
     val insertedIds: List<Long> = emptyList(),
     val error: String? = null
@@ -79,8 +83,15 @@ data class ReceiptBatchImportResult(
     val totalInsertedTransactions: Int
         get() = results.sumOf { it.insertedCount }
 
-    val totalImportedAmount: Int
-        get() = results
-            .filter { it.status == ReceiptItemImportStatus.IMPORTED }
-            .sumOf { it.totalAmount }
+    /** 依幣別分組加總本次成功匯入的最小單位金額。 */
+    val importedTotalsByCurrency: Map<String, Long>
+        get() {
+            val map = linkedMapOf<String, Long>()
+            for (item in results) {
+                if (item.status == ReceiptItemImportStatus.IMPORTED && item.totalAmountMinor > 0) {
+                    map[item.currencyCode] = (map[item.currencyCode] ?: 0L) + item.totalAmountMinor
+                }
+            }
+            return map
+        }
 }

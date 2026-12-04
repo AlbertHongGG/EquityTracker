@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:equity_tracker/core/currency/money.dart';
 import 'package:equity_tracker/features/ai/domain/entities/ai_category_ref.dart';
 import 'package:equity_tracker/features/ai/domain/entities/ai_transaction_draft.dart';
 import 'package:equity_tracker/features/ai/domain/entities/ai_transaction_summary.dart';
@@ -143,7 +144,7 @@ void main() {
           id: 101,
           title: '全聯福利中心',
           note: '吐司、鮮奶',
-          amount: 150,
+          money: Money(minorUnits: 150, currencyCode: 'TWD'),
           categoryId: invoiceCat.id,
           date: txDate,
         ),
@@ -188,7 +189,7 @@ void main() {
           id: 102,
           title: '神秘特約商店',
           note: null,
-          amount: 300,
+          money: Money(minorUnits: 300, currencyCode: 'TWD'),
           categoryId: invoiceCat.id,
           date: DateTime.now(),
         ),

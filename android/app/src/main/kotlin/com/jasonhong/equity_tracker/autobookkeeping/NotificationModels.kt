@@ -17,6 +17,7 @@ data class NotificationRuleDto(
     val negativeKeywords: List<String>,
     val defaultTransactionTitle: String,
     val defaultCategoryId: String?,
+    val defaultCurrencyCode: String? = null,
     val isEnabled: Boolean
 )
 
@@ -31,7 +32,8 @@ data class MatchedExpense(
     val ruleId: String,
     val ruleName: String,
     val transactionTitle: String,
-    val amount: Int,
+    val currencyCode: String,
+    val amountMinor: Long,
     val categoryId: String?,
     val timestamp: Long,
     val rawBody: String
@@ -40,7 +42,8 @@ data class MatchedExpense(
 data class InsertedTransactionResult(
     val id: Long,
     val title: String,
-    val amount: Int,
+    val currencyCode: String,
+    val amountMinor: Long,
     val categoryId: String,
     val categoryName: String,
     val dateIso: String

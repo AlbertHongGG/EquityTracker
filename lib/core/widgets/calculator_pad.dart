@@ -4,18 +4,21 @@ import 'package:equity_tracker/core/theme/app_colors.dart';
 
 class CalculatorPad extends StatelessWidget {
   final String value;
+  final int minorUnitDigits;
   final ValueChanged<String> onChanged;
   final VoidCallback onSubmit;
 
   const CalculatorPad({
     super.key,
     required this.value,
+    this.minorUnitDigits = 0,
     required this.onChanged,
     required this.onSubmit,
   });
 
+  bool get _allowsDecimal => minorUnitDigits > 0;
+
   bool get _canCalculate {
-    // Check if value contains any operators and ends with a digit (simple heuristic)
     final operators = RegExp(r'[+\-*/]');
     return value.contains(operators) &&
         !value.endsWith('+') &&
@@ -36,7 +39,6 @@ class CalculatorPad extends StatelessWidget {
     } else if (text == '=') {
       _calculate();
     } else if (['+', '-', 'x', '÷'].contains(text)) {
-      // Prevent duplicate operators
       if (value.isEmpty) return;
       if (_isOperator(value.characters.last)) {
         onChanged(
@@ -45,13 +47,25 @@ class CalculatorPad extends StatelessWidget {
         return;
       }
       onChanged(value + _convertDisplayToMath(text));
+    } else if (text == '.') {
+      if (!_allowsDecimal) return;
+      if (_lastNumberSegmentHasDot(value)) return;
+      if (value.isEmpty || _isOperator(value.characters.last)) {
+        onChanged('${value}0.');
+      } else {
+        onChanged('$value.');
+      }
     } else {
-      // Numbers or dot
-      if (text == '.' &&
-          value.contains('.') &&
-          !_lastNumberSegmentHasDot(value)) {
-        // Allow dot if the current number segment explicitly needs it?
-        // Simplification: Check last number segment
+      // 限制小數點後位數不超過幣別定義（minorUnitDigits）
+      final lastSegment = _lastNumberSegment(value);
+      if (lastSegment.contains('.')) {
+        final fracLen = lastSegment.split('.').last.length;
+        if (fracLen + text.length > minorUnitDigits) {
+          final allowed = minorUnitDigits - fracLen;
+          if (allowed <= 0) return;
+          onChanged(value + text.substring(0, allowed));
+          return;
+        }
       }
       onChanged(value + text);
     }
@@ -72,27 +86,29 @@ class CalculatorPad extends StatelessWidget {
     }
   }
 
-  bool _lastNumberSegmentHasDot(String val) {
-    // rudimentary check: split by operators and check last segment
+  String _lastNumberSegment(String val) {
     final parts = val.split(RegExp(r'[+\-*/]'));
-    if (parts.isEmpty) return false;
-    return parts.last.contains('.');
+    return parts.isEmpty ? '' : parts.last;
+  }
+
+  bool _lastNumberSegmentHasDot(String val) {
+    return _lastNumberSegment(val).contains('.');
   }
 
   void _calculate() {
     try {
-      // function_tree interprets standard math strings
-      // Avoid division by zero crash or similar
-      final result = value.interpret();
-
-      // Remove trailing .0 if integer
-      String resultStr = result.toString();
-      if (resultStr.endsWith('.0')) {
-        resultStr = resultStr.substring(0, resultStr.length - 2);
+      final result = value.interpret().toDouble();
+      if (!result.isFinite) return;
+      if (minorUnitDigits == 0) {
+        onChanged(result.round().toString());
+      } else {
+        var resultStr = result.toStringAsFixed(minorUnitDigits);
+        resultStr = resultStr
+            .replaceFirst(RegExp(r'0+$'), '')
+            .replaceFirst(RegExp(r'\.$'), '');
+        onChanged(resultStr);
       }
-      onChanged(resultStr);
     } catch (e) {
-      // Ignore invalid expression errors
       debugPrint('Calc error: $e');
     }
   }
@@ -102,35 +118,24 @@ class CalculatorPad extends StatelessWidget {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final rowHeight = MediaQuery.sizeOf(context).height < 700 ? 55.0 : 65.0;
 
-    final backgroundColor = isDark
-        ? AppColors.surfaceDark
-        : AppColors.surfaceLight;
+    final backgroundColor =
+        isDark ? AppColors.surfaceDark : AppColors.surfaceLight;
     final primaryColor = Theme.of(context).primaryColor;
-    // Numbers
-    final numberTextColor = isDark
-        ? AppColors.textPrimaryDark
-        : AppColors.textPrimaryLight;
-    // Operators (Restore original Sky Blue)
+    final numberTextColor =
+        isDark ? AppColors.textPrimaryDark : AppColors.textPrimaryLight;
     const operatorBlue = Color(0xFF2AB5F6);
     final operatorTextColor = operatorBlue;
     final operatorBgColor = operatorBlue.withValues(alpha: 0.1);
-    
-    // Button Backgrounds (Theme aware)
+
     final buttonBgColor = isDark ? const Color(0xFF2C2F3E) : Colors.white;
     final dangerBgColor = AppColors.expense.withValues(alpha: 0.1);
 
     return Container(
       color: backgroundColor,
-      padding: const EdgeInsets.fromLTRB(
-        12,
-        8,
-        12,
-        30,
-      ), // Top padding reduced for drag handle
+      padding: const EdgeInsets.fromLTRB(12, 8, 12, 30),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          // Drag Handle
           Center(
             child: Container(
               width: 40,
@@ -142,11 +147,9 @@ class CalculatorPad extends StatelessWidget {
               ),
             ),
           ),
-
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              // Main Grid (First 4 columns)
               Expanded(
                 flex: 4,
                 child: Column(
@@ -190,7 +193,6 @@ class CalculatorPad extends StatelessWidget {
                 ),
               ),
               const SizedBox(width: 8),
-              // 5th Column
               Expanded(
                 flex: 1,
                 child: Column(
@@ -208,12 +210,11 @@ class CalculatorPad extends StatelessWidget {
                       '⌫ ',
                       height: rowHeight,
                       color: dangerBgColor,
-                      textColor: AppColors.expense, // Or secondary text
+                      textColor: AppColors.expense,
                       isBold: true,
                       enableShadow: true,
                     ),
                     const SizedBox(height: 8),
-                    // Tall Button
                     SizedBox(
                       height: (rowHeight * 2) + 8,
                       child: _buildButton(
@@ -253,23 +254,23 @@ class CalculatorPad extends StatelessWidget {
     return Row(
       children: items.map((text) {
         final isOperator = ['÷', 'x', '+', '-'].contains(text);
-
-        // Use buttonBgColor for numbers, operatorBgColor for operators
+        final isDisabledDot = text == '.' && !_allowsDecimal;
         final btnColor = isOperator ? operatorBgColor : buttonBgColor;
-
-        // Operators now have shadow too, to match the premium feel
-        const enableShadow = true;
 
         return Expanded(
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 6),
-            child: _buildButton(
-              text,
-              height: height,
-              color: btnColor,
-              textColor: isOperator ? operatorColor : numberColor,
-              isOperator: isOperator,
-              enableShadow: enableShadow,
+            child: Opacity(
+              opacity: isDisabledDot ? 0.3 : 1.0,
+              child: _buildButton(
+                text,
+                height: height,
+                color: btnColor,
+                textColor: isOperator ? operatorColor : numberColor,
+                isOperator: isOperator,
+                enableShadow: !isDisabledDot,
+                enabled: !isDisabledDot,
+              ),
             ),
           ),
         );
@@ -281,11 +282,11 @@ class CalculatorPad extends StatelessWidget {
     String text, {
     required double height,
     Color? color,
-    Gradient? gradient, // New Parameter
     Color? textColor,
     bool isBold = false,
     bool isOperator = false,
     bool enableShadow = false,
+    bool enabled = true,
     VoidCallback? onTapOverride,
   }) {
     final isPill = text == 'OK' || text == '=';
@@ -294,22 +295,17 @@ class CalculatorPad extends StatelessWidget {
 
     final Widget button = Container(
       height: height,
-      width: isPill ? null : height, // Force square for circles!
+      width: isPill ? null : height,
       decoration: BoxDecoration(
         color: color,
-        gradient: gradient,
         shape: shape,
         borderRadius: borderRadius,
         boxShadow: enableShadow
             ? [
                 BoxShadow(
-                  color:
-                      (gradient != null ? (color ?? Colors.blue) : Colors.black)
-                          .withValues(alpha: gradient != null ? 0.3 : 0.05),
-                  blurRadius: gradient != null ? 8 : 4,
-                  offset: gradient != null
-                      ? const Offset(0, 4)
-                      : const Offset(0, 2),
+                  color: Colors.black.withValues(alpha: 0.05),
+                  blurRadius: 4,
+                  offset: const Offset(0, 2),
                 ),
               ]
             : null,
@@ -317,8 +313,7 @@ class CalculatorPad extends StatelessWidget {
       child: Material(
         color: Colors.transparent,
         child: InkWell(
-          onTap: onTapOverride ?? () => _handleTap(text),
-          // Ensure ripple is exactly circular for non-pill buttons
+          onTap: enabled ? (onTapOverride ?? () => _handleTap(text)) : null,
           customBorder: isPill
               ? RoundedRectangleBorder(borderRadius: BorderRadius.circular(30))
               : const CircleBorder(),
@@ -338,8 +333,6 @@ class CalculatorPad extends StatelessWidget {
       ),
     );
 
-    // If it's a circle button (not pill), wrap in Center so it doesn't stretch
-    // to fill square cells if the cell is rectangular.
     if (!isPill) {
       return Center(child: button);
     }

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'package:equity_tracker/core/widgets/currency_tag_bar.dart';
 import 'package:equity_tracker/core/widgets/month_selector_title.dart';
 import 'package:equity_tracker/core/widgets/pickers/date_time_wheel_picker.dart';
 import 'package:equity_tracker/core/widgets/search_dialog.dart';
@@ -24,6 +25,9 @@ class _StatsScreenState extends ConsumerState<StatsScreen> {
     final isDark = theme.brightness == Brightness.dark;
     final selectedMonth = ref.watch(selectedMonthProvider);
     final currentTab = ref.watch(statsTabProvider);
+    final selectedCurrency = ref.watch(selectedCurrencyProvider);
+    final availableCurrencies = ref.watch(activeCurrencyCodesProvider).value ??
+        [selectedCurrency];
 
     return Scaffold(
       resizeToAvoidBottomInset: false,
@@ -123,6 +127,13 @@ class _StatsScreenState extends ConsumerState<StatsScreen> {
       ),
       body: Column(
         children: [
+          CurrencyTagBar(
+            currencyCodes: availableCurrencies,
+            selectedCurrencyCode: selectedCurrency,
+            onSelected: (code) {
+              ref.read(selectedCurrencyProvider.notifier).select(code);
+            },
+          ),
           Expanded(
             child: AnimatedSwitcher(
               duration: const Duration(milliseconds: 300),

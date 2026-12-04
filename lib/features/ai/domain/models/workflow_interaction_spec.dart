@@ -1,10 +1,20 @@
+import 'package:equity_tracker/core/currency/currency_formatter.dart';
+import 'package:equity_tracker/core/currency/money.dart';
 import 'package:equity_tracker/features/ai/domain/entities/ai_transaction_summary.dart';
 
+/// 依幣別分組加總並格式化為人類可讀的總計字串（例：`NT$1,200、¥3,000`）。
+String formatGroupedMoneyTotals(List<AITransactionSummary> items) {
+  if (items.isEmpty) return '0';
+  final totals = <String, Money>{};
+  for (final item in items) {
+    final code = item.money.currencyCode;
+    final prev = totals[code] ?? Money.zero(code);
+    totals[code] = prev + item.money;
+  }
+  return totals.values.map(CurrencyFormatter.format).join('、');
+}
+
 /// 工作流掛起時的標準互動規格契約 (Sealed class)
-///
-/// 遵循依賴反轉原則 (DIP) 與開放封閉原則 (OCP)：
-/// Presentation 層（如 ActionPromptCards）僅依賴此 Domain 規格進行窮盡式渲染，
-/// 完全不需耦合任何具體 Workflow 內部的 SuspendedState 實作。
 sealed class WorkflowInteractionSpec {
   const WorkflowInteractionSpec();
 }
@@ -31,26 +41,13 @@ final class TextClarificationSpec extends WorkflowInteractionSpec {
 
 /// 高風險破壞性操作確認規格（例如：範圍批次刪除記帳項目）
 final class DestructiveConfirmationSpec extends WorkflowInteractionSpec {
-  /// 精簡單行主標題（例如：「確認刪除項目」）
   final String title;
-
-  /// 獨立呈現的範圍摘要標籤（例如：「2026/11/01 ~ 2026/11/30 的包含「超商」」）
   final String scopeSummary;
-
-  /// 受影響項目總筆數
   final int affectedCount;
-
-  /// 受影響項目總金額
-  final int totalAmount;
-
-  /// 預覽清單（UI 可依需要截斷顯示前 N 筆）
+  final String totalAmountSummary;
   final List<AITransactionSummary> previewItems;
-
-  /// 確認按鈕顯示文字與點擊回傳之確定性指令
   final String confirmLabel;
   final String confirmPayload;
-
-  /// 取消按鈕顯示文字與點擊回傳之確定性指令
   final String cancelLabel;
   final String cancelPayload;
 
@@ -58,7 +55,7 @@ final class DestructiveConfirmationSpec extends WorkflowInteractionSpec {
     required this.title,
     required this.scopeSummary,
     required this.affectedCount,
-    required this.totalAmount,
+    required this.totalAmountSummary,
     required this.previewItems,
     required this.confirmLabel,
     required this.confirmPayload,

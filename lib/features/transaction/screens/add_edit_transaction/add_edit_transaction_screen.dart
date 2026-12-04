@@ -1,22 +1,26 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-
-import 'package:equity_tracker/features/category/providers/category_notifier.dart';
-import 'package:equity_tracker/core/theme/app_colors.dart';
-import 'package:equity_tracker/features/category/widgets/common/category_grid.dart';
-import 'package:equity_tracker/core/widgets/calculator_pad.dart';
-import 'package:equity_tracker/core/widgets/pickers/premium_calendar_picker.dart';
 import 'package:go_router/go_router.dart';
+
+import 'package:equity_tracker/core/currency/currency_formatter.dart';
+import 'package:equity_tracker/core/currency/currency_registry.dart';
 import 'package:equity_tracker/core/notifications/providers/notification_providers.dart';
-import 'package:equity_tracker/features/transaction/screens/add_edit_transaction/transaction_header.dart';
-import 'package:equity_tracker/features/transaction/screens/add_edit_transaction/transaction_date_selector.dart';
-import 'package:equity_tracker/core/widgets/segmented_type_tab.dart';
-import 'package:equity_tracker/features/transaction/widgets/form/transaction_footer.dart';
-import 'package:equity_tracker/features/transaction/widgets/form/transaction_details_bottom_sheet.dart';
-import 'package:equity_tracker/features/transaction/widgets/form/save_button_status.dart';
+import 'package:equity_tracker/core/theme/app_colors.dart';
+import 'package:equity_tracker/core/widgets/calculator_pad.dart';
+import 'package:equity_tracker/core/widgets/currency_picker_sheet.dart';
 import 'package:equity_tracker/core/widgets/inline_delete_button.dart';
-import 'package:equity_tracker/features/transaction/data/transaction_model.dart';
+import 'package:equity_tracker/core/widgets/pickers/premium_calendar_picker.dart';
+import 'package:equity_tracker/core/widgets/segmented_type_tab.dart';
+import 'package:equity_tracker/features/category/providers/category_notifier.dart';
+import 'package:equity_tracker/features/category/widgets/common/category_grid.dart';
+import 'package:equity_tracker/features/settings/providers/settings_notifier.dart';
 import 'package:equity_tracker/features/transaction/controllers/add_edit_transaction_controller.dart';
+import 'package:equity_tracker/features/transaction/data/transaction_model.dart';
+import 'package:equity_tracker/features/transaction/screens/add_edit_transaction/transaction_date_selector.dart';
+import 'package:equity_tracker/features/transaction/screens/add_edit_transaction/transaction_header.dart';
+import 'package:equity_tracker/features/transaction/widgets/form/save_button_status.dart';
+import 'package:equity_tracker/features/transaction/widgets/form/transaction_details_bottom_sheet.dart';
+import 'package:equity_tracker/features/transaction/widgets/form/transaction_footer.dart';
 
 class AddEditTransactionScreen extends ConsumerStatefulWidget {
   final TransactionModel? transaction;
@@ -33,7 +37,8 @@ class AddEditTransactionScreen extends ConsumerStatefulWidget {
       _AddEditTransactionScreenState();
 }
 
-class _AddEditTransactionScreenState extends ConsumerState<AddEditTransactionScreen> {
+class _AddEditTransactionScreenState
+    extends ConsumerState<AddEditTransactionScreen> {
   late TextEditingController _amountController;
   late TextEditingController _titleController;
 
@@ -46,16 +51,16 @@ class _AddEditTransactionScreenState extends ConsumerState<AddEditTransactionScr
   void initState() {
     super.initState();
     final t = widget.transaction;
-    
+
     _amountController = TextEditingController(
-      text: t != null ? t.amount.toString() : '',
+      text: t != null ? CurrencyFormatter.toEditableText(t.money) : '',
     );
     _titleController = TextEditingController(text: t?.title ?? '');
 
-    // Removed global setState on focus change to prevent lag
-
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      ref.read(addEditTransactionControllerProvider.notifier).init(widget.transaction, widget.initialDate);
+      ref
+          .read(addEditTransactionControllerProvider.notifier)
+          .init(widget.transaction, widget.initialDate);
       if (widget.transaction == null) {
         Future.delayed(const Duration(milliseconds: 350), () {
           if (mounted) _showCalculatorSheet();
@@ -74,6 +79,10 @@ class _AddEditTransactionScreenState extends ConsumerState<AddEditTransactionScr
   }
 
   void _showCalculatorSheet() {
+    final currencyCode =
+        ref.read(addEditTransactionControllerProvider).currencyCode;
+    final digits = CurrencyRegistry.of(currencyCode).minorUnitDigits;
+
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
@@ -88,6 +97,7 @@ class _AddEditTransactionScreenState extends ConsumerState<AddEditTransactionScr
           builder: (context, setSheetState) {
             return CalculatorPad(
               value: _amountController.text,
+              minorUnitDigits: digits,
               onChanged: (val) {
                 setState(() {
                   _amountController.text = val;
@@ -105,9 +115,32 @@ class _AddEditTransactionScreenState extends ConsumerState<AddEditTransactionScr
     );
   }
 
+  Future<void> _pickCurrency() async {
+    FocusScope.of(context).unfocus();
+    final currentCode =
+        ref.read(addEditTransactionControllerProvider).currencyCode;
+    final enabled = ref.read(settingsNotifierProvider).value?.enabledCurrencyCodes ??
+        CurrencyRegistry.defaultEnabledCodes;
+    final picked = await CurrencyPickerSheet.show(
+      context,
+      selectedCode: currentCode,
+      prioritizedCodes: enabled,
+    );
+    if (picked != null && mounted) {
+      if (picked.minorUnitDigits == 0 && _amountController.text.contains('.')) {
+        _amountController.text = _amountController.text.split('.').first;
+      }
+      ref
+          .read(addEditTransactionControllerProvider.notifier)
+          .updateCurrency(picked.code);
+      setState(() {});
+    }
+  }
+
   Future<void> _openDetailsSheet() async {
     FocusScope.of(context).unfocus();
-    final currentDraft = ref.read(addEditTransactionControllerProvider).detailsDraft;
+    final currentDraft =
+        ref.read(addEditTransactionControllerProvider).detailsDraft;
     final updatedDraft = await TransactionDetailsBottomSheet.show(
       context: context,
       initialDraft: currentDraft,
@@ -155,9 +188,13 @@ class _AddEditTransactionScreenState extends ConsumerState<AddEditTransactionScr
   }
 
   void _deleteTransaction() async {
-    await ref.read(addEditTransactionControllerProvider.notifier).deleteTransaction();
+    await ref
+        .read(addEditTransactionControllerProvider.notifier)
+        .deleteTransaction();
     if (mounted) {
-      ref.read(inAppNotificationServiceProvider).showSuccess('Transaction deleted');
+      ref
+          .read(inAppNotificationServiceProvider)
+          .showSuccess('Transaction deleted');
       Navigator.pop(context);
     }
   }
@@ -189,32 +226,30 @@ class _AddEditTransactionScreenState extends ConsumerState<AddEditTransactionScr
                   mainAxisAlignment: MainAxisAlignment.end,
                   children: [
                     if (widget.transaction != null)
-                      InlineDeleteButton(
-                        onDelete: _deleteTransaction,
-                      )
+                      InlineDeleteButton(onDelete: _deleteTransaction)
                     else
                       const SizedBox(height: 40),
                   ],
                 ),
               ),
-
               TransactionHeader(
                 type: state.type,
+                currencyCode: state.currencyCode,
                 amountController: _amountController,
                 titleController: _titleController,
                 titleFocusNode: _titleFocusNode,
                 suggestionsScrollController: _suggestionsScrollController,
                 onAmountTap: _showCalculatorSheet,
+                onCurrencyTap: _pickCurrency,
               ),
-
               const SizedBox(height: 12),
-
               Expanded(
                 child: Container(
                   width: double.infinity,
                   decoration: BoxDecoration(
                     color: surfaceColor,
-                    borderRadius: const BorderRadius.vertical(top: Radius.circular(30)),
+                    borderRadius:
+                        const BorderRadius.vertical(top: Radius.circular(30)),
                     boxShadow: [
                       BoxShadow(
                         color: Colors.black.withValues(alpha: 0.05),
@@ -227,26 +262,31 @@ class _AddEditTransactionScreenState extends ConsumerState<AddEditTransactionScr
                     children: [
                       TransactionDateSelector(
                         date: state.date,
-                        onPreviousDay: () => controller.updateDate(state.date.subtract(const Duration(days: 1))),
-                        onNextDay: () => controller.updateDate(state.date.add(const Duration(days: 1))),
+                        onPreviousDay: () => controller.updateDate(
+                          state.date.subtract(const Duration(days: 1)),
+                        ),
+                        onNextDay: () => controller.updateDate(
+                          state.date.add(const Duration(days: 1)),
+                        ),
                         onPickDate: () async {
-                          final DateTime? pickedDate = await showPremiumCalendarPicker(
+                          final pickedDate = await showPremiumCalendarPicker(
                             context: context,
                             initialDate: state.date,
                           );
                           if (pickedDate != null) {
-                            controller.updateDate(DateTime(
-                              pickedDate.year,
-                              pickedDate.month,
-                              pickedDate.day,
-                              state.date.hour,
-                              state.date.minute,
-                              state.date.second,
-                            ));
+                            controller.updateDate(
+                              DateTime(
+                                pickedDate.year,
+                                pickedDate.month,
+                                pickedDate.day,
+                                state.date.hour,
+                                state.date.minute,
+                                state.date.second,
+                              ),
+                            );
                           }
                         },
                       ),
-                      
                       Padding(
                         padding: const EdgeInsets.all(16.0),
                         child: Row(
@@ -260,12 +300,17 @@ class _AddEditTransactionScreenState extends ConsumerState<AddEditTransactionScr
                             const SizedBox(width: 12),
                             Container(
                               decoration: BoxDecoration(
-                                color: isDark ? Colors.black26 : Colors.grey[200],
+                                color:
+                                    isDark ? Colors.black26 : Colors.grey[200],
                                 shape: BoxShape.circle,
                               ),
                               child: IconButton(
-                                onPressed: () => context.push('/manage-categories'),
-                                icon: const Icon(Icons.settings_outlined, size: 20),
+                                onPressed: () =>
+                                    context.push('/manage-categories'),
+                                icon: const Icon(
+                                  Icons.settings_outlined,
+                                  size: 20,
+                                ),
                                 color: txtColor,
                                 tooltip: 'Manage Categories',
                               ),
@@ -273,7 +318,6 @@ class _AddEditTransactionScreenState extends ConsumerState<AddEditTransactionScr
                           ],
                         ),
                       ),
-
                       Expanded(
                         child: Stack(
                           children: [
@@ -281,17 +325,20 @@ class _AddEditTransactionScreenState extends ConsumerState<AddEditTransactionScr
                               child: categoriesAsync.when(
                                 data: (categories) {
                                   final filtered = categories
-                                      .where((c) => c.type == state.type && c.isEnabled)
+                                      .where((c) =>
+                                          c.type == state.type && c.isEnabled)
                                       .toList();
 
-                                  if (state.categoryId == null && filtered.isNotEmpty) {
+                                  if (state.categoryId == null &&
+                                      filtered.isNotEmpty) {
                                     final defaultCat = filtered.firstWhere(
                                       (c) => c.name == '伙食',
                                       orElse: () => filtered.first,
                                     );
                                     Future.microtask(() {
                                       if (mounted && state.categoryId == null) {
-                                        controller.updateCategory(defaultCat.id);
+                                        controller
+                                            .updateCategory(defaultCat.id);
                                       }
                                     });
                                   }
@@ -305,7 +352,12 @@ class _AddEditTransactionScreenState extends ConsumerState<AddEditTransactionScr
                                     );
                                   }
                                   return SingleChildScrollView(
-                                    padding: const EdgeInsets.fromLTRB(16, 0, 16, 96),
+                                    padding: const EdgeInsets.fromLTRB(
+                                      16,
+                                      0,
+                                      16,
+                                      96,
+                                    ),
                                     child: CategoryGrid(
                                       categories: filtered,
                                       selectedCategoryId: state.categoryId,
@@ -313,9 +365,11 @@ class _AddEditTransactionScreenState extends ConsumerState<AddEditTransactionScr
                                     ),
                                   );
                                 },
-                                loading: () =>
-                                    const Center(child: CircularProgressIndicator()),
-                                error: (_, _) => const Center(child: Text('Error')),
+                                loading: () => const Center(
+                                  child: CircularProgressIndicator(),
+                                ),
+                                error: (_, _) =>
+                                    const Center(child: Text('Error')),
                               ),
                             ),
                             Positioned(

@@ -1,16 +1,20 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:equity_tracker/core/currency/currency.dart';
+import 'package:equity_tracker/core/currency/currency_registry.dart';
+import 'package:equity_tracker/core/currency/money_input_parser.dart';
 import 'package:equity_tracker/core/enums/frequency.dart';
 import 'package:equity_tracker/core/enums/transaction_type.dart';
 import 'package:equity_tracker/features/transaction/data/merchant_info.dart';
 import 'package:equity_tracker/features/transaction/data/recurring_transaction_model.dart';
 import 'package:equity_tracker/features/transaction/data/transaction_details_draft.dart';
 import 'package:equity_tracker/features/transaction/providers/recurring_transaction_notifier.dart';
+import 'package:equity_tracker/features/transaction/providers/transaction_notifier.dart';
 
 class AddEditRecurringTransactionState {
   final TransactionType type;
+  final String currencyCode;
   final Frequency frequency;
   final DateTime nextDueDate;
-  final int amount;
   final String title;
   final String note;
   final MerchantInfo merchantInfo;
@@ -21,9 +25,9 @@ class AddEditRecurringTransactionState {
 
   AddEditRecurringTransactionState({
     required this.type,
+    required this.currencyCode,
     required this.frequency,
     required this.nextDueDate,
-    this.amount = 0,
     this.title = '',
     this.note = '',
     this.merchantInfo = const MerchantInfo.empty(),
@@ -32,6 +36,8 @@ class AddEditRecurringTransactionState {
     this.isSaving = false,
     this.error,
   });
+
+  Currency get currency => CurrencyRegistry.of(currencyCode);
 
   bool get hasExtraDetails =>
       note.trim().isNotEmpty || merchantInfo.isNotEmpty;
@@ -43,9 +49,9 @@ class AddEditRecurringTransactionState {
 
   AddEditRecurringTransactionState copyWith({
     TransactionType? type,
+    String? currencyCode,
     Frequency? frequency,
     DateTime? nextDueDate,
-    int? amount,
     String? title,
     String? note,
     MerchantInfo? merchantInfo,
@@ -57,9 +63,9 @@ class AddEditRecurringTransactionState {
   }) {
     return AddEditRecurringTransactionState(
       type: type ?? this.type,
+      currencyCode: currencyCode ?? this.currencyCode,
       frequency: frequency ?? this.frequency,
       nextDueDate: nextDueDate ?? this.nextDueDate,
-      amount: amount ?? this.amount,
       title: title ?? this.title,
       note: note ?? this.note,
       merchantInfo: merchantInfo ?? this.merchantInfo,
@@ -79,6 +85,7 @@ class AddEditRecurringTransactionController
   AddEditRecurringTransactionState build() {
     return AddEditRecurringTransactionState(
       type: TransactionType.expense,
+      currencyCode: ref.read(selectedCurrencyProvider),
       frequency: Frequency.monthly,
       nextDueDate: DateTime.now(),
     );
@@ -89,9 +96,9 @@ class AddEditRecurringTransactionController
     if (transaction != null) {
       state = AddEditRecurringTransactionState(
         type: transaction.type,
+        currencyCode: transaction.money.currencyCode,
         frequency: transaction.frequency,
         nextDueDate: transaction.nextDueDate,
-        amount: transaction.amount,
         title: transaction.title,
         note: transaction.note,
         merchantInfo: transaction.merchantInfo,
@@ -101,6 +108,7 @@ class AddEditRecurringTransactionController
     } else {
       state = AddEditRecurringTransactionState(
         type: TransactionType.expense,
+        currencyCode: ref.read(selectedCurrencyProvider),
         frequency: Frequency.monthly,
         nextDueDate: DateTime.now(),
       );
@@ -109,6 +117,10 @@ class AddEditRecurringTransactionController
 
   void updateType(TransactionType type) {
     state = state.copyWith(type: type, clearCategory: true);
+  }
+
+  void updateCurrency(String currencyCode) {
+    state = state.copyWith(currencyCode: CurrencyRegistry.of(currencyCode).code);
   }
 
   void updateFrequency(Frequency frequency) {
@@ -141,12 +153,8 @@ class AddEditRecurringTransactionController
   }) async {
     if (state.isSaving) return false;
 
-    final parsed = int.tryParse(amountText);
-    if (parsed == null) {
-      state = state.copyWith(error: 'Invalid Amount');
-      return false;
-    }
-    if (parsed <= 0) {
+    final parsedMoney = MoneyInputParser.tryParse(amountText, state.currencyCode);
+    if (parsedMoney == null || !parsedMoney.isPositive) {
       state = state.copyWith(error: 'Amount must be > 0');
       return false;
     }
@@ -158,12 +166,13 @@ class AddEditRecurringTransactionController
     state = state.copyWith(isSaving: true, error: null);
 
     final trimmedTitle = titleText.trim();
-    final finalTitle = trimmedTitle.isEmpty ? state.frequency.label : trimmedTitle;
+    final finalTitle =
+        trimmedTitle.isEmpty ? state.frequency.label : trimmedTitle;
 
     final newTx = RecurringTransactionModel(
       id: _transaction?.id,
       title: finalTitle,
-      amount: parsed,
+      money: parsedMoney,
       type: state.type,
       categoryId: state.categoryId!,
       frequency: state.frequency,

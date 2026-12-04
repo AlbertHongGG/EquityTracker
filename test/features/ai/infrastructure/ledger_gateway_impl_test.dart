@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:equity_tracker/core/currency/money.dart';
 import 'package:equity_tracker/core/enums/sync_status.dart';
 import 'package:equity_tracker/core/enums/transaction_type.dart';
 import 'package:equity_tracker/features/category/data/category_model.dart';
@@ -42,8 +43,9 @@ class FakeTransactionRepository extends TransactionRepository {
     DateTime? startDate,
     DateTime? endDate,
     List<String> categoryIds = const [],
-    int? minAmount,
-    int? maxAmount,
+    String? currencyCode,
+    int? minAmountMinor,
+    int? maxAmountMinor,
     String? keyword,
     TransactionType? type,
   }) async {
@@ -54,8 +56,15 @@ class FakeTransactionRepository extends TransactionRepository {
       if (categoryIds.isNotEmpty && !categoryIds.contains(t.categoryId)) {
         return false;
       }
-      if (minAmount != null && t.amount < minAmount) return false;
-      if (maxAmount != null && t.amount > maxAmount) return false;
+      if (currencyCode != null && !t.involvesCurrency(currencyCode)) {
+        return false;
+      }
+      if (minAmountMinor != null && t.money.minorUnits < minAmountMinor) {
+        return false;
+      }
+      if (maxAmountMinor != null && t.money.minorUnits > maxAmountMinor) {
+        return false;
+      }
       if (keyword != null && keyword.isNotEmpty) {
         final matchTitle = (t.title ?? '').contains(keyword);
         final matchNote = (t.note ?? '').contains(keyword);
@@ -176,9 +185,9 @@ void main() {
     test('getTransactionsByCategoryId 能將交易實體轉換為領域摘要', () async {
       final now = DateTime.now();
       fakeTxRepo.transactions = [
-        TransactionModel(id: 101, title: '7-11', amount: 85, categoryId: 'cat_receipt', type: TransactionType.expense, date: now, createdAt: now),
-        TransactionModel(id: 102, title: '全家', amount: 45, categoryId: 'cat_receipt', type: TransactionType.expense, date: now, createdAt: now),
-        TransactionModel(id: 103, title: '其他', amount: 100, categoryId: 'other', type: TransactionType.expense, date: now, createdAt: now),
+        TransactionModel.expense(id: 101, title: '7-11', money: Money(minorUnits: 85, currencyCode: 'TWD'), categoryId: 'cat_receipt', date: now, createdAt: now),
+        TransactionModel.expense(id: 102, title: '全家', money: Money(minorUnits: 45, currencyCode: 'TWD'), categoryId: 'cat_receipt', date: now, createdAt: now),
+        TransactionModel.expense(id: 103, title: '其他', money: Money(minorUnits: 100, currencyCode: 'TWD'), categoryId: 'other', date: now, createdAt: now),
       ];
 
       final summaries = await gateway.getTransactionsByCategoryId('cat_receipt');
@@ -202,7 +211,7 @@ void main() {
       expect(viewItems[0].id, 1000);
       expect(viewItems[0].title, '星巴克');
       expect(viewItems[0].note, '拿鐵咖啡');
-      expect(viewItems[0].amount, 65);
+      expect(viewItems[0].money, Money(minorUnits: 65, currencyCode: 'TWD'));
       expect(viewItems[0].categoryId, 'cat_food');
       expect(viewItems[0].isExpense, isTrue);
 
@@ -257,8 +266,8 @@ void main() {
       final day1 = DateTime(2026, 11, 25, 12, 0);
       final day2 = DateTime(2026, 11, 27, 12, 0);
       fakeTxRepo.transactions = [
-        TransactionModel(id: 1, title: '星巴克', amount: 150, categoryId: 'food', type: TransactionType.expense, date: day1, createdAt: day1),
-        TransactionModel(id: 2, title: '捷運', amount: 30, categoryId: 'traffic', type: TransactionType.expense, date: day2, createdAt: day2),
+        TransactionModel.expense(id: 1, title: '星巴克', money: Money(minorUnits: 150, currencyCode: 'TWD'), categoryId: 'food', date: day1, createdAt: day1),
+        TransactionModel.expense(id: 2, title: '捷運', money: Money(minorUnits: 30, currencyCode: 'TWD'), categoryId: 'traffic', date: day2, createdAt: day2),
       ];
 
       final result = await gateway.queryTransactions(
@@ -300,12 +309,11 @@ void main() {
     test('getTransactionsByCategoryId 能正確映射營業人資訊至 AIMerchantInfo', () async {
       final now = DateTime.now();
       fakeTxRepo.transactions = [
-        TransactionModel(
+        TransactionModel.expense(
           id: 301,
           title: '統一超商股份有限公司台北市第一五七分公司',
-          amount: 39,
+          money: Money(minorUnits: 39, currencyCode: 'TWD'),
           categoryId: 'cat_invoice',
-          type: TransactionType.expense,
           date: now,
           createdAt: now,
           merchantInfo: const MerchantInfo(

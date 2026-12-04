@@ -150,7 +150,7 @@ class ReceiptTitleNormalizeWorkflow implements IAIWorkflow {
             oldTitle: oldTitle,
             newTitle: newTitle,
             note: tx.note,
-            amount: tx.amount,
+            money: tx.money,
             categoryId: tx.categoryId,
             date: tx.date,
             reason: proposal.reason.isNotEmpty ? proposal.reason : null,

@@ -1,12 +1,13 @@
 class NotificationRule {
   final String id;
-  final String name; // e.g. "玉山銀行"
-  final List<String> packageNames; // e.g. ["com.esunbank.ewallet", "com.esunbank.android"]
-  final List<String> titleKeywords; // e.g. ["玉山", "ESUN"]
-  final List<String> bodyKeywords; // e.g. ["消費", "刷卡", "授權"]
-  final List<String> negativeKeywords; // e.g. ["失敗", "驗證碼", "帳單"]
-  final String defaultTransactionTitle; // e.g. "玉山銀行刷卡"
-  final String? defaultCategoryId; // null = use global default
+  final String name;
+  final List<String> packageNames;
+  final List<String> titleKeywords;
+  final List<String> bodyKeywords;
+  final List<String> negativeKeywords;
+  final String defaultTransactionTitle;
+  final String? defaultCategoryId;
+  final String? defaultCurrencyCode;
   final bool isEnabled;
   final bool isSystemPreset;
 
@@ -19,6 +20,7 @@ class NotificationRule {
     this.negativeKeywords = const [],
     required this.defaultTransactionTitle,
     this.defaultCategoryId,
+    this.defaultCurrencyCode,
     this.isEnabled = true,
     this.isSystemPreset = true,
   });
@@ -32,6 +34,7 @@ class NotificationRule {
     List<String>? negativeKeywords,
     String? defaultTransactionTitle,
     String? defaultCategoryId,
+    String? defaultCurrencyCode,
     bool? isEnabled,
     bool? isSystemPreset,
   }) {
@@ -42,8 +45,10 @@ class NotificationRule {
       titleKeywords: titleKeywords ?? this.titleKeywords,
       bodyKeywords: bodyKeywords ?? this.bodyKeywords,
       negativeKeywords: negativeKeywords ?? this.negativeKeywords,
-      defaultTransactionTitle: defaultTransactionTitle ?? this.defaultTransactionTitle,
+      defaultTransactionTitle:
+          defaultTransactionTitle ?? this.defaultTransactionTitle,
       defaultCategoryId: defaultCategoryId ?? this.defaultCategoryId,
+      defaultCurrencyCode: defaultCurrencyCode ?? this.defaultCurrencyCode,
       isEnabled: isEnabled ?? this.isEnabled,
       isSystemPreset: isSystemPreset ?? this.isSystemPreset,
     );
@@ -59,6 +64,7 @@ class NotificationRule {
       'negativeKeywords': negativeKeywords,
       'defaultTransactionTitle': defaultTransactionTitle,
       'defaultCategoryId': defaultCategoryId,
+      'defaultCurrencyCode': defaultCurrencyCode,
       'isEnabled': isEnabled,
       'isSystemPreset': isSystemPreset,
     };
@@ -74,8 +80,10 @@ class NotificationRule {
       negativeKeywords: List<String>.from(map['negativeKeywords'] ?? []),
       defaultTransactionTitle: map['defaultTransactionTitle'] as String,
       defaultCategoryId: map['defaultCategoryId'] as String?,
+      defaultCurrencyCode: map['defaultCurrencyCode'] as String?,
       isEnabled: map['isEnabled'] == 1 || map['isEnabled'] == true,
-      isSystemPreset: map['isSystemPreset'] == 1 || map['isSystemPreset'] == true,
+      isSystemPreset:
+          map['isSystemPreset'] == 1 || map['isSystemPreset'] == true,
     );
   }
 }

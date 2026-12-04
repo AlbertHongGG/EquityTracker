@@ -1,10 +1,12 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:equity_tracker/core/currency/money.dart';
 import 'package:equity_tracker/features/ai/domain/entities/ai_merchant_info.dart';
 import 'package:equity_tracker/features/ai/domain/entities/ai_transaction_summary.dart';
 import 'package:equity_tracker/features/ai/domain/services/merchant_grouper.dart';
 
 void main() {
   const grouper = MerchantGrouper();
+  Money twd(int units) => Money(minorUnits: units, currencyCode: 'TWD');
 
   group('MerchantGrouper Tests', () {
     test('cleanLegalName 能移除公司法人與分公司編號冗詞', () {
@@ -34,7 +36,7 @@ void main() {
         AITransactionSummary(
           id: 1,
           title: '統一超商股份有限公司台北市第一五七分公司',
-          amount: 39,
+          money: twd(39),
           categoryId: 'cat_invoice',
           date: now,
           merchantInfo: merchant,
@@ -42,7 +44,7 @@ void main() {
         AITransactionSummary(
           id: 2,
           title: '統一超商股份有限公司台北市第一五七分公司',
-          amount: 65,
+          money: twd(65),
           categoryId: 'cat_invoice',
           date: now,
           merchantInfo: merchant,
@@ -50,7 +52,7 @@ void main() {
         AITransactionSummary(
           id: 3,
           title: '悠旅生活事業股份有限公司',
-          amount: 145,
+          money: twd(145),
           categoryId: 'cat_invoice',
           date: now,
           merchantInfo: const AIMerchantInfo(
@@ -81,14 +83,14 @@ void main() {
         AITransactionSummary(
           id: 10,
           title: '台灣中油股份有限公司',
-          amount: 500,
+          money: twd(500),
           categoryId: 'cat_invoice',
           date: now,
         ),
         AITransactionSummary(
           id: 11,
           title: '   ',
-          amount: 100,
+          money: twd(100),
           categoryId: 'cat_invoice',
           date: now,
         ),

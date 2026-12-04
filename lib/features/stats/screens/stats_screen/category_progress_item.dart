@@ -1,21 +1,20 @@
 import 'package:flutter/material.dart';
+import 'package:equity_tracker/core/currency/currency_formatter.dart';
+import 'package:equity_tracker/core/currency/money.dart';
 import 'package:equity_tracker/features/category/data/category_model.dart';
-import 'package:equity_tracker/core/utils/currency_formatter.dart';
 
 class CategoryProgressItem extends StatelessWidget {
   final CategoryModel category;
-  final int amount;
+  final Money totalMoney;
   final double percent;
   final VoidCallback onTap;
-  final String currencySymbol;
 
   const CategoryProgressItem({
     super.key,
     required this.category,
-    required this.amount,
+    required this.totalMoney,
     required this.percent,
     required this.onTap,
-    required this.currencySymbol,
   });
 
   @override
@@ -41,7 +40,7 @@ class CategoryProgressItem extends StatelessWidget {
         },
       ),
       trailing: Text(
-        CurrencyFormatter.format(amount, currencySymbol),
+        CurrencyFormatter.format(totalMoney),
         style: const TextStyle(
           fontWeight: FontWeight.bold,
           fontSize: 16,

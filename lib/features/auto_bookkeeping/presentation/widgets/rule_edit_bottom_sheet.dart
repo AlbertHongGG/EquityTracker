@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:equity_tracker/core/currency/currency_registry.dart';
 import 'package:equity_tracker/core/notifications/providers/notification_providers.dart';
 import 'package:equity_tracker/core/theme/app_colors.dart';
+import 'package:equity_tracker/core/widgets/currency_picker_sheet.dart';
 import 'package:equity_tracker/core/widgets/sheet/lens_wise_sheet_handle.dart';
 import 'package:equity_tracker/features/category/data/category_model.dart';
 import 'package:equity_tracker/features/auto_bookkeeping/domain/models/notification_rule.dart';
@@ -57,6 +59,7 @@ class _RuleEditBottomSheetState extends ConsumerState<RuleEditBottomSheet> {
   late final TextEditingController _negativeKwCtrl;
   late final TextEditingController _pkgCtrl;
   String? _selectedCategoryId;
+  String? _selectedCurrencyCode;
 
   @override
   void initState() {
@@ -78,8 +81,7 @@ class _RuleEditBottomSheetState extends ConsumerState<RuleEditBottomSheet> {
     );
     _pkgCtrl = TextEditingController(text: rule?.packageNames.join(', ') ?? '');
     _selectedCategoryId = rule?.defaultCategoryId;
-
-
+    _selectedCurrencyCode = rule?.defaultCurrencyCode;
   }
 
   @override
@@ -124,6 +126,7 @@ class _RuleEditBottomSheetState extends ConsumerState<RuleEditBottomSheet> {
       negativeKeywords: negativeKw.isNotEmpty ? negativeKw : commonNegativeKeywords,
       defaultTransactionTitle: txTitle,
       defaultCategoryId: _selectedCategoryId,
+      defaultCurrencyCode: _selectedCurrencyCode,
       isEnabled: widget.initialRule?.isEnabled ?? true,
       isSystemPreset: widget.initialRule?.isSystemPreset ?? false,
     );
@@ -289,6 +292,31 @@ class _RuleEditBottomSheetState extends ConsumerState<RuleEditBottomSheet> {
                               });
                             },
                           );
+                        },
+                      ),
+                      const SizedBox(height: 14),
+                      // 預設入帳幣別選取器（通知未帶幣別時使用）
+                      _buildLensWiseCategorySelectorField(
+                        label: '預設幣別（選填）',
+                        value: _selectedCurrencyCode == null
+                            ? '跟隨系統主幣別'
+                            : '${_selectedCurrencyCode!} (${CurrencyRegistry.of(_selectedCurrencyCode!).symbol})',
+                        textColor: textColor,
+                        labelStyle: labelStyle,
+                        unfocusedBorderColor: unfocusedBorderColor,
+                        secondaryTextColor: secondaryTextColor,
+                        onTap: () async {
+                          final picked = await CurrencyPickerSheet.show(
+                            context,
+                            selectedCode: _selectedCurrencyCode ??
+                                CurrencyRegistry.defaultPrimaryCode,
+                            title: 'SELECT RULE CURRENCY',
+                          );
+                          if (picked != null && mounted) {
+                            setState(() {
+                              _selectedCurrencyCode = picked.code;
+                            });
+                          }
                         },
                       ),
                       const SizedBox(height: 14),

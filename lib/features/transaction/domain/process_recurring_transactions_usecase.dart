@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:equity_tracker/core/enums/frequency.dart';
+import 'package:equity_tracker/core/enums/transaction_type.dart';
 import 'package:equity_tracker/features/transaction/data/transaction_model.dart';
 import 'package:equity_tracker/features/transaction/data/transaction_repository.dart';
 
@@ -20,7 +21,7 @@ class ProcessRecurringTransactionsUseCase {
       final recurringList = await _repository.getEnabledRecurringTransactions();
       final now = DateTime.now();
 
-      for (var recurring in recurringList) {
+      for (final recurring in recurringList) {
         DateTime nextDue = recurring.nextDueDate;
         final int hour = nextDue.hour;
         final int minute = nextDue.minute;
@@ -31,16 +32,23 @@ class ProcessRecurringTransactionsUseCase {
           iterations++;
 
           final trimmedNote = recurring.note.trim();
-          final newTransaction = TransactionModel(
-            title: recurring.title,
-            type: recurring.type,
-            amount: recurring.amount,
-            categoryId: recurring.categoryId,
-            date: nextDue,
-            createdAt: DateTime.now(),
-            note: trimmedNote.isNotEmpty ? trimmedNote : null,
-            merchantInfo: recurring.merchantInfo.normalized,
-          );
+          final newTransaction = recurring.type == TransactionType.income
+              ? TransactionModel.income(
+                  title: recurring.title,
+                  money: recurring.money,
+                  categoryId: recurring.categoryId,
+                  date: nextDue,
+                  note: trimmedNote.isNotEmpty ? trimmedNote : null,
+                  merchantInfo: recurring.merchantInfo.normalized,
+                )
+              : TransactionModel.expense(
+                  title: recurring.title,
+                  money: recurring.money,
+                  categoryId: recurring.categoryId,
+                  date: nextDue,
+                  note: trimmedNote.isNotEmpty ? trimmedNote : null,
+                  merchantInfo: recurring.merchantInfo.normalized,
+                );
 
           final insertedList = await _repository.batchInsertTransactions(
             [newTransaction],
@@ -66,18 +74,18 @@ class ProcessRecurringTransactionsUseCase {
                 newMonth = 1;
                 newYear++;
               }
-              int targetDay = nextDue.day;
-              int daysInNewMonth = DateUtils.getDaysInMonth(newYear, newMonth);
-              int actualDay =
+              final targetDay = nextDue.day;
+              final daysInNewMonth = DateUtils.getDaysInMonth(newYear, newMonth);
+              final actualDay =
                   targetDay > daysInNewMonth ? daysInNewMonth : targetDay;
               nextDue = DateTime(newYear, newMonth, actualDay, hour, minute);
               break;
             case Frequency.yearly:
-              var newYear = nextDue.year + 1;
-              int targetDay = nextDue.day;
-              int daysInNewMonth =
+              final newYear = nextDue.year + 1;
+              final targetDay = nextDue.day;
+              final daysInNewMonth =
                   DateUtils.getDaysInMonth(newYear, nextDue.month);
-              int actualDay =
+              final actualDay =
                   targetDay > daysInNewMonth ? daysInNewMonth : targetDay;
               nextDue =
                   DateTime(newYear, nextDue.month, actualDay, hour, minute);

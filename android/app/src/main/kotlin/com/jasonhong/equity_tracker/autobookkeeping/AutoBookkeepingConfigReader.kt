@@ -4,10 +4,6 @@ import android.content.Context
 import android.util.Log
 import org.json.JSONArray
 
-/**
- * 讀取 SharedPreferences 內的自動記帳配置與機構規則
- * 規則唯一真相來源 (SSOT) 為 Dart 側持久化的 rules JSON
- */
 class AutoBookkeepingConfigReader {
 
     companion object {
@@ -64,6 +60,7 @@ class AutoBookkeepingConfigReader {
                         negativeKeywords = jsonArrayToStringList(obj.optJSONArray("negativeKeywords")),
                         defaultTransactionTitle = obj.optString("defaultTransactionTitle"),
                         defaultCategoryId = if (obj.has("defaultCategoryId") && !obj.isNull("defaultCategoryId")) obj.optString("defaultCategoryId") else null,
+                        defaultCurrencyCode = if (obj.has("defaultCurrencyCode") && !obj.isNull("defaultCurrencyCode")) obj.optString("defaultCurrencyCode") else null,
                         isEnabled = isEnabled
                     )
                 )

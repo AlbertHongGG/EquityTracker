@@ -19,7 +19,7 @@ void main() {
                       expenseSpots: const {},
                       daysInMonth: 31,
                       month: DateTime(2026, 8, 1),
-                      currencySymbol: '\$',
+                      currencyCode: 'TWD',
                       constraints: constraints,
                       incomeColor: Colors.green,
                       expenseColor: Colors.red,
@@ -52,7 +52,7 @@ void main() {
                       expenseSpots: const {7: 1559},
                       daysInMonth: 31,
                       month: DateTime(2026, 8, 1),
-                      currencySymbol: '\$',
+                      currencyCode: 'TWD',
                       constraints: constraints,
                       incomeColor: Colors.green,
                       expenseColor: Colors.red,
@@ -67,8 +67,8 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('Aug 7'), findsOneWidget);
-      expect(find.text('\$0'), findsOneWidget);
-      expect(find.text('\$1,559'), findsOneWidget);
+      expect(find.text('NT\$0'), findsOneWidget);
+      expect(find.text('NT\$1,559'), findsOneWidget);
 
       final animatedOpacity = tester.widget<AnimatedOpacity>(find.byType(AnimatedOpacity));
       expect(animatedOpacity.opacity, 1.0);
@@ -96,7 +96,7 @@ void main() {
                           expenseSpots: const {7: 1559},
                           daysInMonth: 31,
                           month: DateTime(2026, 8, 1),
-                          currencySymbol: '\$',
+                          currencyCode: 'TWD',
                           constraints: constraints,
                           incomeColor: Colors.green,
                           expenseColor: Colors.red,

@@ -1,31 +1,90 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'package:equity_tracker/core/currency/currency_registry.dart';
+import 'package:equity_tracker/core/currency/money.dart';
+import 'package:equity_tracker/core/enums/sync_status.dart';
 import 'package:equity_tracker/core/enums/transaction_type.dart';
 import 'package:equity_tracker/core/providers/repository_providers.dart';
+import 'package:equity_tracker/features/notion_sync/controllers/notion_config_controller.dart';
+import 'package:equity_tracker/features/notion_sync/services/notion_sync_service.dart';
+import 'package:equity_tracker/features/settings/providers/settings_notifier.dart';
+import 'package:equity_tracker/features/transaction/data/transaction_model.dart';
+import 'package:equity_tracker/features/transaction/domain/calculate_currency_overview_usecase.dart';
+import 'package:equity_tracker/features/transaction/domain/calculate_daily_totals_usecase.dart';
 import 'package:equity_tracker/features/transaction/domain/frequent_suggestion.dart';
 import 'package:equity_tracker/features/transaction/domain/transaction_usecases.dart';
 
-import 'package:equity_tracker/features/transaction/data/transaction_model.dart';
-import 'package:equity_tracker/core/enums/sync_status.dart';
-import 'package:equity_tracker/features/notion_sync/controllers/notion_config_controller.dart';
-import 'package:flutter/foundation.dart';
-import 'package:equity_tracker/features/notion_sync/services/notion_sync_service.dart';
-
 // --- UseCase Providers ---
 
-final filterTransactionsUseCaseProvider = Provider<FilterTransactionsUseCase>((ref) {
+final filterTransactionsUseCaseProvider =
+    Provider<FilterTransactionsUseCase>((ref) {
   return FilterTransactionsUseCase();
 });
 
-final groupTransactionsByDateUseCaseProvider = Provider<GroupTransactionsByDateUseCase>((ref) {
+final groupTransactionsByDateUseCaseProvider =
+    Provider<GroupTransactionsByDateUseCase>((ref) {
   return GroupTransactionsByDateUseCase();
 });
 
-final calculateMonthlyTotalsUseCaseProvider = Provider<CalculateMonthlyTotalsUseCase>((ref) {
+final calculateMonthlyTotalsUseCaseProvider =
+    Provider<CalculateMonthlyTotalsUseCase>((ref) {
   return CalculateMonthlyTotalsUseCase();
 });
 
+final calculateCurrencyOverviewUseCaseProvider =
+    Provider<CalculateCurrencyOverviewUseCase>((ref) {
+  return const CalculateCurrencyOverviewUseCase();
+});
+
+final calculateDailyTotalsUseCaseProvider =
+    Provider<CalculateDailyTotalsUseCase>((ref) {
+  return const CalculateDailyTotalsUseCase();
+});
+
+// --- Selected Currency Scope (首頁與統計頁共用) ---
+
+class SelectedCurrencyNotifier extends Notifier<String> {
+  @override
+  String build() {
+    final settingsAsync = ref.watch(settingsNotifierProvider);
+    return settingsAsync.value?.primaryCurrencyCode ??
+        CurrencyRegistry.defaultPrimaryCode;
+  }
+
+  void select(String currencyCode) {
+    state = CurrencyRegistry.of(currencyCode).code;
+  }
+}
+
+final selectedCurrencyProvider =
+    NotifierProvider<SelectedCurrencyNotifier, String>(
+  SelectedCurrencyNotifier.new,
+);
+
+/// 供 Tag 列顯示的幣別清單：主幣別置頂 → 常用幣別 → 資料庫中實際存在紀錄的其他幣別。
+final activeCurrencyCodesProvider = FutureProvider<List<String>>((ref) async {
+  // 監聽交易清單異動，有新外幣寫入時即時刷新 Tag 列
+  ref.watch(transactionListProvider);
+  final settings = ref.watch(settingsNotifierProvider).value;
+  final primary =
+      settings?.primaryCurrencyCode ?? CurrencyRegistry.defaultPrimaryCode;
+  final enabled =
+      settings?.enabledCurrencyCodes ?? CurrencyRegistry.defaultEnabledCodes;
+  final dbCodes =
+      await ref.watch(transactionRepositoryProvider).getActiveCurrencyCodes();
+
+  final ordered = <String>[primary];
+  for (final code in enabled) {
+    if (!ordered.contains(code)) ordered.add(code);
+  }
+  final extra = dbCodes.where((c) => !ordered.contains(c)).toList()..sort();
+  ordered.addAll(extra);
+  return ordered;
+});
+
 // --- Filter State ---
+
 class TransactionFilter {
   final TransactionType? type;
   final List<String> categoryIds;
@@ -67,7 +126,8 @@ class TransactionFilterNotifier extends Notifier<TransactionFilter> {
   }
 }
 
-final transactionFilterProvider = NotifierProvider<TransactionFilterNotifier, TransactionFilter>(
+final transactionFilterProvider =
+    NotifierProvider<TransactionFilterNotifier, TransactionFilter>(
   TransactionFilterNotifier.new,
 );
 
@@ -85,12 +145,15 @@ final selectedMonthProvider = NotifierProvider<SelectedMonthNotifier, DateTime>(
 );
 
 // --- UI Notifier ---
+
 class TransactionList extends AsyncNotifier<List<TransactionModel>> {
   @override
   Future<List<TransactionModel>> build() async {
-    // Only fetch for the currently selected month
     final selectedMonth = ref.watch(selectedMonthProvider);
-    return await ref.read(transactionRepositoryProvider).getTransactionsByMonth(selectedMonth);
+    final selectedCurrency = ref.watch(selectedCurrencyProvider);
+    return await ref
+        .read(transactionRepositoryProvider)
+        .getTransactionsByMonth(selectedMonth, currencyCode: selectedCurrency);
   }
 
   Future<TransactionModel> addTransaction(TransactionModel transaction) async {
@@ -99,63 +162,52 @@ class TransactionList extends AsyncNotifier<List<TransactionModel>> {
     if (config.isEnabled) {
       toInsert = toInsert.copyWith(syncStatus: SyncStatus.pendingCreate);
     }
-    
-    // Optimistic update
-    if (state.hasValue) {
-      state = AsyncData([toInsert, ...state.value!]);
-    }
-    
+
     try {
       final repo = ref.read(transactionRepositoryProvider);
-      
-      // Wait for the repository to return the inserted transaction (with the DB-generated ID)
       final insertedId = await repo.insertTransaction(toInsert);
       final transactionWithId = toInsert.copyWith(id: insertedId);
 
       if (config.isEnabled) {
         ref.read(notionSyncServiceProvider).schedulePush();
       }
-      
-      // Quietly reload data for consistency, without invalidating the whole provider
-      final freshList = await repo.getTransactionsByMonth(ref.read(selectedMonthProvider));
+
+      final freshList = await repo.getTransactionsByMonth(
+        ref.read(selectedMonthProvider),
+        currencyCode: ref.read(selectedCurrencyProvider),
+      );
       state = AsyncData(freshList);
       return transactionWithId;
     } catch (e) {
       debugPrint('Add Transaction Error: $e');
-      rethrow; // Let the caller handle the error
+      rethrow;
     }
   }
 
   Future<void> updateTransaction(TransactionModel transaction) async {
     final config = ref.read(notionConfigControllerProvider);
     var toUpdate = transaction;
-    if (config.isEnabled && transaction.syncStatus != SyncStatus.pendingCreate) {
+    if (config.isEnabled &&
+        transaction.syncStatus != SyncStatus.pendingCreate) {
       toUpdate = toUpdate.copyWith(syncStatus: SyncStatus.pendingUpdate);
     }
 
     try {
-      // Optimistic update
-      if (state.hasValue) {
-        final currentList = state.value!;
-        final index = currentList.indexWhere((t) => t.id == transaction.id);
-        if (index != -1) {
-          final newList = List<TransactionModel>.from(currentList);
-          newList[index] = toUpdate;
-          state = AsyncData(newList);
-        }
-      }
-
       await ref.read(transactionRepositoryProvider).updateTransaction(
             toUpdate,
             isNotionSyncEnabled: config.isEnabled,
           );
-      
+
       if (config.isEnabled) {
         ref.read(notionSyncServiceProvider).schedulePush();
       }
-      
-      // Quietly reload data for consistency
-      final freshList = await ref.read(transactionRepositoryProvider).getTransactionsByMonth(ref.read(selectedMonthProvider));
+
+      final freshList = await ref
+          .read(transactionRepositoryProvider)
+          .getTransactionsByMonth(
+            ref.read(selectedMonthProvider),
+            currencyCode: ref.read(selectedCurrencyProvider),
+          );
       state = AsyncData(freshList);
     } catch (e) {
       debugPrint('Update Transaction Error: $e');
@@ -165,16 +217,13 @@ class TransactionList extends AsyncNotifier<List<TransactionModel>> {
 
   Future<void> deleteTransaction(int id, [String? notionId]) async {
     final config = ref.read(notionConfigControllerProvider);
-    
+
     try {
-      // Optimistic update
       if (state.hasValue) {
         final currentList = state.value!;
-        final newList = currentList.where((t) => t.id != id).toList();
-        state = AsyncData(newList);
+        state = AsyncData(currentList.where((t) => t.id != id).toList());
       }
 
-      // 統一透過 Repository 原子性刪除 SSOT（自動依 Notion 同步設定分流軟／硬刪除）
       await ref.read(transactionRepositoryProvider).batchDeleteTransactions(
             [id],
             isNotionSyncEnabled: config.isEnabled,
@@ -183,12 +232,16 @@ class TransactionList extends AsyncNotifier<List<TransactionModel>> {
       if (config.isEnabled && notionId != null && notionId.isNotEmpty) {
         ref.read(notionSyncServiceProvider).schedulePush();
       }
-      
-      // Quietly reload data for consistency
-      final freshList = await ref.read(transactionRepositoryProvider).getTransactionsByMonth(ref.read(selectedMonthProvider));
+
+      final freshList = await ref
+          .read(transactionRepositoryProvider)
+          .getTransactionsByMonth(
+            ref.read(selectedMonthProvider),
+            currencyCode: ref.read(selectedCurrencyProvider),
+          );
       state = AsyncData(freshList);
     } catch (e) {
-      debugPrint('Delete Transaction Error: \$e');
+      debugPrint('Delete Transaction Error: $e');
       rethrow;
     }
   }
@@ -198,23 +251,27 @@ class TransactionList extends AsyncNotifier<List<TransactionModel>> {
   }
 }
 
-final transactionListProvider = AsyncNotifierProvider<TransactionList, List<TransactionModel>>(
+final transactionListProvider =
+    AsyncNotifierProvider<TransactionList, List<TransactionModel>>(
   TransactionList.new,
 );
-    
-final transactionNotifierProvider = transactionListProvider; 
+
+final transactionNotifierProvider = transactionListProvider;
 
 // --- Derived Providers ---
 
-final filteredTransactionsProvider = Provider<AsyncValue<List<TransactionModel>>>((ref) {
+final filteredTransactionsProvider =
+    Provider<AsyncValue<List<TransactionModel>>>((ref) {
   final transactionsAsync = ref.watch(transactionListProvider);
   final filter = ref.watch(transactionFilterProvider);
   final selectedMonth = ref.watch(selectedMonthProvider);
+  final selectedCurrency = ref.watch(selectedCurrencyProvider);
   final useCase = ref.watch(filterTransactionsUseCaseProvider);
 
   return transactionsAsync.whenData((transactions) {
     return useCase.execute(
       transactions: transactions,
+      currencyCode: selectedCurrency,
       type: filter.type,
       categoryIds: filter.categoryIds,
       startDate: filter.startDate,
@@ -225,45 +282,33 @@ final filteredTransactionsProvider = Provider<AsyncValue<List<TransactionModel>>
   });
 });
 
-final monthlyTotalsProvider = Provider<AsyncValue<Map<TransactionType, int>>>((ref) {
+final monthlyTotalsProvider =
+    Provider<AsyncValue<Map<TransactionType, Money>>>((ref) {
   final filteredAsync = ref.watch(filteredTransactionsProvider);
+  final selectedCurrency = ref.watch(selectedCurrencyProvider);
   final useCase = ref.watch(calculateMonthlyTotalsUseCaseProvider);
 
   return filteredAsync.whenData((transactions) {
-    return useCase.execute(transactions);
+    return useCase.execute(
+      transactions: transactions,
+      currencyCode: selectedCurrency,
+    );
   });
 });
 
-final groupedTransactionsProvider = Provider<AsyncValue<Map<DateTime, List<TransactionModel>>>>((ref) {
+final groupedTransactionsProvider =
+    Provider<AsyncValue<Map<DateTime, List<TransactionModel>>>>((ref) {
   final filteredAsync = ref.watch(filteredTransactionsProvider);
   final useCase = ref.watch(groupTransactionsByDateUseCaseProvider);
-  
+
   return filteredAsync.whenData((transactions) {
     return useCase.execute(transactions);
-  });
-});
-
-final dailyTotalProvider = Provider.family<AsyncValue<int>, DateTime>((ref, date) {
-  final groupedAsync = ref.watch(groupedTransactionsProvider);
-  return groupedAsync.whenData((grouped) {
-    final transactions = grouped[date] ?? [];
-    int total = 0;
-    for (var tx in transactions) {
-      if (tx.type == TransactionType.income) {
-        total += tx.amount;
-      } else {
-        total -= tx.amount;
-      }
-    }
-    return total;
   });
 });
 
 final frequentSuggestionsProvider = FutureProvider.autoDispose
     .family<List<FrequentSuggestion>, SuggestionQuery>((ref, query) async {
-  // 150ms debounce 避免快速打字時重複查詢 SQLite
   await Future.delayed(const Duration(milliseconds: 150));
-
   final repo = ref.watch(transactionRepositoryProvider);
   return repo.searchFrequentSuggestions(query);
 });

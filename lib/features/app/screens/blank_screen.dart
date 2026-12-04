@@ -18,7 +18,7 @@ class BlankScreen extends StatelessWidget {
         backgroundColor: Colors.transparent,
         elevation: 0,
         leading: IconButton(
-          icon: Icon(
+          icon: FaIcon(
             FontAwesomeIcons.gear,
             color: isDark ? Colors.white70 : Colors.black54,
             size: 20,

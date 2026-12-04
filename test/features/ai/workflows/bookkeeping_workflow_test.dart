@@ -1,4 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:equity_tracker/core/currency/money.dart';
+import 'package:equity_tracker/core/enums/transaction_type.dart';
 import 'package:equity_tracker/features/ai/application/workflows/bookkeeping/bookkeeping_state.dart';
 import 'package:equity_tracker/features/ai/application/workflows/bookkeeping/bookkeeping_workflow.dart';
 import 'package:equity_tracker/features/ai/domain/entities/ai_category_ref.dart';
@@ -136,10 +138,15 @@ class _FakeLedgerGateway implements ILedgerGateway {
               id: 100 + e.key,
               title: e.value.store ?? e.value.item ?? '',
               note: e.value.item,
-              amount: e.value.price ?? 0,
+              money: Money(
+                minorUnits: (e.value.price ?? 0).toInt(),
+                currencyCode: e.value.currency ?? 'TWD',
+              ),
               categoryId: e.value.categoryId ?? 'other',
               date: DateTime(2026, 11, 28),
-              isExpense: e.value.isExpense,
+              type: e.value.isExpense
+                  ? TransactionType.expense
+                  : TransactionType.income,
             ))
         .toList();
   }

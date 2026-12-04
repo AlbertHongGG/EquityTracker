@@ -1,10 +1,9 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:go_router/go_router.dart';
 import 'package:equity_tracker/core/widgets/glass_container.dart';
-import 'package:equity_tracker/core/widgets/scale_button.dart';
 import 'package:equity_tracker/features/ai/presentation/screens/ai_input_bottom_sheet.dart';
+import 'package:equity_tracker/features/app/widgets/center_action_dial_button.dart';
 
 class CustomBottomNavBar extends StatelessWidget {
   final int selectedIndex;
@@ -31,50 +30,14 @@ class CustomBottomNavBar extends StatelessWidget {
             children: [
               _buildNavItem(context, 0, FontAwesomeIcons.wallet, 'Wallet'),
               _buildNavItem(context, 1, FontAwesomeIcons.chartPie, 'Analysis'),
-              _buildCenterAddButton(context),
+              CenterActionDialButton(
+                onActivate: (mode) => context.push(mode.routePath),
+                onLongPress: () => showAiInputBottomSheet(context),
+              ),
               _buildNavItem(context, 2, FontAwesomeIcons.repeat, 'Recurring'),
               _buildNavItem(context, 3, FontAwesomeIcons.gear, 'Settings'),
             ],
           ),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildCenterAddButton(BuildContext context) {
-    return ScaleButton(
-      scale: 0.92,
-      onTap: () => context.push('/add-transaction'),
-      onLongPress: () {
-        HapticFeedback.mediumImpact();
-        showAiInputBottomSheet(context);
-      },
-      child: Container(
-        height: 50,
-        width: 50,
-        alignment: Alignment.center,
-        decoration: BoxDecoration(
-          shape: BoxShape.circle,
-          gradient: LinearGradient(
-            colors: [
-              Theme.of(context).primaryColor,
-              Theme.of(context).primaryColor.withValues(alpha: 0.8),
-            ],
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-          ),
-          boxShadow: [
-            BoxShadow(
-              color: Theme.of(context).primaryColor.withValues(alpha: 0.4),
-              blurRadius: 10,
-              offset: const Offset(0, 4),
-            ),
-          ],
-        ),
-        child: const FaIcon(
-          FontAwesomeIcons.plus,
-          color: Colors.white,
-          size: 20,
         ),
       ),
     );

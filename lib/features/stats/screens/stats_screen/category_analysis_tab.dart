@@ -1,19 +1,20 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:equity_tracker/features/transaction/providers/transaction_notifier.dart' as equity_tracker_transaction_notifier;
-import 'package:equity_tracker/features/stats/screens/stats_screen/category_pie_chart.dart';
-import 'package:equity_tracker/features/stats/screens/stats_screen/category_legend.dart';
-import 'package:equity_tracker/features/stats/screens/stats_screen/category_progress_item.dart';
-import 'package:equity_tracker/features/stats/screens/stats_screen/category_details_modal.dart';
-import 'package:equity_tracker/features/stats/providers/category_analysis_provider.dart';
-import 'package:equity_tracker/features/settings/providers/settings_notifier.dart';
+import 'package:equity_tracker/core/currency/money.dart';
 import 'package:equity_tracker/core/enums/transaction_type.dart';
+import 'package:equity_tracker/features/stats/providers/category_analysis_provider.dart';
+import 'package:equity_tracker/features/stats/screens/stats_screen/category_details_modal.dart';
+import 'package:equity_tracker/features/stats/screens/stats_screen/category_legend.dart';
+import 'package:equity_tracker/features/stats/screens/stats_screen/category_pie_chart.dart';
+import 'package:equity_tracker/features/stats/screens/stats_screen/category_progress_item.dart';
+import 'package:equity_tracker/features/transaction/providers/transaction_notifier.dart';
 
 class CategoryAnalysisTab extends ConsumerStatefulWidget {
   const CategoryAnalysisTab({super.key});
 
   @override
-  ConsumerState<CategoryAnalysisTab> createState() => _CategoryAnalysisTabState();
+  ConsumerState<CategoryAnalysisTab> createState() =>
+      _CategoryAnalysisTabState();
 }
 
 class _CategoryAnalysisTabState extends ConsumerState<CategoryAnalysisTab> {
@@ -36,7 +37,6 @@ class _CategoryAnalysisTabState extends ConsumerState<CategoryAnalysisTab> {
     final currentType = ref.watch(categoryAnalysisTypeProvider);
     final targetPage = currentType == TransactionType.expense ? 0 : 1;
 
-    // Sync PageController when provider type changes
     if (_pageController.hasClients) {
       if ((_pageController.page ?? 0).round() != targetPage) {
         _pageController.animateToPage(
@@ -53,15 +53,17 @@ class _CategoryAnalysisTabState extends ConsumerState<CategoryAnalysisTab> {
 
     return Column(
       children: [
-        // 1. Swipeable Chart Area (Fixed at Top)
         SizedBox(
-          height: 320, // Increased to accommodate the legend
+          height: 320,
           child: PageView(
             controller: _pageController,
             onPageChanged: (index) {
-              final newType = index == 0 ? TransactionType.expense : TransactionType.income;
+              final newType =
+                  index == 0 ? TransactionType.expense : TransactionType.income;
               if (currentType != newType) {
-                ref.read(categoryAnalysisTypeProvider.notifier).updateType(newType);
+                ref
+                    .read(categoryAnalysisTypeProvider.notifier)
+                    .updateType(newType);
               }
             },
             children: [
@@ -70,34 +72,32 @@ class _CategoryAnalysisTabState extends ConsumerState<CategoryAnalysisTab> {
             ],
           ),
         ),
-        
-        // 2. Swipe Indicator & Title
         Padding(
           padding: const EdgeInsets.symmetric(vertical: 8.0),
           child: Column(
             children: [
-              // Title removed (now inside PieChart)
               const SizedBox(height: 8),
-              // Page Dots Indicator
               Row(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
                   Container(
-                    width: 6, height: 6,
+                    width: 6,
+                    height: 6,
                     decoration: BoxDecoration(
                       shape: BoxShape.circle,
-                      color: currentType == TransactionType.expense 
-                          ? (isDark ? Colors.white : Colors.black87) 
+                      color: currentType == TransactionType.expense
+                          ? (isDark ? Colors.white : Colors.black87)
                           : (isDark ? Colors.white24 : Colors.black12),
                     ),
                   ),
                   const SizedBox(width: 6),
                   Container(
-                    width: 6, height: 6,
+                    width: 6,
+                    height: 6,
                     decoration: BoxDecoration(
                       shape: BoxShape.circle,
-                      color: currentType == TransactionType.income 
-                          ? (isDark ? Colors.white : Colors.black87) 
+                      color: currentType == TransactionType.income
+                          ? (isDark ? Colors.white : Colors.black87)
                           : (isDark ? Colors.white24 : Colors.black12),
                     ),
                   ),
@@ -106,18 +106,15 @@ class _CategoryAnalysisTabState extends ConsumerState<CategoryAnalysisTab> {
             ],
           ),
         ),
-        
         const SizedBox(height: 8),
-        
-        // 3. Animated List Area (Takes remaining space)
         Expanded(
           child: AnimatedSwitcher(
             duration: const Duration(milliseconds: 300),
             switchInCurve: Curves.easeOutCubic,
             switchOutCurve: Curves.easeInCubic,
             child: _CategoryAnalysisList(
-              key: ValueKey(currentType), 
-              type: currentType
+              key: ValueKey(currentType),
+              type: currentType,
             ),
           ),
         ),
@@ -127,12 +124,14 @@ class _CategoryAnalysisTabState extends ConsumerState<CategoryAnalysisTab> {
 
   Widget _buildChart(TransactionType type, WidgetRef ref) {
     final statsAsync = ref.watch(categoryStatsProvider(type));
-    final settingsAsync = ref.watch(settingsNotifierProvider);
-    final currencySymbol = settingsAsync.value?.currencySymbol ?? '\$';
+    final selectedCurrency = ref.watch(selectedCurrencyProvider);
 
     return statsAsync.when(
       data: (stats) {
-        final totalAmount = stats.fold<int>(0, (sum, stat) => sum + stat.totalAmount);
+        final totalMoney = stats.fold<Money>(
+          Money.zero(selectedCurrency),
+          (sum, stat) => sum + stat.totalMoney,
+        );
         return Column(
           children: [
             Expanded(
@@ -140,15 +139,15 @@ class _CategoryAnalysisTabState extends ConsumerState<CategoryAnalysisTab> {
                 padding: const EdgeInsets.fromLTRB(20, 20, 20, 0),
                 child: CategoryPieChart(
                   stats: stats,
-                  totalAmount: totalAmount,
-                  currencySymbol: currencySymbol,
+                  totalMoney: totalMoney,
                   type: type,
                 ),
               ),
             ),
             if (stats.isNotEmpty)
               Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 20.0, vertical: 8.0),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 20.0, vertical: 8.0),
                 child: CategoryLegend(stats: stats),
               ),
           ],
@@ -168,10 +167,8 @@ class _CategoryAnalysisList extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final statsAsync = ref.watch(categoryStatsProvider(type));
-    final transactionsAsync = ref.watch(equity_tracker_transaction_notifier.filteredTransactionsProvider);
+    final transactionsAsync = ref.watch(filteredTransactionsProvider);
     final transactions = transactionsAsync.value ?? [];
-    final settingsAsync = ref.watch(settingsNotifierProvider);
-    final currencySymbol = settingsAsync.value?.currencySymbol ?? '\$';
 
     return statsAsync.when(
       data: (stats) {
@@ -186,14 +183,13 @@ class _CategoryAnalysisList extends ConsumerWidget {
             final stat = stats[index];
             final item = CategoryProgressItem(
               category: stat.category,
-              amount: stat.totalAmount,
+              totalMoney: stat.totalMoney,
               percent: stat.percentage,
-              currencySymbol: currencySymbol,
               onTap: () {
                 CategoryDetailsModal.show(context, stat.category, transactions);
               },
             );
-            
+
             return StaggeredEntryItem(
               index: index,
               child: item,
@@ -207,14 +203,15 @@ class _CategoryAnalysisList extends ConsumerWidget {
   }
 }
 
-// ============================================================================
-// STAGGERED ENTRY ANIMATION WRAPPER
-// ============================================================================
 class StaggeredEntryItem extends StatefulWidget {
   final Widget child;
   final int index;
 
-  const StaggeredEntryItem({super.key, required this.child, required this.index});
+  const StaggeredEntryItem({
+    super.key,
+    required this.child,
+    required this.index,
+  });
 
   @override
   State<StaggeredEntryItem> createState() => _StaggeredEntryItemState();
@@ -226,7 +223,6 @@ class _StaggeredEntryItemState extends State<StaggeredEntryItem> {
   @override
   void initState() {
     super.initState();
-    // Stagger delay: 50ms per index
     Future.delayed(Duration(milliseconds: widget.index * 50), () {
       if (mounted) {
         setState(() {
@@ -239,7 +235,7 @@ class _StaggeredEntryItemState extends State<StaggeredEntryItem> {
   @override
   Widget build(BuildContext context) {
     return AnimatedSlide(
-      offset: _isVisible ? Offset.zero : const Offset(0, 0.2), // Slide up slightly
+      offset: _isVisible ? Offset.zero : const Offset(0, 0.2),
       duration: const Duration(milliseconds: 500),
       curve: Curves.easeOutCubic,
       child: AnimatedOpacity(
@@ -251,4 +247,3 @@ class _StaggeredEntryItemState extends State<StaggeredEntryItem> {
     );
   }
 }
-

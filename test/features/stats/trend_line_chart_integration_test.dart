@@ -1,4 +1,3 @@
-import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:equity_tracker/features/stats/screens/stats_screen/trend_line_chart.dart';
@@ -25,7 +24,7 @@ void main() {
                         daysInMonth: 31,
                         month: DateTime(2026, 8, 1),
                         selectedDay: selectedDay,
-                        currencySymbol: '\$',
+                        currencyCode: 'TWD',
                         onDateSelected: (day) {
                           // 模擬 MonthlyTrendTab 的行內閉包與 setState
                           setState(() {
@@ -60,7 +59,7 @@ void main() {
 
       // 核心驗證：即便父層 rebuild，Tooltip 必須持續顯示！
       expect(find.text('Aug 7'), findsOneWidget);
-      expect(find.text('\$1,559'), findsOneWidget);
+      expect(find.text('NT\$1,559'), findsOneWidget);
       final animatedOpacity = tester.widget<AnimatedOpacity>(
         find.descendant(of: find.byType(TrendChartTooltip), matching: find.byType(AnimatedOpacity)),
       );

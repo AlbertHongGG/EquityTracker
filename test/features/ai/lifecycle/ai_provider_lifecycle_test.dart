@@ -128,6 +128,6 @@ void main() {
 
     // 斷言：成功建立交易
     expect(fakeTxRepo.added.length, 1);
-    expect(fakeTxRepo.added.first.amount, 100);
+    expect(fakeTxRepo.added.first.money.minorUnits, 100);
   });
 }

@@ -2,16 +2,17 @@ import 'dart:ui';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
-import 'package:equity_tracker/core/utils/currency_formatter.dart';
+import 'package:equity_tracker/core/currency/currency_formatter.dart';
+import 'package:equity_tracker/core/currency/money.dart';
 import 'package:equity_tracker/core/widgets/animated_odometer.dart';
 
 class PremiumHeaderDelegate extends SliverPersistentHeaderDelegate {
-  final int totalBalance;
-  final int totalIncome;
-  final int totalExpense;
-  final int monthlyBalance;
-  final int monthlyIncome;
-  final int monthlyExpense;
+  final Money totalBalance;
+  final Money totalIncome;
+  final Money totalExpense;
+  final Money monthlyBalance;
+  final Money monthlyIncome;
+  final Money monthlyExpense;
   final double topPadding;
   final DateTime selectedDate;
   final bool isMonthlyView;
@@ -20,7 +21,6 @@ class PremiumHeaderDelegate extends SliverPersistentHeaderDelegate {
   final VoidCallback onNextMonth;
   final VoidCallback? onDateTap;
   final bool isPrivacyMode;
-  final String currencySymbol;
 
   PremiumHeaderDelegate({
     required this.totalBalance,
@@ -37,7 +37,6 @@ class PremiumHeaderDelegate extends SliverPersistentHeaderDelegate {
     required this.onNextMonth,
     this.onDateTap,
     this.isPrivacyMode = false,
-    required this.currencySymbol,
   });
 
   @override
@@ -68,9 +67,10 @@ class PremiumHeaderDelegate extends SliverPersistentHeaderDelegate {
         oldDelegate.selectedDate != selectedDate ||
         oldDelegate.topPadding != topPadding ||
         oldDelegate.totalIncome != totalIncome ||
+        oldDelegate.totalExpense != totalExpense ||
         oldDelegate.monthlyIncome != monthlyIncome ||
-        oldDelegate.isPrivacyMode != isPrivacyMode ||
-        oldDelegate.currencySymbol != currencySymbol;
+        oldDelegate.monthlyExpense != monthlyExpense ||
+        oldDelegate.isPrivacyMode != isPrivacyMode;
   }
 }
 
@@ -102,21 +102,21 @@ class _PremiumHeaderContentState extends State<_PremiumHeaderContent> {
     }
   }
 
-  String _formatCurrency(int amount) {
+  String _formatMoney(Money money) {
     if (widget.delegate.isPrivacyMode && !_isRevealed) {
       return '****';
     }
-    return CurrencyFormatter.format(amount, widget.delegate.currencySymbol);
+    return CurrencyFormatter.format(money);
   }
 
   @override
   Widget build(BuildContext context) {
     final delegate = widget.delegate;
 
-    // 0.0 -> Expanded, 1.0 -> Collapsed
-    final progress = (widget.shrinkOffset / (widget.maxExtent - widget.minExtent)).clamp(0.0, 1.0);
+    final progress =
+        (widget.shrinkOffset / (widget.maxExtent - widget.minExtent))
+            .clamp(0.0, 1.0);
 
-    // EXACT BASELINE MORPHING LOGIC:
     final double topMargin = lerpDouble(8.0, 0, progress)!;
     final double sideMargin = lerpDouble(16, 0, progress)!;
     final double bottomMargin = lerpDouble(12, 0, progress)!;
@@ -125,23 +125,24 @@ class _PremiumHeaderContentState extends State<_PremiumHeaderContent> {
     final double expandedOpacity = (1.0 - (progress * 4.0)).clamp(0.0, 1.0);
     final double collapsedOpacity = ((progress - 0.7) * 3.3).clamp(0.0, 1.0);
 
-    final isCollapsed = progress > 0.5;
     final isDarkTheme = Theme.of(context).brightness == Brightness.dark;
-    
-    final overlayStyle = isDarkTheme
-        ? SystemUiOverlayStyle.light
-        : (isCollapsed ? SystemUiOverlayStyle.dark : SystemUiOverlayStyle.dark);
+    final overlayStyle =
+        isDarkTheme ? SystemUiOverlayStyle.light : SystemUiOverlayStyle.dark;
 
-    final int currentBalance = delegate.isMonthlyView ? delegate.monthlyBalance : delegate.totalBalance;
-    final int currentIncome = delegate.isMonthlyView ? delegate.monthlyIncome : delegate.totalIncome;
-    final int currentExpense = delegate.isMonthlyView ? delegate.monthlyExpense : delegate.totalExpense;
-    final String labelTitle = delegate.isMonthlyView ? 'Monthly Balance' : 'Total Balance';
+    final currentBalance =
+        delegate.isMonthlyView ? delegate.monthlyBalance : delegate.totalBalance;
+    final currentIncome =
+        delegate.isMonthlyView ? delegate.monthlyIncome : delegate.totalIncome;
+    final currentExpense =
+        delegate.isMonthlyView ? delegate.monthlyExpense : delegate.totalExpense;
+    final String labelTitle =
+        delegate.isMonthlyView ? 'Monthly Balance' : 'Total Balance';
 
-    final cardColor = isDarkTheme 
-        ? const Color(0xFF1E1E1E).withValues(alpha: 0.75) 
+    final cardColor = isDarkTheme
+        ? const Color(0xFF1E1E1E).withValues(alpha: 0.75)
         : Colors.white.withValues(alpha: 0.85);
-    final shadowColor = isDarkTheme 
-        ? Colors.black.withValues(alpha: 0.4) 
+    final shadowColor = isDarkTheme
+        ? Colors.black.withValues(alpha: 0.4)
         : const Color(0xFFE2E8F0);
     final textColor = isDarkTheme ? Colors.white : const Color(0xFF1A1A1A);
     final subTextColor = isDarkTheme ? Colors.white54 : const Color(0xFF6B7280);
@@ -153,13 +154,17 @@ class _PremiumHeaderContentState extends State<_PremiumHeaderContent> {
         child: Stack(
           fit: StackFit.expand,
           children: [
-            // === 1. THE MORPHING BACKGROUND (Baseline implementation) ===
             Positioned.fill(
               child: Padding(
-                padding: EdgeInsets.fromLTRB(sideMargin, topMargin, sideMargin, bottomMargin),
+                padding: EdgeInsets.fromLTRB(
+                  sideMargin,
+                  topMargin,
+                  sideMargin,
+                  bottomMargin,
+                ),
                 child: Container(
                   decoration: BoxDecoration(
-                    color: Theme.of(context).scaffoldBackgroundColor, // Blocks shadow bleed-through
+                    color: Theme.of(context).scaffoldBackgroundColor,
                     borderRadius: BorderRadius.circular(radius),
                     boxShadow: [
                       BoxShadow(
@@ -172,7 +177,8 @@ class _PremiumHeaderContentState extends State<_PremiumHeaderContent> {
                   foregroundDecoration: BoxDecoration(
                     borderRadius: BorderRadius.circular(radius),
                     border: Border.all(
-                      color: Colors.white.withValues(alpha: isDarkTheme ? 0.1 : 0.4),
+                      color: Colors.white
+                          .withValues(alpha: isDarkTheme ? 0.1 : 0.4),
                       width: lerpDouble(1.0, 0.0, progress)!,
                     ),
                   ),
@@ -181,15 +187,10 @@ class _PremiumHeaderContentState extends State<_PremiumHeaderContent> {
                     child: BackdropFilter(
                       filter: ImageFilter.blur(sigmaX: 16, sigmaY: 16),
                       child: Container(
-                        decoration: BoxDecoration(
-                          color: cardColor,
-                        ),
+                        decoration: BoxDecoration(color: cardColor),
                         child: Stack(
                           fit: StackFit.expand,
                           children: [
-                            // Removed PremiumAuraBg completely for a pristine, clean look
-                            
-                            // === 2. EXPANDED CONTENT ===
                             if (expandedOpacity > 0)
                               Positioned.fill(
                                 child: Opacity(
@@ -200,100 +201,139 @@ class _PremiumHeaderContentState extends State<_PremiumHeaderContent> {
                                     child: GestureDetector(
                                       onTap: _toggleReveal,
                                       onHorizontalDragEnd: (details) {
-                                        if (details.primaryVelocity != null && details.primaryVelocity!.abs() > 300) {
+                                        if (details.primaryVelocity != null &&
+                                            details.primaryVelocity!.abs() >
+                                                300) {
                                           delegate.onToggleView();
                                         }
                                       },
                                       behavior: HitTestBehavior.opaque,
-                                        child: Padding(
-                                          padding: const EdgeInsets.symmetric(horizontal: 24),
-                                          child: Row(
-                                            crossAxisAlignment: CrossAxisAlignment.center,
-                                            children: [
-                                              // Left: Balance (Deterministic Fixed-Height Layout to prevent jitter)
-                                              Expanded(
-                                                flex: 12,
-                                                child: Column(
-                                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                                  mainAxisAlignment: MainAxisAlignment.center,
-                                                  children: [
-                                                    SizedBox(
-                                                      height: 20,
-                                                      child: Align(
-                                                        alignment: Alignment.centerLeft,
-                                                        child: AnimatedSwitcher(
-                                                          duration: const Duration(milliseconds: 300),
-                                                          child: Text(
-                                                            labelTitle,
-                                                            key: ValueKey(labelTitle),
-                                                            style: TextStyle(
-                                                              fontSize: 14,
-                                                              fontWeight: FontWeight.w600,
-                                                              color: subTextColor,
-                                                              height: 1.2,
-                                                            ),
-                                                          ),
-                                                        ),
-                                                      ),
-                                                    ),
-                                                    const SizedBox(height: 6),
-                                                    SizedBox(
-                                                      height: 48,
-                                                      child: Align(
-                                                        alignment: Alignment.centerLeft,
-                                                        child: FittedBox(
-                                                          fit: BoxFit.scaleDown,
-                                                          alignment: Alignment.centerLeft,
-                                                          child: AnimatedOdometer(
-                                                            formattedValue: _formatCurrency(currentBalance),
-                                                            duration: const Duration(milliseconds: 600),
-                                                            style: TextStyle(
-                                                              fontSize: 38,
-                                                              fontWeight: FontWeight.w800,
-                                                              color: textColor,
-                                                              fontFamily: 'Outfit',
-                                                              letterSpacing: -1.0,
-                                                            ),
-                                                          ),
-                                                        ),
-                                                      ),
-                                                    ),
-                                                  ],
-                                                ),
-                                              ),
-                                              const SizedBox(width: 12),
-                                              // Right: Income/Expense
-                                              Expanded(
-                                                flex: 9,
-                                                child: Column(
-                                                  mainAxisAlignment: MainAxisAlignment.center,
-                                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                                  children: [
-                                                    _buildDataRow(
-                                                      label: 'Income',
-                                                      amount: _formatCurrency(currentIncome),
-                                                      iconColor: const Color(0xFF10B981), 
-                                                      bgColor: const Color(0xFF10B981).withValues(alpha: 0.15),
-                                                      icon: Icons.arrow_downward_rounded,
-                                                      textColor: textColor,
-                                                      subTextColor: subTextColor,
-                                                    ),
-                                                    const SizedBox(height: 12),
-                                                    _buildDataRow(
-                                                      label: 'Expense',
-                                                      amount: _formatCurrency(currentExpense),
-                                                      iconColor: const Color(0xFFF43F5E),
-                                                      bgColor: const Color(0xFFF43F5E).withValues(alpha: 0.15),
-                                                      icon: Icons.arrow_upward_rounded,
-                                                      textColor: textColor,
-                                                      subTextColor: subTextColor,
-                                                    ),
-                                                  ],
-                                                ),
-                                              ),
-                                            ],
-                                          ),
+                                      child: Padding(
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: 24,
                                         ),
+                                        child: Row(
+                                          crossAxisAlignment:
+                                              CrossAxisAlignment.center,
+                                          children: [
+                                            Expanded(
+                                              flex: 12,
+                                              child: Column(
+                                                crossAxisAlignment:
+                                                    CrossAxisAlignment.start,
+                                                mainAxisAlignment:
+                                                    MainAxisAlignment.center,
+                                                children: [
+                                                  SizedBox(
+                                                    height: 20,
+                                                    child: Align(
+                                                      alignment:
+                                                          Alignment.centerLeft,
+                                                      child: AnimatedSwitcher(
+                                                        duration:
+                                                            const Duration(
+                                                          milliseconds: 300,
+                                                        ),
+                                                        child: Text(
+                                                          labelTitle,
+                                                          key: ValueKey(
+                                                            labelTitle,
+                                                          ),
+                                                          style: TextStyle(
+                                                            fontSize: 14,
+                                                            fontWeight:
+                                                                FontWeight.w600,
+                                                            color: subTextColor,
+                                                            height: 1.2,
+                                                          ),
+                                                        ),
+                                                      ),
+                                                    ),
+                                                  ),
+                                                  const SizedBox(height: 6),
+                                                  SizedBox(
+                                                    height: 48,
+                                                    child: Align(
+                                                      alignment:
+                                                          Alignment.centerLeft,
+                                                      child: FittedBox(
+                                                        fit: BoxFit.scaleDown,
+                                                        alignment:
+                                                            Alignment.centerLeft,
+                                                        child: AnimatedOdometer(
+                                                          formattedValue:
+                                                              _formatMoney(
+                                                            currentBalance,
+                                                          ),
+                                                          duration:
+                                                              const Duration(
+                                                            milliseconds: 600,
+                                                          ),
+                                                          style: TextStyle(
+                                                            fontSize: 38,
+                                                            fontWeight:
+                                                                FontWeight.w800,
+                                                            color: textColor,
+                                                            fontFamily: 'Outfit',
+                                                            letterSpacing: -1.0,
+                                                          ),
+                                                        ),
+                                                      ),
+                                                    ),
+                                                  ),
+                                                ],
+                                              ),
+                                            ),
+                                            const SizedBox(width: 12),
+                                            Expanded(
+                                              flex: 9,
+                                              child: Column(
+                                                mainAxisAlignment:
+                                                    MainAxisAlignment.center,
+                                                crossAxisAlignment:
+                                                    CrossAxisAlignment.start,
+                                                children: [
+                                                  _buildDataRow(
+                                                    label: 'Income',
+                                                    amount: _formatMoney(
+                                                      currentIncome,
+                                                    ),
+                                                    iconColor:
+                                                        const Color(0xFF10B981),
+                                                    bgColor:
+                                                        const Color(0xFF10B981)
+                                                            .withValues(
+                                                      alpha: 0.15,
+                                                    ),
+                                                    icon: Icons
+                                                        .arrow_downward_rounded,
+                                                    textColor: textColor,
+                                                    subTextColor: subTextColor,
+                                                  ),
+                                                  const SizedBox(height: 12),
+                                                  _buildDataRow(
+                                                    label: 'Expense',
+                                                    amount: _formatMoney(
+                                                      currentExpense,
+                                                    ),
+                                                    iconColor:
+                                                        const Color(0xFFF43F5E),
+                                                    bgColor:
+                                                        const Color(0xFFF43F5E)
+                                                            .withValues(
+                                                      alpha: 0.15,
+                                                    ),
+                                                    icon: Icons
+                                                        .arrow_upward_rounded,
+                                                    textColor: textColor,
+                                                    subTextColor: subTextColor,
+                                                  ),
+                                                ],
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                      ),
                                     ),
                                   ),
                                 ),
@@ -306,8 +346,6 @@ class _PremiumHeaderContentState extends State<_PremiumHeaderContent> {
                 ),
               ),
             ),
-
-            // === 3. COLLAPSED CONTENT (Pinned to Top) ===
             if (collapsedOpacity > 0)
               Positioned(
                 top: delegate.topPadding,
@@ -322,7 +360,6 @@ class _PremiumHeaderContentState extends State<_PremiumHeaderContent> {
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       crossAxisAlignment: CrossAxisAlignment.center,
                       children: [
-                        // Left: Compact Month Selector
                         Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
@@ -331,14 +368,22 @@ class _PremiumHeaderContentState extends State<_PremiumHeaderContent> {
                               iconSize: 22,
                               padding: EdgeInsets.zero,
                               constraints: const BoxConstraints(),
-                              icon: Icon(Icons.chevron_left, color: textColor.withValues(alpha: 0.8)),
+                              icon: Icon(
+                                Icons.chevron_left,
+                                color: textColor.withValues(alpha: 0.8),
+                              ),
                             ),
                             const SizedBox(width: 4),
                             GestureDetector(
                               onTap: delegate.onDateTap,
                               child: Text(
-                                DateFormat('yyyy/MM').format(delegate.selectedDate),
-                                style: TextStyle(color: textColor, fontWeight: FontWeight.w700, fontSize: 16),
+                                DateFormat('yyyy/MM')
+                                    .format(delegate.selectedDate),
+                                style: TextStyle(
+                                  color: textColor,
+                                  fontWeight: FontWeight.w700,
+                                  fontSize: 16,
+                                ),
                               ),
                             ),
                             const SizedBox(width: 4),
@@ -347,17 +392,19 @@ class _PremiumHeaderContentState extends State<_PremiumHeaderContent> {
                               iconSize: 22,
                               padding: EdgeInsets.zero,
                               constraints: const BoxConstraints(),
-                              icon: Icon(Icons.chevron_right, color: textColor.withValues(alpha: 0.8)),
+                              icon: Icon(
+                                Icons.chevron_right,
+                                color: textColor.withValues(alpha: 0.8),
+                              ),
                             ),
                           ],
                         ),
-                        
-                        // Right: Compact Animated Stats
                         Expanded(
                           child: GestureDetector(
                             onTap: _toggleReveal,
                             onHorizontalDragEnd: (details) {
-                              if (details.primaryVelocity != null && details.primaryVelocity!.abs() > 300) {
+                              if (details.primaryVelocity != null &&
+                                  details.primaryVelocity!.abs() > 300) {
                                 delegate.onToggleView();
                               }
                             },
@@ -369,9 +416,16 @@ class _PremiumHeaderContentState extends State<_PremiumHeaderContent> {
                                   fit: BoxFit.scaleDown,
                                   alignment: Alignment.centerRight,
                                   child: AnimatedOdometer(
-                                    formattedValue: _formatCurrency(currentBalance),
-                                    duration: const Duration(milliseconds: 600),
-                                    style: TextStyle(color: textColor, fontWeight: FontWeight.w800, fontSize: 15, fontFamily: 'Outfit'),
+                                    formattedValue:
+                                        _formatMoney(currentBalance),
+                                    duration:
+                                        const Duration(milliseconds: 600),
+                                    style: TextStyle(
+                                      color: textColor,
+                                      fontWeight: FontWeight.w800,
+                                      fontSize: 15,
+                                      fontFamily: 'Outfit',
+                                    ),
                                   ),
                                 ),
                                 FittedBox(
@@ -380,20 +434,40 @@ class _PremiumHeaderContentState extends State<_PremiumHeaderContent> {
                                   child: Row(
                                     mainAxisSize: MainAxisSize.min,
                                     children: [
-                                      Icon(Icons.arrow_downward_rounded, color: const Color(0xFF10B981), size: 10),
+                                      const Icon(
+                                        Icons.arrow_downward_rounded,
+                                        color: Color(0xFF10B981),
+                                        size: 10,
+                                      ),
                                       const SizedBox(width: 2),
                                       AnimatedOdometer(
-                                        formattedValue: _formatCurrency(currentIncome), 
-                                        duration: const Duration(milliseconds: 600),
-                                        style: TextStyle(color: textColor.withValues(alpha: 0.7), fontSize: 10)
+                                        formattedValue:
+                                            _formatMoney(currentIncome),
+                                        duration:
+                                            const Duration(milliseconds: 600),
+                                        style: TextStyle(
+                                          color:
+                                              textColor.withValues(alpha: 0.7),
+                                          fontSize: 10,
+                                        ),
                                       ),
                                       const SizedBox(width: 8),
-                                      Icon(Icons.arrow_upward_rounded, color: const Color(0xFFF43F5E), size: 10),
+                                      const Icon(
+                                        Icons.arrow_upward_rounded,
+                                        color: Color(0xFFF43F5E),
+                                        size: 10,
+                                      ),
                                       const SizedBox(width: 2),
                                       AnimatedOdometer(
-                                        formattedValue: _formatCurrency(currentExpense), 
-                                        duration: const Duration(milliseconds: 600),
-                                        style: TextStyle(color: textColor.withValues(alpha: 0.7), fontSize: 10)
+                                        formattedValue:
+                                            _formatMoney(currentExpense),
+                                        duration:
+                                            const Duration(milliseconds: 600),
+                                        style: TextStyle(
+                                          color:
+                                              textColor.withValues(alpha: 0.7),
+                                          fontSize: 10,
+                                        ),
                                       ),
                                     ],
                                   ),

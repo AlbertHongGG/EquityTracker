@@ -1,12 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:equity_tracker/core/widgets/search_dialog.dart';
-import 'package:equity_tracker/features/transaction/providers/transaction_notifier.dart';
-import 'package:equity_tracker/features/transaction/controllers/transaction_list_controller.dart';
-import 'package:equity_tracker/features/settings/providers/settings_notifier.dart';
-import 'package:equity_tracker/features/transaction/widgets/premium_dashboard_header/premium_header_delegate.dart';
+import 'package:equity_tracker/core/currency/currency_registry.dart';
+import 'package:equity_tracker/core/widgets/currency_tag_bar.dart';
 import 'package:equity_tracker/core/widgets/month_selector_title.dart';
 import 'package:equity_tracker/core/widgets/pickers/date_time_wheel_picker.dart';
+import 'package:equity_tracker/core/widgets/search_dialog.dart';
+import 'package:equity_tracker/features/settings/providers/settings_notifier.dart';
+import 'package:equity_tracker/features/transaction/controllers/transaction_list_controller.dart';
+import 'package:equity_tracker/features/transaction/providers/transaction_notifier.dart';
+import 'package:equity_tracker/features/transaction/widgets/premium_dashboard_header/premium_header_delegate.dart';
 import 'package:equity_tracker/features/transaction/widgets/transaction_list_screen/daily_transaction_card.dart';
 import 'package:equity_tracker/features/transaction/widgets/transaction_list_screen/transaction_empty_state.dart';
 
@@ -24,20 +26,27 @@ class _TransactionListScreenState extends ConsumerState<TransactionListScreen> {
   @override
   Widget build(BuildContext context) {
     final selectedMonth = ref.watch(selectedMonthProvider);
+    final selectedCurrency = ref.watch(selectedCurrencyProvider);
+    final activeCurrenciesAsync = ref.watch(activeCurrencyCodesProvider);
     final currentFilter = ref.watch(transactionFilterProvider);
     final settingsAsync = ref.watch(settingsNotifierProvider);
     final isPrivacyMode = settingsAsync.value?.isPrivacyModeEnabled ?? false;
-    final isSearching = currentFilter.searchQuery != null && currentFilter.searchQuery!.isNotEmpty;
-    final currencySymbol = settingsAsync.value?.currencySymbol ?? '\$';
-        
+    final isSearching = currentFilter.searchQuery != null &&
+        currentFilter.searchQuery!.isNotEmpty;
+
+    final currencyCodes = activeCurrenciesAsync.value ??
+        settingsAsync.value?.enabledCurrencyCodes ??
+        CurrencyRegistry.defaultEnabledCodes;
+
     final stateAsync = ref.watch(transactionListControllerProvider);
-    final state = stateAsync.value ?? TransactionListState.initial();
+    final state =
+        stateAsync.value ?? TransactionListState.initial(selectedCurrency);
 
     return Scaffold(
       resizeToAvoidBottomInset: false,
       body: CustomScrollView(
         slivers: [
-          // 1. Scrollable Month Selector
+          // 1. Scrollable Month Selector（右上角維持簡潔原貌）
           SliverAppBar(
             floating: false,
             pinned: false,
@@ -78,7 +87,9 @@ class _TransactionListScreenState extends ConsumerState<TransactionListScreen> {
                     onPressed: isSearching
                         ? () {
                             ref.read(transactionFilterProvider.notifier).update(
-                                  ref.read(transactionFilterProvider).copyWith(searchQuery: ''),
+                                  ref
+                                      .read(transactionFilterProvider)
+                                      .copyWith(searchQuery: ''),
                                 );
                           }
                         : () {
@@ -86,18 +97,29 @@ class _TransactionListScreenState extends ConsumerState<TransactionListScreen> {
                               context: context,
                               builder: (context) {
                                 return SearchDialog(
-                                  subtitle: 'Find transactions by title or note',
-                                  initialQuery:
-                                      ref.read(transactionFilterProvider).searchQuery ?? '',
+                                  subtitle:
+                                      'Find transactions by title or note',
+                                  initialQuery: ref
+                                          .read(transactionFilterProvider)
+                                          .searchQuery ??
+                                      '',
                                   onChanged: (value) {
-                                    ref.read(transactionFilterProvider.notifier).update(
+                                    ref
+                                        .read(
+                                          transactionFilterProvider.notifier,
+                                        )
+                                        .update(
                                           ref
                                               .read(transactionFilterProvider)
                                               .copyWith(searchQuery: value),
                                         );
                                   },
                                   onClear: () {
-                                    ref.read(transactionFilterProvider.notifier).update(
+                                    ref
+                                        .read(
+                                          transactionFilterProvider.notifier,
+                                        )
+                                        .update(
                                           ref
                                               .read(transactionFilterProvider)
                                               .copyWith(searchQuery: ''),
@@ -108,11 +130,14 @@ class _TransactionListScreenState extends ConsumerState<TransactionListScreen> {
                               },
                             );
                           },
-                    constraints: const BoxConstraints(minWidth: 36, minHeight: 36),
+                    constraints:
+                        const BoxConstraints(minWidth: 36, minHeight: 36),
                     padding: EdgeInsets.zero,
                     icon: Icon(
                       isSearching ? Icons.close : Icons.search,
-                      color: Theme.of(context).brightness == Brightness.dark ? Colors.white70 : Colors.black54,
+                      color: Theme.of(context).brightness == Brightness.dark
+                          ? Colors.white70
+                          : Colors.black54,
                     ),
                   ),
                   const SizedBox(width: 12),
@@ -121,7 +146,18 @@ class _TransactionListScreenState extends ConsumerState<TransactionListScreen> {
             ],
           ),
 
-          // 2. AppBar & Dashboard (The Premium Native SliverAppBar)
+          // 2. 純幣別代碼 Tag 列（同步聯動總覽卡片與下方明細）
+          SliverToBoxAdapter(
+            child: CurrencyTagBar(
+              currencyCodes: currencyCodes,
+              selectedCurrencyCode: selectedCurrency,
+              onSelected: (code) {
+                ref.read(selectedCurrencyProvider.notifier).select(code);
+              },
+            ),
+          ),
+
+          // 3. Pinned Dashboard Card（100% 保留現有版面）
           SliverPersistentHeader(
             pinned: true,
             delegate: PremiumHeaderDelegate(
@@ -132,7 +168,6 @@ class _TransactionListScreenState extends ConsumerState<TransactionListScreen> {
               monthlyIncome: state.monthlyIncome,
               monthlyExpense: state.monthlyExpense,
               isMonthlyView: _isMonthlyView,
-              currencySymbol: currencySymbol,
               onToggleView: () {
                 setState(() {
                   _isMonthlyView = !_isMonthlyView;
@@ -141,16 +176,12 @@ class _TransactionListScreenState extends ConsumerState<TransactionListScreen> {
               topPadding: MediaQuery.paddingOf(context).top,
               selectedDate: selectedMonth,
               onPreviousMonth: () {
-                ref
-                    .read(selectedMonthProvider.notifier)
-                    .update(
+                ref.read(selectedMonthProvider.notifier).update(
                       DateTime(selectedMonth.year, selectedMonth.month - 1),
                     );
               },
               onNextMonth: () {
-                ref
-                    .read(selectedMonthProvider.notifier)
-                    .update(
+                ref.read(selectedMonthProvider.notifier).update(
                       DateTime(selectedMonth.year, selectedMonth.month + 1),
                     );
               },
@@ -169,13 +200,15 @@ class _TransactionListScreenState extends ConsumerState<TransactionListScreen> {
             ),
           ),
 
-          // List
+          // 4. Filtered Daily Transaction List
           if (state.isLoading)
             const SliverFillRemaining(
               child: Center(child: CircularProgressIndicator()),
             )
           else if (state.errorMessage != null)
-            SliverFillRemaining(child: Center(child: Text('Error: \${state.errorMessage}')))
+            SliverFillRemaining(
+              child: Center(child: Text('Error: ${state.errorMessage}')),
+            )
           else if (state.groupedTransactions.isEmpty)
             const TransactionEmptyState()
           else
@@ -188,12 +221,11 @@ class _TransactionListScreenState extends ConsumerState<TransactionListScreen> {
                   date: date,
                   transactions: transactions,
                   index: index,
-                  currencySymbol: currencySymbol,
+                  activeCurrencyCode: selectedCurrency,
                 );
               }, childCount: state.groupedTransactions.length),
             ),
 
-          // Bottom Padding for Nav Bar
           const SliverPadding(padding: EdgeInsets.only(bottom: 100)),
         ],
       ),

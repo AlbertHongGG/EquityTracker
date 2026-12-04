@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:equity_tracker/core/currency/currency_formatter.dart';
 import 'package:equity_tracker/core/theme/app_colors.dart';
 import 'package:equity_tracker/features/ai/domain/models/workflow_interaction_spec.dart';
 import 'package:equity_tracker/features/ai/domain/models/workflow_step_result.dart';
@@ -207,7 +208,7 @@ class ActionPromptCards extends StatelessWidget {
               ),
               const SizedBox(width: 8),
               Text(
-                '${spec.affectedCount} 筆 · \$${spec.totalAmount}',
+                '${spec.affectedCount} 筆 · ${spec.totalAmountSummary}',
                 style: TextStyle(
                   fontSize: 13,
                   fontWeight: FontWeight.w700,
@@ -282,7 +283,7 @@ class ActionPromptCards extends StatelessWidget {
                           ),
                           const SizedBox(width: 8),
                           Text(
-                            '\$${item.amount}',
+                            CurrencyFormatter.format(item.money),
                             style: TextStyle(
                               fontSize: 13,
                               fontWeight: FontWeight.w600,

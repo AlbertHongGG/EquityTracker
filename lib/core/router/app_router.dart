@@ -1,21 +1,33 @@
-import 'package:go_router/go_router.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:equity_tracker/features/app/screens/splash_screen.dart';
-import 'package:equity_tracker/features/app/screens/home_screen.dart';
-import 'package:equity_tracker/features/settings/screens/settings_screen.dart';
-import 'package:equity_tracker/features/transaction/screens/add_edit_transaction/add_edit_transaction_screen.dart';
-import 'package:equity_tracker/features/transaction/screens/recurring_transactions/recurring_transactions_screen.dart';
-import 'package:equity_tracker/features/transaction/screens/add_edit_recurring_transaction/add_edit_recurring_transaction_screen.dart';
-import 'package:equity_tracker/features/category/screens/category_management_screen.dart';
-import 'package:equity_tracker/features/category/screens/add_category_screen.dart';
-import 'package:equity_tracker/core/router/global_navigator.dart';
+import 'package:go_router/go_router.dart';
 
 import 'package:equity_tracker/core/enums/transaction_type.dart';
-import 'package:equity_tracker/features/transaction/data/transaction_model.dart';
-import 'package:equity_tracker/features/category/data/category_model.dart';
-import 'package:equity_tracker/features/transaction/data/recurring_transaction_model.dart';
-import 'package:equity_tracker/core/logging/presentation/screens/system_notification_log_screen.dart';
 import 'package:equity_tracker/core/logging/presentation/screens/api_log_viewer_screen.dart';
+import 'package:equity_tracker/core/logging/presentation/screens/system_notification_log_screen.dart';
+import 'package:equity_tracker/core/router/global_navigator.dart';
+import 'package:equity_tracker/features/app/screens/home_screen.dart';
+import 'package:equity_tracker/features/app/screens/splash_screen.dart';
+import 'package:equity_tracker/features/category/data/category_model.dart';
+import 'package:equity_tracker/features/category/screens/add_category_screen.dart';
+import 'package:equity_tracker/features/category/screens/category_management_screen.dart';
+import 'package:equity_tracker/features/settings/screens/currency_settings_screen.dart';
+import 'package:equity_tracker/features/settings/screens/settings_screen.dart';
+import 'package:equity_tracker/features/transaction/data/recurring_transaction_model.dart';
+import 'package:equity_tracker/features/transaction/data/transaction_model.dart';
+import 'package:equity_tracker/features/transaction/screens/add_edit_exchange/add_edit_exchange_screen.dart';
+import 'package:equity_tracker/features/transaction/screens/add_edit_recurring_transaction/add_edit_recurring_transaction_screen.dart';
+import 'package:equity_tracker/features/transaction/screens/add_edit_transaction/add_edit_transaction_screen.dart';
+import 'package:equity_tracker/features/transaction/screens/recurring_transactions/recurring_transactions_screen.dart';
+
+/// 統一交易編輯導航入口（自動依一般收支或換匯跳轉對應頁面）。
+Future<void> openTransactionEditor(
+  BuildContext context,
+  TransactionModel transaction,
+) {
+  final route = transaction.isExchange ? '/add-exchange' : '/add-transaction';
+  return context.push(route, extra: {'transaction': transaction});
+}
 
 final goRouterProvider = Provider<GoRouter>((ref) {
   return GoRouter(
@@ -36,6 +48,10 @@ final goRouterProvider = Provider<GoRouter>((ref) {
         builder: (context, state) => const SettingsScreen(),
       ),
       GoRoute(
+        path: '/settings/currencies',
+        builder: (context, state) => const CurrencySettingsScreen(),
+      ),
+      GoRoute(
         path: '/add-transaction',
         builder: (context, state) {
           final extra = state.extra as Map<String, dynamic>?;
@@ -48,6 +64,14 @@ final goRouterProvider = Provider<GoRouter>((ref) {
         },
       ),
       GoRoute(
+        path: '/add-exchange',
+        builder: (context, state) {
+          final extra = state.extra as Map<String, dynamic>?;
+          final transaction = extra?['transaction'] as TransactionModel?;
+          return AddEditExchangeScreen(transaction: transaction);
+        },
+      ),
+      GoRoute(
         path: '/recurring-transactions',
         builder: (context, state) => const RecurringTransactionModelsScreen(),
       ),
@@ -55,7 +79,8 @@ final goRouterProvider = Provider<GoRouter>((ref) {
         path: '/add-recurring-transaction',
         builder: (context, state) {
           final extra = state.extra as Map<String, dynamic>?;
-          final transaction = extra?['transaction'] as RecurringTransactionModel?;
+          final transaction =
+              extra?['transaction'] as RecurringTransactionModel?;
           return AddEditRecurringTransactionModelScreen(
             transaction: transaction,
           );

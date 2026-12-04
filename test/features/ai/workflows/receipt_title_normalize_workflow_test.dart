@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:equity_tracker/core/currency/money.dart';
 import 'package:equity_tracker/features/ai/application/workflows/receipt_title_normalize/receipt_title_normalize_workflow.dart';
 import 'package:equity_tracker/features/ai/domain/entities/ai_category_ref.dart';
 import 'package:equity_tracker/features/ai/domain/entities/ai_merchant_info.dart';
@@ -153,7 +154,7 @@ void main() {
         AITransactionSummary(
           id: 1,
           title: '統一超商股份有限公司台北市第一五七分公司',
-          amount: 39,
+          money: Money(minorUnits: 39, currencyCode: 'TWD'),
           categoryId: 'cat_inv',
           date: txDate,
           merchantInfo: sevenElevenMerchant,
@@ -161,7 +162,7 @@ void main() {
         AITransactionSummary(
           id: 2,
           title: '統一超商股份有限公司台北市第一五七分公司',
-          amount: 75,
+          money: Money(minorUnits: 75, currencyCode: 'TWD'),
           categoryId: 'cat_inv',
           date: txDate,
           merchantInfo: sevenElevenMerchant,
@@ -224,7 +225,7 @@ void main() {
         AITransactionSummary(
           id: 10,
           title: '某神秘商行',
-          amount: 200,
+          money: Money(minorUnits: 200, currencyCode: 'TWD'),
           categoryId: 'cat_inv',
           date: DateTime(2026, 10, 21),
           merchantInfo: const AIMerchantInfo(name: '某神秘商行'),
@@ -257,7 +258,7 @@ void main() {
         AITransactionSummary(
           id: 20,
           title: '統一超商股份有限公司',
-          amount: 50,
+          money: Money(minorUnits: 50, currencyCode: 'TWD'),
           categoryId: 'cat_inv',
           date: DateTime(2026, 10, 21),
           merchantInfo: const AIMerchantInfo(name: '統一超商股份有限公司'),

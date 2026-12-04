@@ -58,6 +58,7 @@ final ledgerGatewayProvider = Provider<ILedgerGateway>((ref) {
     onTransactionsChanged: () {
       ref.invalidate(transactionListProvider);
     },
+    defaultCurrencyCode: () => ref.read(selectedCurrencyProvider),
   );
 });
 

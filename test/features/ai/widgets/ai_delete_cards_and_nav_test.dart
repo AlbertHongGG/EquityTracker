@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
+import 'package:equity_tracker/core/currency/money.dart';
 import 'package:equity_tracker/core/widgets/month_selector_title.dart';
 import 'package:equity_tracker/features/app/widgets/main_bottom_nav.dart';
 import 'package:equity_tracker/features/ai/application/workflows/delete_transactions/delete_transactions_state.dart';
@@ -36,11 +38,13 @@ void main() {
       int? tappedIndex;
 
       await tester.pumpWidget(
-        MaterialApp(
-          home: Scaffold(
-            body: CustomBottomNavBar(
-              selectedIndex: 0,
-              onItemTapped: (i) => tappedIndex = i,
+        ProviderScope(
+          child: MaterialApp(
+            home: Scaffold(
+              body: CustomBottomNavBar(
+                selectedIndex: 0,
+                onItemTapped: (i) => tappedIndex = i,
+              ),
             ),
           ),
         ),
@@ -77,14 +81,14 @@ void main() {
           AITransactionSummary(
             id: 1,
             title: '統一超商',
-            amount: 6,
+            money: Money(minorUnits: 6, currencyCode: 'TWD'),
             categoryId: 'cat_food',
             date: DateTime(2026, 11, 11),
           ),
           AITransactionSummary(
             id: 2,
             title: '統一超商',
-            amount: 6,
+            money: Money(minorUnits: 6, currencyCode: 'TWD'),
             categoryId: 'cat_food',
             date: DateTime(2026, 11, 11),
           ),
@@ -104,7 +108,7 @@ void main() {
       );
 
       expect(find.text('確認刪除項目'), findsOneWidget);
-      expect(find.text('2 筆 · \$12'), findsOneWidget);
+      expect(find.text('2 筆 · NT\$12'), findsOneWidget);
       expect(find.text('2026/11/01 ~ 2026/11/30 的包含「超商」'), findsOneWidget);
       expect(find.textContaining('點擊上方按鈕即可執行'), findsNothing);
       expect(find.byType(TextButton), findsOneWidget);
@@ -127,19 +131,19 @@ void main() {
           AITransactionSummary(
             id: 1,
             title: '統一超商',
-            amount: 6,
+            money: Money(minorUnits: 6, currencyCode: 'TWD'),
             categoryId: 'cat_food',
             date: DateTime(2026, 11, 11),
           ),
           AITransactionSummary(
             id: 2,
             title: '統一超商',
-            amount: 6,
+            money: Money(minorUnits: 6, currencyCode: 'TWD'),
             categoryId: 'cat_food',
             date: DateTime(2026, 11, 11),
           ),
         ],
-        totalAmount: 12,
+        totalAmountSummary: 'NT\$12',
       );
 
       await tester.pumpWidget(
@@ -154,7 +158,7 @@ void main() {
       );
 
       expect(find.text('已刪除明細'), findsOneWidget);
-      expect(find.text('總計 \$12'), findsOneWidget);
+      expect(find.text('總計 NT\$12'), findsOneWidget);
       expect(find.text('統一超商'), findsNWidgets(2));
     });
   });

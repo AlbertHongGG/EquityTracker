@@ -1,12 +1,14 @@
 import 'package:sqflite/sqflite.dart';
+import 'package:equity_tracker/core/currency/currency_registry.dart';
+import 'package:equity_tracker/core/currency/money.dart';
 import 'package:equity_tracker/core/database/database_helper.dart';
-import 'package:equity_tracker/features/transaction/data/frequent_suggestion_query_builder.dart';
-import 'package:equity_tracker/features/transaction/data/transaction_model.dart';
-import 'package:equity_tracker/features/transaction/data/recurring_transaction_model.dart';
-import 'package:equity_tracker/features/transaction/domain/frequent_suggestion.dart';
-import 'package:equity_tracker/core/enums/transaction_type.dart';
-
 import 'package:equity_tracker/core/enums/sync_status.dart';
+import 'package:equity_tracker/core/enums/transaction_type.dart';
+import 'package:equity_tracker/features/transaction/data/frequent_suggestion_query_builder.dart';
+import 'package:equity_tracker/features/transaction/data/recurring_transaction_model.dart';
+import 'package:equity_tracker/features/transaction/data/transaction_model.dart';
+import 'package:equity_tracker/features/transaction/domain/calculate_currency_overview_usecase.dart';
+import 'package:equity_tracker/features/transaction/domain/frequent_suggestion.dart';
 
 class TransactionRepository {
   final DatabaseHelper _dbHelper = DatabaseHelper.instance;
@@ -24,41 +26,67 @@ class TransactionRepository {
 
   Future<List<TransactionModel>> getAllTransactions() async {
     final db = await _dbHelper.database;
-    final List<Map<String, dynamic>> maps = await db.query(
+    final maps = await db.query(
       'transactions',
       where: 'syncStatus != ?',
       whereArgs: [SyncStatus.pendingDelete.name],
       orderBy: 'date DESC, id DESC',
     );
-    return List.generate(maps.length, (i) => TransactionModel.fromMap(maps[i]));
+    return maps.map(TransactionModel.fromMap).toList();
   }
 
-  Future<List<TransactionModel>> getTransactionsByDateRange(DateTime start, DateTime end) async {
+  Future<List<TransactionModel>> getTransactionsByDateRange(
+    DateTime start,
+    DateTime end, {
+    String? currencyCode,
+  }) async {
     final db = await _dbHelper.database;
-    final List<Map<String, dynamic>> maps = await db.query(
+    final whereClauses = <String>[
+      'date >= ?',
+      'date <= ?',
+      'syncStatus != ?',
+    ];
+    final whereArgs = <Object?>[
+      start.toIso8601String(),
+      end.toIso8601String(),
+      SyncStatus.pendingDelete.name,
+    ];
+
+    if (currencyCode != null) {
+      final code = CurrencyRegistry.of(currencyCode).code;
+      whereClauses.add('(currencyCode = ? OR counterCurrencyCode = ?)');
+      whereArgs.addAll([code, code]);
+    }
+
+    final maps = await db.query(
       'transactions',
-      where: 'date >= ? AND date <= ? AND syncStatus != ?',
-      whereArgs: [start.toIso8601String(), end.toIso8601String(), SyncStatus.pendingDelete.name],
+      where: whereClauses.join(' AND '),
+      whereArgs: whereArgs,
       orderBy: 'date DESC, id DESC',
     );
-    return List.generate(maps.length, (i) => TransactionModel.fromMap(maps[i]));
+    return maps.map(TransactionModel.fromMap).toList();
   }
 
-  Future<List<TransactionModel>> getTransactionsByMonth(DateTime month) async {
+  Future<List<TransactionModel>> getTransactionsByMonth(
+    DateTime month, {
+    String? currencyCode,
+  }) async {
     final start = DateTime(month.year, month.month, 1);
-    final end = DateTime(month.year, month.month + 1, 0, 23, 59, 59);
-    return getTransactionsByDateRange(start, end);
+    final end = DateTime(month.year, month.month + 1, 0, 23, 59, 59, 999);
+    return getTransactionsByDateRange(start, end, currencyCode: currencyCode);
   }
 
-  Future<List<TransactionModel>> getTransactionsByCategoryId(String categoryId) async {
+  Future<List<TransactionModel>> getTransactionsByCategoryId(
+    String categoryId,
+  ) async {
     final db = await _dbHelper.database;
-    final List<Map<String, dynamic>> maps = await db.query(
+    final maps = await db.query(
       'transactions',
       where: 'categoryId = ? AND syncStatus != ?',
       whereArgs: [categoryId, SyncStatus.pendingDelete.name],
       orderBy: 'date DESC, id DESC',
     );
-    return List.generate(maps.length, (i) => TransactionModel.fromMap(maps[i]));
+    return maps.map(TransactionModel.fromMap).toList();
   }
 
   /// 依多維度條件查詢交易清單（自動排除 pendingDelete 項目）
@@ -66,8 +94,9 @@ class TransactionRepository {
     DateTime? startDate,
     DateTime? endDate,
     List<String> categoryIds = const [],
-    int? minAmount,
-    int? maxAmount,
+    String? currencyCode,
+    int? minAmountMinor,
+    int? maxAmountMinor,
     String? keyword,
     TransactionType? type,
   }) async {
@@ -88,13 +117,18 @@ class TransactionRepository {
       whereClauses.add('categoryId IN ($placeholders)');
       whereArgs.addAll(categoryIds);
     }
-    if (minAmount != null) {
-      whereClauses.add('amount >= ?');
-      whereArgs.add(minAmount);
+    if (currencyCode != null) {
+      final code = CurrencyRegistry.of(currencyCode).code;
+      whereClauses.add('(currencyCode = ? OR counterCurrencyCode = ?)');
+      whereArgs.addAll([code, code]);
     }
-    if (maxAmount != null) {
-      whereClauses.add('amount <= ?');
-      whereArgs.add(maxAmount);
+    if (minAmountMinor != null) {
+      whereClauses.add('amountMinor >= ?');
+      whereArgs.add(minAmountMinor);
+    }
+    if (maxAmountMinor != null) {
+      whereClauses.add('amountMinor <= ?');
+      whereArgs.add(maxAmountMinor);
     }
     if (keyword != null && keyword.trim().isNotEmpty) {
       final pattern = '%${keyword.trim()}%';
@@ -106,13 +140,85 @@ class TransactionRepository {
       whereArgs.add(type.name);
     }
 
-    final List<Map<String, dynamic>> maps = await db.query(
+    final maps = await db.query(
       'transactions',
       where: whereClauses.join(' AND '),
       whereArgs: whereArgs,
       orderBy: 'date DESC, id DESC',
     );
-    return List.generate(maps.length, (i) => TransactionModel.fromMap(maps[i]));
+    return maps.map(TransactionModel.fromMap).toList();
+  }
+
+  /// 單次 SQL 計算指定幣別的全期持有餘額（含換匯進出）與收支總額（不含換匯）。
+  Future<CurrencyTotalSummary> getCurrencyTotalSummary(
+    String currencyCode,
+  ) async {
+    final code = CurrencyRegistry.of(currencyCode).code;
+    final db = await _dbHelper.database;
+    final result = await db.rawQuery(
+      '''
+      SELECT
+        COALESCE(SUM(CASE WHEN type = ? AND currencyCode = ? THEN amountMinor ELSE 0 END), 0) AS totalIncome,
+        COALESCE(SUM(CASE WHEN type = ? AND currencyCode = ? THEN amountMinor ELSE 0 END), 0) AS totalExpense,
+        COALESCE(SUM(CASE WHEN type = ? AND currencyCode = ? THEN amountMinor ELSE 0 END), 0) AS totalExchangeOut,
+        COALESCE(SUM(CASE WHEN type = ? AND counterCurrencyCode = ? THEN counterAmountMinor ELSE 0 END), 0) AS totalExchangeIn
+      FROM transactions
+      WHERE syncStatus != ?
+      ''',
+      [
+        TransactionType.income.name,
+        code,
+        TransactionType.expense.name,
+        code,
+        TransactionType.exchange.name,
+        code,
+        TransactionType.exchange.name,
+        code,
+        SyncStatus.pendingDelete.name,
+      ],
+    );
+
+    if (result.isEmpty) {
+      return CurrencyTotalSummary.zero(code);
+    }
+
+    final row = result.first;
+    final totalIncome = (row['totalIncome'] as num?)?.toInt() ?? 0;
+    final totalExpense = (row['totalExpense'] as num?)?.toInt() ?? 0;
+    final totalExchangeOut = (row['totalExchangeOut'] as num?)?.toInt() ?? 0;
+    final totalExchangeIn = (row['totalExchangeIn'] as num?)?.toInt() ?? 0;
+    final totalBalance =
+        totalIncome - totalExpense - totalExchangeOut + totalExchangeIn;
+
+    return CurrencyTotalSummary(
+      totalBalance: Money(minorUnits: totalBalance, currencyCode: code),
+      totalIncome: Money(minorUnits: totalIncome, currencyCode: code),
+      totalExpense: Money(minorUnits: totalExpense, currencyCode: code),
+    );
+  }
+
+  /// 查詢資料庫中所有出現過的幣別代碼（包含換匯兩端），排除 pendingDelete。
+  Future<Set<String>> getActiveCurrencyCodes() async {
+    final db = await _dbHelper.database;
+    final rows = await db.rawQuery(
+      '''
+      SELECT DISTINCT currencyCode AS code FROM transactions WHERE syncStatus != ?
+      UNION
+      SELECT DISTINCT counterCurrencyCode AS code FROM transactions
+      WHERE counterCurrencyCode IS NOT NULL AND syncStatus != ?
+      ''',
+      [SyncStatus.pendingDelete.name, SyncStatus.pendingDelete.name],
+    );
+
+    final codes = <String>{};
+    for (final row in rows) {
+      final raw = row['code'] as String?;
+      final currency = CurrencyRegistry.tryOf(raw);
+      if (currency != null) {
+        codes.add(currency.code);
+      }
+    }
+    return codes;
   }
 
   /// 原子性批次刪除交易（支援 SQLite 參數分批與 Notion 軟刪除語意）
@@ -135,17 +241,17 @@ class TransactionRepository {
         final placeholders = List.filled(chunk.length, '?').join(',');
 
         if (isNotionSyncEnabled) {
-          // 已同步至 Notion 的交易改標記為 pendingDelete 等待遠端同步刪除
           await txn.update(
             'transactions',
             {'syncStatus': SyncStatus.pendingDelete.name},
-            where: 'id IN ($placeholders) AND notionId IS NOT NULL AND notionId != ""',
+            where:
+                'id IN ($placeholders) AND notionId IS NOT NULL AND notionId != ""',
             whereArgs: chunk,
           );
-          // 尚未同步至 Notion 的交易直接硬刪除
           await txn.delete(
             'transactions',
-            where: 'id IN ($placeholders) AND (notionId IS NULL OR notionId = "")',
+            where:
+                'id IN ($placeholders) AND (notionId IS NULL OR notionId = "")',
             whereArgs: chunk,
           );
         } else {
@@ -168,7 +274,6 @@ class TransactionRepository {
     await db.transaction((txn) async {
       for (final entry in txIdToCategoryId.entries) {
         if (markPendingSync) {
-          // 保留尚未上雲的 pendingCreate 狀態，避免誤改為 pendingUpdate
           await txn.rawUpdate(
             '''
             UPDATE transactions
@@ -178,7 +283,7 @@ class TransactionRepository {
                   WHEN syncStatus = ? THEN ?
                   ELSE ?
                 END
-            WHERE id = ? AND syncStatus != ?
+            WHERE id = ? AND type != ? AND syncStatus != ?
             ''',
             [
               entry.value,
@@ -186,13 +291,19 @@ class TransactionRepository {
               SyncStatus.pendingCreate.name,
               SyncStatus.pendingUpdate.name,
               entry.key,
+              TransactionType.exchange.name,
               SyncStatus.pendingDelete.name,
             ],
           );
         } else {
           await txn.rawUpdate(
-            'UPDATE transactions SET categoryId = ?, syncVersion = syncVersion + 1 WHERE id = ? AND syncStatus != ?',
-            [entry.value, entry.key, SyncStatus.pendingDelete.name],
+            'UPDATE transactions SET categoryId = ?, syncVersion = syncVersion + 1 WHERE id = ? AND type != ? AND syncStatus != ?',
+            [
+              entry.value,
+              entry.key,
+              TransactionType.exchange.name,
+              SyncStatus.pendingDelete.name,
+            ],
           );
         }
       }
@@ -239,21 +350,13 @@ class TransactionRepository {
     });
   }
 
-  Future<int> getTotalAmountByType(TransactionType type) async {
-    final db = await _dbHelper.database;
-    final List<Map<String, dynamic>> result = await db.rawQuery(
-      "SELECT SUM(amount) as total FROM transactions WHERE type = ? AND syncStatus != ?",
-      [type.name, SyncStatus.pendingDelete.name]
-    );
-    if (result.isNotEmpty && result.first['total'] != null) {
-      return (result.first['total'] as num).toInt();
-    }
-    return 0;
-  }
-
   Future<int> insertTransaction(TransactionModel transaction) async {
     final db = await _dbHelper.database;
-    return await db.insert('transactions', transaction.toMap(), conflictAlgorithm: ConflictAlgorithm.replace);
+    return await db.insert(
+      'transactions',
+      transaction.toMap(),
+      conflictAlgorithm: ConflictAlgorithm.replace,
+    );
   }
 
   /// 單一 ACID 交易批次寫入多筆帳務，統一處理 Notion 同步狀態並回傳含真實 ID 之實體清單
@@ -286,13 +389,13 @@ class TransactionRepository {
 
   Future<List<TransactionModel>> getPendingTransactions() async {
     final db = await _dbHelper.database;
-    final List<Map<String, dynamic>> maps = await db.query(
+    final maps = await db.query(
       'transactions',
       where: 'syncStatus != ?',
       whereArgs: [SyncStatus.synced.name],
       orderBy: 'id ASC',
     );
-    return List.generate(maps.length, (i) => TransactionModel.fromMap(maps[i]));
+    return maps.map(TransactionModel.fromMap).toList();
   }
 
   Future<TransactionModel?> getTransactionByNotionId(String notionId) async {
@@ -308,11 +411,11 @@ class TransactionRepository {
 
   Future<List<TransactionModel>> getTransactionsWithoutNotionId() async {
     final db = await _dbHelper.database;
-    final List<Map<String, dynamic>> maps = await db.query(
+    final maps = await db.query(
       'transactions',
       where: 'notionId IS NULL OR notionId = ""',
     );
-    return List.generate(maps.length, (i) => TransactionModel.fromMap(maps[i]));
+    return maps.map(TransactionModel.fromMap).toList();
   }
 
   /// 更新使用者編輯之業務欄位，原子遞增 syncVersion 並保護尚未上雲的 pendingCreate 狀態
@@ -330,7 +433,11 @@ class TransactionRepository {
         UPDATE transactions
         SET title = ?,
             type = ?,
-            amount = ?,
+            currencyCode = ?,
+            amountMinor = ?,
+            counterCurrencyCode = ?,
+            counterAmountMinor = ?,
+            accountId = ?,
             categoryId = ?,
             date = ?,
             note = ?,
@@ -347,7 +454,11 @@ class TransactionRepository {
         [
           transaction.title,
           transaction.type.name,
-          transaction.amount,
+          transaction.money.currencyCode,
+          transaction.money.minorUnits,
+          transaction.exchangeDetail?.received.currencyCode,
+          transaction.exchangeDetail?.received.minorUnits,
+          transaction.accountId,
           transaction.categoryId,
           transaction.date.toIso8601String(),
           transaction.note,
@@ -368,7 +479,11 @@ class TransactionRepository {
       UPDATE transactions
       SET title = ?,
           type = ?,
-          amount = ?,
+          currencyCode = ?,
+          amountMinor = ?,
+          counterCurrencyCode = ?,
+          counterAmountMinor = ?,
+          accountId = ?,
           categoryId = ?,
           date = ?,
           note = ?,
@@ -381,7 +496,11 @@ class TransactionRepository {
       [
         transaction.title,
         transaction.type.name,
-        transaction.amount,
+        transaction.money.currencyCode,
+        transaction.money.minorUnits,
+        transaction.exchangeDetail?.received.currencyCode,
+        transaction.exchangeDetail?.received.minorUnits,
+        transaction.accountId,
         transaction.categoryId,
         transaction.date.toIso8601String(),
         transaction.note,
@@ -394,7 +513,6 @@ class TransactionRepository {
     );
   }
 
-  /// 原子性標記遠端建立成功：寫入 notionId，僅於狀態未在途變更時轉為 synced
   Future<int> markCreatedOnRemote({
     required int id,
     required String notionId,
@@ -419,7 +537,6 @@ class TransactionRepository {
     );
   }
 
-  /// 原子性標記遠端更新成功（樂觀鎖）：僅於 syncVersion 相符時轉為 synced，防止 Lost Update
   Future<int> markUpdatedOnRemote({
     required int id,
     required int expectedSyncVersion,
@@ -440,7 +557,6 @@ class TransactionRepository {
     );
   }
 
-  /// 原子性完成遠端刪除後的本地清除
   Future<int> finalizeRemoteDelete(int id) async {
     final db = await _dbHelper.database;
     return await db.delete(
@@ -450,7 +566,6 @@ class TransactionRepository {
     );
   }
 
-  /// 首次連線 Notion 時，原子標記所有尚未綁定 notionId 且為 synced 的本地交易待上傳
   Future<int> markUnsyncedAsPendingCreate() async {
     final db = await _dbHelper.database;
     return await db.rawUpdate(
@@ -473,20 +588,18 @@ class TransactionRepository {
     await db.delete('transactions');
   }
 
-  /// Bulk upsert transactions using SQLite Batch for maximum performance.
-  /// Returns a list of newly inserted SQLite IDs.
-  Future<List<int>> batchUpsertTransactions(List<TransactionModel> transactions) async {
+  Future<List<int>> batchUpsertTransactions(
+    List<TransactionModel> transactions,
+  ) async {
     if (transactions.isEmpty) return [];
 
     final db = await _dbHelper.database;
-    
-    // First, fetch all existing notionIds locally to do an in-memory diff
     final existingMaps = await db.query(
       'transactions',
       columns: ['id', 'notionId'],
       where: 'notionId IS NOT NULL AND notionId != ""',
     );
-    
+
     final existingNotionIds = <String, int>{};
     for (final row in existingMaps) {
       if (row['notionId'] != null) {
@@ -495,13 +608,12 @@ class TransactionRepository {
     }
 
     final batch = db.batch();
-    final List<String> newlyInsertedNotionIds = [];
+    final newlyInsertedNotionIds = <String>[];
 
     for (final tx in transactions) {
       if (tx.notionId == null || tx.notionId!.isEmpty) continue;
-      
+
       final existingLocalId = existingNotionIds[tx.notionId!];
-      
       if (existingLocalId != null) {
         final updated = tx.copyWith(
           id: existingLocalId,
@@ -516,7 +628,7 @@ class TransactionRepository {
       } else {
         final toInsert = tx.copyWith(syncStatus: SyncStatus.synced);
         batch.insert(
-          'transactions', 
+          'transactions',
           toInsert.toMap(),
           conflictAlgorithm: ConflictAlgorithm.replace,
         );
@@ -525,17 +637,16 @@ class TransactionRepository {
     }
 
     await batch.commit(noResult: true);
-
-    // Fetch the auto-generated IDs for the newly inserted records
     if (newlyInsertedNotionIds.isEmpty) return [];
 
-    // SQLite has a limit on variables in IN clause (usually 999), so chunk it if necessary
-    final List<int> insertedIds = [];
-    final chunkSize = 900;
+    final insertedIds = <int>[];
+    const chunkSize = 900;
     for (var i = 0; i < newlyInsertedNotionIds.length; i += chunkSize) {
       final chunk = newlyInsertedNotionIds.sublist(
-        i, 
-        i + chunkSize > newlyInsertedNotionIds.length ? newlyInsertedNotionIds.length : i + chunkSize
+        i,
+        i + chunkSize > newlyInsertedNotionIds.length
+            ? newlyInsertedNotionIds.length
+            : i + chunkSize,
       );
       final placeholders = List.filled(chunk.length, '?').join(',');
       final maps = await db.query(
@@ -550,7 +661,10 @@ class TransactionRepository {
     return insertedIds;
   }
 
-  Future<void> reassignCategoryModel(String oldCategoryId, String newCategoryId) async {
+  Future<void> reassignCategoryModel(
+    String oldCategoryId,
+    String newCategoryId,
+  ) async {
     final db = await _dbHelper.database;
     await db.update(
       'transactions',
@@ -560,7 +674,6 @@ class TransactionRepository {
     );
   }
 
-  /// 依「出現天數（同日多筆僅計 1 天）」查詢常用項目推薦清單
   Future<List<FrequentSuggestion>> searchFrequentSuggestions(
     SuggestionQuery query,
   ) async {
@@ -573,29 +686,51 @@ class TransactionRepository {
 
   Future<List<RecurringTransactionModel>> getAllRecurringTransactions() async {
     final db = await _dbHelper.database;
-    final List<Map<String, dynamic>> maps = await db.query('recurring_transactions', orderBy: 'id DESC');
-    return List.generate(maps.length, (i) => RecurringTransactionModel.fromMap(maps[i]));
+    final maps = await db.query('recurring_transactions', orderBy: 'id DESC');
+    return maps.map(RecurringTransactionModel.fromMap).toList();
   }
 
-  Future<List<RecurringTransactionModel>> getEnabledRecurringTransactions() async {
+  Future<List<RecurringTransactionModel>>
+      getEnabledRecurringTransactions() async {
     final db = await _dbHelper.database;
-    final List<Map<String, dynamic>> maps = await db.query('recurring_transactions', where: 'isEnabled = ?', whereArgs: [1]);
-    return List.generate(maps.length, (i) => RecurringTransactionModel.fromMap(maps[i]));
+    final maps = await db.query(
+      'recurring_transactions',
+      where: 'isEnabled = ?',
+      whereArgs: [1],
+    );
+    return maps.map(RecurringTransactionModel.fromMap).toList();
   }
 
-  Future<int> insertRecurringTransaction(RecurringTransactionModel transaction) async {
+  Future<int> insertRecurringTransaction(
+    RecurringTransactionModel transaction,
+  ) async {
     final db = await _dbHelper.database;
-    return await db.insert('recurring_transactions', transaction.toMap(), conflictAlgorithm: ConflictAlgorithm.replace);
+    return await db.insert(
+      'recurring_transactions',
+      transaction.toMap(),
+      conflictAlgorithm: ConflictAlgorithm.replace,
+    );
   }
 
-  Future<int> updateRecurringTransaction(RecurringTransactionModel transaction) async {
+  Future<int> updateRecurringTransaction(
+    RecurringTransactionModel transaction,
+  ) async {
     final db = await _dbHelper.database;
-    return await db.update('recurring_transactions', transaction.toMap(), where: 'id = ?', whereArgs: [transaction.id]);
+    return await db.update(
+      'recurring_transactions',
+      transaction.toMap(),
+      where: 'id = ?',
+      whereArgs: [transaction.id],
+    );
   }
 
   Future<int> deleteRecurringTransaction(int id) async {
     final db = await _dbHelper.database;
-    return await db.delete('recurring_transactions', where: 'id = ?', whereArgs: [id]);
+    return await db.delete(
+      'recurring_transactions',
+      where: 'id = ?',
+      whereArgs: [id],
+    );
   }
 
   Future<void> clearAllRecurringTransactions() async {

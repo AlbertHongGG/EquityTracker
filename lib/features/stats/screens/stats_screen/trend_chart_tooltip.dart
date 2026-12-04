@@ -1,7 +1,8 @@
 import 'dart:ui';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
-import 'package:equity_tracker/core/utils/currency_formatter.dart';
+import 'package:equity_tracker/core/currency/currency_formatter.dart';
+import 'package:equity_tracker/core/currency/money_input_parser.dart';
 import 'package:equity_tracker/features/stats/domain/chart_tooltip_state.dart';
 
 /// 統計圖表懸浮毛玻璃卡片 (TrendChartTooltip)
@@ -13,7 +14,7 @@ class TrendChartTooltip extends StatelessWidget {
   final Map<int, double> expenseSpots;
   final int daysInMonth;
   final DateTime month;
-  final String currencySymbol;
+  final String currencyCode;
   final BoxConstraints constraints;
   final Color incomeColor;
   final Color expenseColor;
@@ -25,7 +26,7 @@ class TrendChartTooltip extends StatelessWidget {
     required this.expenseSpots,
     required this.daysInMonth,
     required this.month,
-    required this.currencySymbol,
+    required this.currencyCode,
     required this.constraints,
     required this.incomeColor,
     required this.expenseColor,
@@ -116,7 +117,12 @@ class TrendChartTooltip extends StatelessWidget {
                           const SizedBox(width: 4),
                           Expanded(
                             child: Text(
-                              CurrencyFormatter.format(income.toInt(), currencySymbol),
+                              CurrencyFormatter.format(
+                                MoneyInputParser.fromMajorNum(
+                                  income,
+                                  currencyCode,
+                                ),
+                              ),
                               textAlign: TextAlign.right,
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
@@ -137,7 +143,12 @@ class TrendChartTooltip extends StatelessWidget {
                           const SizedBox(width: 4),
                           Expanded(
                             child: Text(
-                              CurrencyFormatter.format(expense.toInt(), currencySymbol),
+                              CurrencyFormatter.format(
+                                MoneyInputParser.fromMajorNum(
+                                  expense,
+                                  currencyCode,
+                                ),
+                              ),
                               textAlign: TextAlign.right,
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,

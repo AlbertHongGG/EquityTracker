@@ -1,4 +1,5 @@
 import 'package:equity_tracker/core/enums/sync_status.dart';
+import 'package:equity_tracker/core/enums/transaction_type.dart';
 import 'package:equity_tracker/features/transaction/domain/frequent_suggestion.dart';
 
 /// 參數化 SQL 查詢規格
@@ -16,7 +17,7 @@ class FrequentSuggestionSqlSpec {
 ///
 /// 規則：
 /// 1. 同一日曆天（`SUBSTR(date, 1, 10)`）即使有多筆品項交易，僅計為 1 天。
-/// 2. 排除軟刪除紀錄（`syncStatus != 'pendingDelete'`）。
+/// 2. 排除軟刪除紀錄（`syncStatus != 'pendingDelete'`）與換匯交易（`type != 'exchange'`）。
 /// 3. 以 `TRIM(col)` 正規化空白並依序排列：
 ///    `activeDays DESC`（出現天數）→ `lastUsedDate DESC`（最近消費日）→ `value ASC`。
 class FrequentSuggestionQueryBuilder {
@@ -36,8 +37,12 @@ class FrequentSuggestionQueryBuilder {
       '$col IS NOT NULL',
       "TRIM($col) != ''",
       'syncStatus != ?',
+      'type != ?',
     ];
-    final args = <Object?>[SyncStatus.pendingDelete.name];
+    final args = <Object?>[
+      SyncStatus.pendingDelete.name,
+      TransactionType.exchange.name,
+    ];
 
     if (query.query.isNotEmpty) {
       whereClauses.add("TRIM($col) LIKE ? ESCAPE '\\'");

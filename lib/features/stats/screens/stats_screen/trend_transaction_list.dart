@@ -1,23 +1,23 @@
 import 'package:flutter/material.dart';
-
-import 'package:equity_tracker/core/enums/transaction_type.dart';
-import 'package:equity_tracker/features/transaction/widgets/common/transaction_item.dart';
-import 'package:equity_tracker/features/transaction/widgets/common/date_header.dart';
-import 'package:go_router/go_router.dart';
+import 'package:equity_tracker/core/router/app_router.dart';
 import 'package:equity_tracker/features/transaction/data/transaction_model.dart';
+import 'package:equity_tracker/features/transaction/domain/calculate_daily_totals_usecase.dart';
+import 'package:equity_tracker/features/transaction/widgets/common/date_header.dart';
+import 'package:equity_tracker/features/transaction/widgets/common/exchange_transaction_item.dart';
+import 'package:equity_tracker/features/transaction/widgets/common/transaction_item.dart';
 
 class TrendTransactionList extends StatelessWidget {
   final int? selectedDay;
   final DateTime month;
   final List<TransactionModel> transactions;
-  final String currencySymbol;
+  final String currencyCode;
 
   const TrendTransactionList({
     super.key,
     required this.selectedDay,
     required this.month,
     required this.transactions,
-    required this.currencySymbol,
+    required this.currencyCode,
   });
 
   @override
@@ -45,6 +45,11 @@ class TrendTransactionList extends StatelessWidget {
         ),
       );
     }
+
+    final dayTotal = const CalculateDailyTotalsUseCase().execute(
+      transactions: transactions,
+      currencyCode: currencyCode,
+    );
 
     return ListView(
       padding: const EdgeInsets.only(
@@ -75,13 +80,7 @@ class TrendTransactionList extends StatelessWidget {
                   month.month,
                   selectedDay!,
                 ),
-                totalAmount: transactions.fold<int>(
-                  0,
-                  (sum, t) => t.type == TransactionType.income
-                      ? sum + t.amount
-                      : sum - t.amount,
-                ),
-                currencySymbol: currencySymbol,
+                netAmount: dayTotal,
               ),
               for (var i = 0; i < transactions.length; i++) ...[
                 if (i > 0)
@@ -93,18 +92,21 @@ class TrendTransactionList extends StatelessWidget {
                     child: Divider(
                       height: 1,
                       thickness: 1,
-                      color: Theme.of(context).dividerColor.withValues(alpha: 0.1),
+                      color:
+                          Theme.of(context).dividerColor.withValues(alpha: 0.1),
                     ),
                   ),
-                TransactionItem(
-                  transaction: transactions[i],
-                  onTap: () {
-                    context.push(
-                      '/add-transaction',
-                      extra: {'transaction': transactions[i]},
-                    );
-                  },
-                ),
+                if (transactions[i].isExchange)
+                  ExchangeTransactionItem(
+                    transaction: transactions[i],
+                    activeCurrencyCode: currencyCode,
+                    onTap: () => openTransactionEditor(context, transactions[i]),
+                  )
+                else
+                  TransactionItem(
+                    transaction: transactions[i],
+                    onTap: () => openTransactionEditor(context, transactions[i]),
+                  ),
               ],
               const SizedBox(height: 8),
             ],

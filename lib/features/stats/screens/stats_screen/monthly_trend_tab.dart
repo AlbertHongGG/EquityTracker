@@ -1,13 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:equity_tracker/features/stats/screens/stats_screen/trend_line_chart.dart';
 import 'package:equity_tracker/core/widgets/horizontal_day_slider.dart';
 import 'package:equity_tracker/features/stats/providers/trend_analysis_provider.dart';
-import 'package:equity_tracker/features/settings/providers/settings_notifier.dart';
-import 'package:equity_tracker/features/transaction/providers/transaction_notifier.dart';
 import 'package:equity_tracker/features/stats/screens/stats_screen/trend_legend_item.dart';
+import 'package:equity_tracker/features/stats/screens/stats_screen/trend_line_chart.dart';
 import 'package:equity_tracker/features/stats/screens/stats_screen/trend_transaction_list.dart';
 import 'package:equity_tracker/features/transaction/data/transaction_model.dart';
+import 'package:equity_tracker/features/transaction/providers/transaction_notifier.dart';
 
 class MonthlyTrendTab extends ConsumerStatefulWidget {
   const MonthlyTrendTab({super.key});
@@ -18,11 +17,6 @@ class MonthlyTrendTab extends ConsumerStatefulWidget {
 
 class _MonthlyTrendTabState extends ConsumerState<MonthlyTrendTab> {
   int? _selectedDay = 1;
-
-  @override
-  void initState() {
-    super.initState();
-  }
 
   void _initializeSelectedDay() {
     setState(() {
@@ -36,8 +30,7 @@ class _MonthlyTrendTabState extends ConsumerState<MonthlyTrendTab> {
     final transactionsAsync = ref.watch(filteredTransactionsProvider);
     final transactions = transactionsAsync.value ?? [];
     final month = ref.watch(selectedMonthProvider);
-    final settingsAsync = ref.watch(settingsNotifierProvider);
-    final currencySymbol = settingsAsync.value?.currencySymbol ?? '\$';
+    final selectedCurrency = ref.watch(selectedCurrencyProvider);
 
     ref.listen(selectedMonthProvider, (prev, next) {
       if (prev != next) {
@@ -56,7 +49,7 @@ class _MonthlyTrendTabState extends ConsumerState<MonthlyTrendTab> {
         final List<TransactionModel> selectedTransactions = _selectedDay == null
             ? <TransactionModel>[]
             : transactions
-                .where((t) => t.date.day == _selectedDay)
+                .where((t) => !t.isExchange && t.date.day == _selectedDay)
                 .toList()
           ..sort((a, b) => b.createdAt.compareTo(a.createdAt));
 
@@ -73,7 +66,7 @@ class _MonthlyTrendTabState extends ConsumerState<MonthlyTrendTab> {
                   daysInMonth: daysInMonth,
                   month: month,
                   selectedDay: _selectedDay,
-                  currencySymbol: currencySymbol,
+                  currencyCode: selectedCurrency,
                   onDateSelected: (day) {
                     setState(() {
                       _selectedDay = day;
@@ -88,7 +81,10 @@ class _MonthlyTrendTabState extends ConsumerState<MonthlyTrendTab> {
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.start,
                 children: [
-                  TrendLegendItem(color: const Color(0xFF34C759), label: 'Income'),
+                  const TrendLegendItem(
+                    color: Color(0xFF34C759),
+                    label: 'Income',
+                  ),
                   const SizedBox(width: 20),
                   TrendLegendItem(
                     color: Colors.redAccent.shade200,
@@ -114,7 +110,7 @@ class _MonthlyTrendTabState extends ConsumerState<MonthlyTrendTab> {
                 selectedDay: _selectedDay,
                 month: month,
                 transactions: selectedTransactions,
-                currencySymbol: currencySymbol,
+                currencyCode: selectedCurrency,
               ),
             ),
           ],

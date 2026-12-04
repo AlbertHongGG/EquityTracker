@@ -15,7 +15,6 @@ sealed class DeleteTransactionsSuspendedState extends WorkflowSuspendedState {
       : super(intent: AIIntent.deleteTransactions);
 }
 
-/// 範圍不足／模糊時，掛起並引導使用者補充刪除條件
 final class DeleteRangeClarificationState
     extends DeleteTransactionsSuspendedState {
   final String question;
@@ -30,7 +29,6 @@ final class DeleteRangeClarificationState
       );
 }
 
-/// 已查詢並鎖定目標快照，掛起等待使用者按下確認／取消或輸入文字更正範圍
 final class DeleteConfirmationState extends DeleteTransactionsSuspendedState {
   final TransactionQueryCriteria criteria;
   final String rangeLabel;
@@ -42,8 +40,8 @@ final class DeleteConfirmationState extends DeleteTransactionsSuspendedState {
     required this.matchedTransactions,
   });
 
-  int get totalAmount =>
-      matchedTransactions.fold<int>(0, (sum, tx) => sum + tx.amount);
+  String get totalAmountSummary =>
+      formatGroupedMoneyTotals(matchedTransactions);
 
   List<int> get lockedTransactionIds =>
       matchedTransactions.map((tx) => tx.id).toList(growable: false);
@@ -53,7 +51,7 @@ final class DeleteConfirmationState extends DeleteTransactionsSuspendedState {
         title: '確認刪除項目',
         scopeSummary: rangeLabel,
         affectedCount: matchedTransactions.length,
-        totalAmount: totalAmount,
+        totalAmountSummary: totalAmountSummary,
         previewItems: matchedTransactions,
         confirmLabel: DeleteConfirmationActions.confirm,
         confirmPayload: DeleteConfirmationActions.confirm,

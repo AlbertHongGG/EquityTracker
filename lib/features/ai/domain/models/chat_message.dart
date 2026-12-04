@@ -31,11 +31,11 @@ final class TitleCorrectionAttachment extends ChatAttachmentPayload {
 /// 範圍刪除交易完成附件 (唯讀摘要清單，不可點擊跳轉編輯)
 final class DeletedTransactionsAttachment extends ChatAttachmentPayload {
   final List<AITransactionSummary> items;
-  final int totalAmount;
+  final String totalAmountSummary;
 
   const DeletedTransactionsAttachment({
     required this.items,
-    required this.totalAmount,
+    required this.totalAmountSummary,
   });
 }
 

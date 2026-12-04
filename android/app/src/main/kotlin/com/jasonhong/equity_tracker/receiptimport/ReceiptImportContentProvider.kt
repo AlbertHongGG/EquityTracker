@@ -28,7 +28,7 @@ class ReceiptImportContentProvider : ContentProvider() {
 
     companion object {
         const val METHOD_IMPORT_BATCH = "import_receipts_batch"
-        const val SUPPORTED_SCHEMA_VERSION = 3
+        const val SUPPORTED_SCHEMA_VERSION = 4
 
         const val KEY_SCHEMA_VERSION = "schema_version"
         const val KEY_PAYLOADS_JSON = "payloads_json"

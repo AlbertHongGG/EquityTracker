@@ -1,30 +1,50 @@
 package com.jasonhong.equity_tracker.autobookkeeping
 
+import com.jasonhong.equity_tracker.currency.CurrencySpec
+import java.math.BigDecimal
+
 class NotificationRuleMatcher {
 
-    private val amountRegexes = listOf(
-        // 1. 前綴提示詞 + 金額 (如：消費1463元、消費 NT$1,463、付款完成 250 元、扣款 500 元)
+    private data class CurrencyAmountMatch(
+        val currencyCode: String?,
+        val amountMajor: BigDecimal
+    )
+
+    private val currencyTokenPatterns: List<Pair<Regex, String>> = listOf(
+        Regex("""(?:JPY|日幣|日圓|円|¥)\s*([0-9]{1,3}(?:,[0-9]{3})+|[0-9]+)(?:\.([0-9]{1,2}))?""", RegexOption.IGNORE_CASE) to "JPY",
+        Regex("""([0-9]{1,3}(?:,[0-9]{3})+|[0-9]+)\s*(?:日幣|日圓|円|JPY)""", RegexOption.IGNORE_CASE) to "JPY",
+        Regex("""(?:USD|US\$|美元|美金)\s*([0-9]{1,3}(?:,[0-9]{3})+|[0-9]+)(?:\.([0-9]{1,2}))?""", RegexOption.IGNORE_CASE) to "USD",
+        Regex("""(?:EUR|€|歐元)\s*([0-9]{1,3}(?:,[0-9]{3})+|[0-9]+)(?:\.([0-9]{1,2}))?""", RegexOption.IGNORE_CASE) to "EUR",
+        Regex("""(?:KRW|₩|韓元|韓幣)\s*([0-9]{1,3}(?:,[0-9]{3})+|[0-9]+)""", RegexOption.IGNORE_CASE) to "KRW",
+        Regex("""(?:GBP|£|英鎊)\s*([0-9]{1,3}(?:,[0-9]{3})+|[0-9]+)(?:\.([0-9]{1,2}))?""", RegexOption.IGNORE_CASE) to "GBP",
+        Regex("""(?:HKD|HK\$|港幣)\s*([0-9]{1,3}(?:,[0-9]{3})+|[0-9]+)(?:\.([0-9]{1,2}))?""", RegexOption.IGNORE_CASE) to "HKD",
+        Regex("""(?:NT\$|TWD|新台幣|台幣)\s*([0-9]{1,3}(?:,[0-9]{3})+|[0-9]+)(?:\.([0-9]{1,2}))?""", RegexOption.IGNORE_CASE) to "TWD"
+    )
+
+    private val fallbackAmountRegexes = listOf(
         Regex(
-            """(?:消費|刷卡|付款|支付|金額|授權|交易|扣款|NT\$|TWD|\$)\D{0,8}?([0-9]{1,3}(?:,[0-9]{3})+|[0-9]+)(?:\.[0-9]+)?(?:\s*元)?""",
+            """(?:消費|刷卡|付款|支付|金額|授權|交易|扣款|\$)\D{0,8}?([0-9]{1,3}(?:,[0-9]{3})+|[0-9]+)(?:\.([0-9]{1,2}))?(?:\s*元)?""",
             RegexOption.IGNORE_CASE
         ),
-        // 2. 金額 + 後綴「元」 (如：1463元通知、2,500 元)
         Regex(
-            """(?<![0-9])([0-9]{1,3}(?:,[0-9]{3})+|[0-9]+)(?:\.[0-9]+)?\s*元"""
+            """(?<![0-9])([0-9]{1,3}(?:,[0-9]{3})+|[0-9]+)(?:\.([0-9]{1,2}))?\s*元"""
         )
     )
 
     private val interferenceCardRegex = Regex("""(?:末四碼|末4碼|卡號末|卡號)\s*\d+""")
     private val interferenceTimeRegex = Regex("""\d{1,2}:\d{2}""")
 
-    fun matchAndParse(event: RawNotificationEvent, rules: List<NotificationRuleDto>): MatchedExpense? {
+    fun matchAndParse(
+        event: RawNotificationEvent,
+        rules: List<NotificationRuleDto>,
+        systemPrimaryCurrency: String = CurrencySpec.DEFAULT_PRIMARY_CODE
+    ): MatchedExpense? {
         val fullText = "${event.title} ${event.body}".trim()
         if (fullText.isEmpty()) return null
 
         for (rule in rules) {
             if (!rule.isEnabled) continue
 
-            // 1. 機構識別 (PackageName 或 TitleKeywords)
             val packageMatched = rule.packageNames.isNotEmpty() && rule.packageNames.any { pkg ->
                 event.packageName.isNotEmpty() && event.packageName.contains(pkg, ignoreCase = true)
             }
@@ -33,7 +53,6 @@ class NotificationRuleMatcher {
                 event.title.contains(kw, ignoreCase = true)
             }
 
-            // LINE 主程式特別隔離：標題必須明確包含 LINE Pay 或 LINE 錢包
             if (event.packageName == "jp.naver.line.android") {
                 val isLinePayTitle = rule.titleKeywords.any { kw ->
                     event.title.contains(kw, ignoreCase = true)
@@ -43,39 +62,34 @@ class NotificationRuleMatcher {
                 }
             }
 
-            if (!packageMatched && !titleMatched) {
-                continue
-            }
+            if (!packageMatched && !titleMatched) continue
 
-            // 2. 排除關鍵字過濾 (Negative Keywords)
             val hasNegative = rule.negativeKeywords.any { neg ->
                 fullText.contains(neg, ignoreCase = true)
             }
-            if (hasNegative) {
-                continue
-            }
+            if (hasNegative) continue
 
-            // 3. 消費關鍵字過濾 (Body Keywords)
             if (rule.bodyKeywords.isNotEmpty()) {
                 val hasBodyKw = rule.bodyKeywords.any { kw ->
                     fullText.contains(kw, ignoreCase = true)
                 }
-                if (!hasBodyKw) {
-                    continue
-                }
+                if (!hasBodyKw) continue
             }
 
-            // 4. 提取金額
-            val amount = extractAmount(fullText)
-            if (amount == null || amount <= 0) {
-                continue
-            }
+            val extracted = extractCurrencyAndAmount(fullText) ?: continue
+            val resolvedCurrency = CurrencySpec.resolveOrDefault(
+                extracted.currencyCode ?: rule.defaultCurrencyCode,
+                fallbackCode = systemPrimaryCurrency
+            ).code
+            val amountMinor = CurrencySpec.majorToMinorUnits(extracted.amountMajor, resolvedCurrency)
+            if (amountMinor <= 0L) continue
 
             return MatchedExpense(
                 ruleId = rule.id,
                 ruleName = rule.name,
                 transactionTitle = rule.defaultTransactionTitle,
-                amount = amount,
+                currencyCode = resolvedCurrency,
+                amountMinor = amountMinor,
                 categoryId = rule.defaultCategoryId,
                 timestamp = event.timestamp,
                 rawBody = if (event.body.isNotEmpty()) event.body else event.title
@@ -85,21 +99,37 @@ class NotificationRuleMatcher {
         return null
     }
 
-    fun extractAmount(text: String): Int? {
-        // 先移除卡號末四碼與時間字元干擾
+    private fun extractCurrencyAndAmount(text: String): CurrencyAmountMatch? {
         val sanitized = text.replace(interferenceCardRegex, "")
             .replace(interferenceTimeRegex, "")
 
-        for (regex in amountRegexes) {
+        for ((regex, code) in currencyTokenPatterns) {
             val match = regex.find(sanitized)
             if (match != null) {
-                val amountStr = match.groups[1]?.value?.replace(",", "")
-                val valInt = amountStr?.toIntOrNull()
-                if (valInt != null && valInt > 0 && valInt < 10_000_000) {
-                    return valInt
+                val dec = buildBigDecimal(match)
+                if (dec != null && dec > BigDecimal.ZERO && dec < BigDecimal("10000000")) {
+                    return CurrencyAmountMatch(currencyCode = code, amountMajor = dec)
                 }
             }
         }
+
+        for (regex in fallbackAmountRegexes) {
+            val match = regex.find(sanitized)
+            if (match != null) {
+                val dec = buildBigDecimal(match)
+                if (dec != null && dec > BigDecimal.ZERO && dec < BigDecimal("10000000")) {
+                    return CurrencyAmountMatch(currencyCode = null, amountMajor = dec)
+                }
+            }
+        }
+
         return null
+    }
+
+    private fun buildBigDecimal(match: MatchResult): BigDecimal? {
+        val intPart = match.groups[1]?.value?.replace(",", "") ?: return null
+        val fracPart = if (match.groups.size > 2) match.groups[2]?.value else null
+        val raw = if (!fracPart.isNullOrEmpty()) "$intPart.$fracPart" else intPart
+        return raw.toBigDecimalOrNull()
     }
 }

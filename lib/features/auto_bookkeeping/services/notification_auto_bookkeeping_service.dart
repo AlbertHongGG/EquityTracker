@@ -1,17 +1,17 @@
 import 'dart:async';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:equity_tracker/core/router/global_navigator.dart';
-import 'package:equity_tracker/core/router/app_router.dart';
 import 'package:equity_tracker/core/providers/repository_providers.dart';
-import 'package:equity_tracker/features/transaction/providers/transaction_notifier.dart';
-import 'package:equity_tracker/features/notion_sync/controllers/notion_config_controller.dart';
-import 'package:equity_tracker/features/notion_sync/services/notion_sync_service.dart';
+import 'package:equity_tracker/core/router/app_router.dart';
 import 'package:equity_tracker/features/auto_bookkeeping/data/auto_bookkeeping_repository.dart';
 import 'package:equity_tracker/features/auto_bookkeeping/domain/models/raw_notification_data.dart';
+import 'package:equity_tracker/features/notion_sync/controllers/notion_config_controller.dart';
+import 'package:equity_tracker/features/notion_sync/services/notion_sync_service.dart';
+import 'package:equity_tracker/features/transaction/providers/transaction_notifier.dart';
 
 class NotificationAutoBookkeepingService {
-  static const MethodChannel _channel = MethodChannel('com.jasonhong.equitytracker/notification_listener');
+  static const MethodChannel _channel =
+      MethodChannel('com.jasonhong.equitytracker/notification_listener');
 
   final Ref _ref;
   final AutoBookkeepingRepository _repository;
@@ -23,12 +23,8 @@ class NotificationAutoBookkeepingService {
     if (_isInitialized) return;
     _isInitialized = true;
 
-    // 確保規則已預載同步至共用 SharedPreferences
     await _repository.getRules();
-
     _channel.setMethodCallHandler(_handleNativeCall);
-
-    // 檢查冷啟動時是否有因點擊通知而要求編輯的交易
     await checkInitialEditRequest();
   }
 
@@ -58,7 +54,8 @@ class NotificationAutoBookkeepingService {
 
   Future<bool> simulateNotification(RawNotificationData raw) async {
     try {
-      final bool? result = await _channel.invokeMethod<bool>('simulateNotification', raw.toMap());
+      final bool? result =
+          await _channel.invokeMethod<bool>('simulateNotification', raw.toMap());
       return result ?? false;
     } catch (_) {
       return false;
@@ -68,10 +65,7 @@ class NotificationAutoBookkeepingService {
   Future<dynamic> _handleNativeCall(MethodCall call) async {
     switch (call.method) {
       case 'onTransactionAdded':
-        // 原生管線已直接寫入 SQLite，在此通知 Riverpod 刷新畫面
         _ref.invalidate(transactionListProvider);
-        
-        // 若啟用 Notion 同步，排程序列化背景推播
         final notionConfig = _ref.read(notionConfigControllerProvider);
         if (notionConfig.isEnabled) {
           _ref.read(notionSyncServiceProvider).schedulePush();
@@ -89,9 +83,11 @@ class NotificationAutoBookkeepingService {
   }
 
   Future<void> _navigateToEditScreen(int txId) async {
-    final tx = await _ref.read(transactionRepositoryProvider).getTransactionById(txId);
+    final tx =
+        await _ref.read(transactionRepositoryProvider).getTransactionById(txId);
     if (tx == null) return;
 
-    _ref.read(goRouterProvider).push('/add-transaction', extra: {'transaction': tx});
+    final route = tx.isExchange ? '/add-exchange' : '/add-transaction';
+    _ref.read(goRouterProvider).push(route, extra: {'transaction': tx});
   }
 }

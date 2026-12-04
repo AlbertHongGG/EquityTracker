@@ -10,6 +10,7 @@ import androidx.core.app.NotificationCompat
 import com.jasonhong.equity_tracker.MainActivity
 import com.jasonhong.equity_tracker.R
 import com.jasonhong.equity_tracker.autobookkeeping.AutoBookkeepingNotifier
+import com.jasonhong.equity_tracker.currency.CurrencySpec
 import java.util.concurrent.atomic.AtomicInteger
 
 class ReceiptImportNotifier {
@@ -27,16 +28,20 @@ class ReceiptImportNotifier {
         val (title, body, firstTxId) = if (importedItems.size == 1) {
             val single = importedItems.first()
             val merchant = single.merchant.ifBlank { "收據消費" }
-            val singleBody = if (single.totalAmount > 0) {
-                "已成功匯入 ${single.insertedCount} 筆收據帳務（NT\$${single.totalAmount}）"
+            val singleBody = if (single.totalAmountMinor > 0) {
+                val formatted = CurrencySpec.formatMinorUnits(single.totalAmountMinor, single.currencyCode)
+                "已成功匯入 ${single.insertedCount} 筆收據帳務（$formatted）"
             } else {
                 "已成功匯入 ${single.insertedCount} 筆收據帳務"
             }
             Triple("自動記帳：$merchant", singleBody, single.insertedIds.firstOrNull())
         } else {
-            val totalAmount = batchResult.totalImportedAmount
+            val totalsSummary = batchResult.importedTotalsByCurrency.entries.joinToString("、") { (code, minor) ->
+                CurrencySpec.formatMinorUnits(minor, code)
+            }
+            val amountSuffix = if (totalsSummary.isNotEmpty()) "（$totalsSummary）" else ""
             val batchBody =
-                "已匯入 ${batchResult.importedReceiptCount} 張收據，共 ${batchResult.totalInsertedTransactions} 筆帳務（NT\$$totalAmount）"
+                "已匯入 ${batchResult.importedReceiptCount} 張收據，共 ${batchResult.totalInsertedTransactions} 筆帳務$amountSuffix"
             Triple("自動記帳完成", batchBody, batchResult.firstInsertedId)
         }
 

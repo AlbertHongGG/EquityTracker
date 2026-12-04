@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:intl/intl.dart';
 
+import 'package:equity_tracker/core/currency/currency_formatter.dart';
 import 'package:equity_tracker/core/enums/transaction_type.dart';
 import 'package:equity_tracker/core/theme/app_colors.dart';
 
@@ -196,7 +197,10 @@ class RecurringTransactionItem extends ConsumerWidget {
                     FittedBox(
                       fit: BoxFit.scaleDown,
                       child: Text(
-                        "${isExpense ? '-' : '+'}\$${transaction.amount}",
+                        CurrencyFormatter.formatSigned(
+                          transaction.money,
+                          isPositive: !isExpense,
+                        ),
                         style: TextStyle(
                           color: isExpense ? AppColors.expense : AppColors.income,
                           fontWeight: FontWeight.bold,

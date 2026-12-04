@@ -227,10 +227,14 @@ class NotionSyncService {
         final txId = tx.id;
         if (txId == null) continue;
 
-        final category = categories.firstWhere(
-          (c) => c.id == tx.categoryId,
-          orElse: () => categories.first,
-        );
+        final String? categoryName = tx.isExchange
+            ? null
+            : categories
+                .firstWhere(
+                  (c) => c.id == tx.categoryId,
+                  orElse: () => categories.first,
+                )
+                .name;
 
         switch (tx.syncStatus) {
           case SyncStatus.pendingCreate:
@@ -238,7 +242,7 @@ class NotionSyncService {
               token,
               dbId,
               tx,
-              category.name,
+              categoryName,
             );
             if (newId != null) {
               await _transactionRepository.markCreatedOnRemote(
@@ -254,14 +258,13 @@ class NotionSyncService {
                 token,
                 dbId,
                 tx,
-                category.name,
+                categoryName,
               );
               if (newId != null) {
                 await _transactionRepository.markCreatedOnRemote(
                   id: txId,
                   notionId: newId,
                 );
-                // 若剛建立的資料已為 pendingUpdate 且未再變動，直接標記同步完成
                 await _transactionRepository.markUpdatedOnRemote(
                   id: txId,
                   expectedSyncVersion: tx.syncVersion,
@@ -273,7 +276,7 @@ class NotionSyncService {
                 token,
                 tx.notionId!,
                 tx,
-                category.name,
+                categoryName,
               );
               if (success) {
                 await _transactionRepository.markUpdatedOnRemote(

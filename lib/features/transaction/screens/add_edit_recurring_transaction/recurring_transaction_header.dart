@@ -1,81 +1,46 @@
 import 'package:flutter/material.dart';
+import 'package:equity_tracker/core/currency/currency.dart';
 import 'package:equity_tracker/core/enums/transaction_type.dart';
 import 'package:equity_tracker/core/theme/app_colors.dart';
+import 'package:equity_tracker/features/transaction/widgets/form/amount_currency_display.dart';
 
 class RecurringTransactionHeader extends StatelessWidget {
   final TransactionType type;
+  final Currency currency;
   final TextEditingController amountController;
   final TextEditingController titleController;
   final FocusNode titleFocusNode;
   final VoidCallback onAmountTap;
+  final VoidCallback onCurrencyTap;
 
   const RecurringTransactionHeader({
     super.key,
     required this.type,
+    required this.currency,
     required this.amountController,
     required this.titleController,
     required this.titleFocusNode,
     required this.onAmountTap,
+    required this.onCurrencyTap,
   });
 
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final txtColor = isDark ? Colors.white : Colors.black;
+    final accentColor =
+        type == TransactionType.income ? AppColors.income : AppColors.expense;
 
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 24.0),
       child: Column(
         children: [
-          GestureDetector(
-            onTap: onAmountTap,
-            child: IntrinsicWidth(
-              child: Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 8,
-                  vertical: 4,
-                ),
-                decoration: BoxDecoration(
-                  border: Border(
-                    bottom: BorderSide(
-                      color: (type == TransactionType.income
-                              ? AppColors.income
-                              : AppColors.expense)
-                          .withValues(alpha: 0.3),
-                      width: 2,
-                    ),
-                  ),
-                ),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  crossAxisAlignment: CrossAxisAlignment.baseline,
-                  textBaseline: TextBaseline.alphabetic,
-                  children: [
-                    const Text(
-                      '\$',
-                      style: TextStyle(
-                        fontSize: 32,
-                        color: Colors.grey,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-                    const SizedBox(width: 4),
-                    Text(
-                      amountController.text.isEmpty
-                          ? '0'
-                          : amountController.text,
-                      style: TextStyle(
-                        fontSize: 64,
-                        fontWeight: FontWeight.bold,
-                        color: type == TransactionType.income
-                            ? AppColors.income
-                            : AppColors.expense,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
+          AmountCurrencyDisplay(
+            currencySymbol: currency.symbol,
+            amountText: amountController.text,
+            accentColor: accentColor,
+            onAmountTap: onAmountTap,
+            onCurrencyTap: onCurrencyTap,
           ),
           const SizedBox(height: 12),
           TextField(

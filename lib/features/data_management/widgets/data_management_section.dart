@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -25,9 +26,6 @@ class _DataManagementSectionState extends ConsumerState<DataManagementSection> {
 
   Future<void> _exportBackup() async {
     try {
-      final String? selectedDirectory = await FilePicker.getDirectoryPath();
-      if (selectedDirectory == null) return;
-
       setState(() => _isLoading = true);
 
       if (mounted) {
@@ -48,22 +46,35 @@ class _DataManagementSectionState extends ConsumerState<DataManagementSection> {
       final hh = now.hour.toString().padLeft(2, '0');
       final min = now.minute.toString().padLeft(2, '0');
       final ss = now.second.toString().padLeft(2, '0');
-      final timestamp = '$yyyy${mm}${dd}_$hh$min$ss';
+      final timestamp = '$yyyy$mm${dd}_$hh$min$ss';
       final filename = 'equity_tracker_backup_$timestamp.json';
-      final path = '$selectedDirectory/$filename';
-
-      final file = File(path);
-      await file.writeAsString(jsonContent);
 
       if (mounted) {
         Navigator.of(context).pop();
+      }
+
+      // 使用系統原生 SAF saveFile(bytes: ...) 避免 Android 11+ Scoped Storage 直接寫目錄權限錯誤
+      final savedPath = await FilePicker.saveFile(
+        dialogTitle: 'Save Backup JSON',
+        fileName: filename,
+        type: FileType.custom,
+        allowedExtensions: ['json'],
+        bytes: utf8.encode(jsonContent),
+      );
+
+      if (mounted) {
         setState(() => _isLoading = false);
       }
-      ref.read(inAppNotificationServiceProvider).showSuccess('Backup saved to: $filename');
+
+      if (savedPath != null) {
+        ref
+            .read(inAppNotificationServiceProvider)
+            .showSuccess('Backup saved: $filename');
+      }
     } catch (e) {
       if (mounted) {
         if (_isLoading) {
-          Navigator.of(context).pop();
+          Navigator.of(context, rootNavigator: true).maybePop();
           setState(() => _isLoading = false);
         }
       }

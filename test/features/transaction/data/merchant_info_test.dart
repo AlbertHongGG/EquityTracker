@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:equity_tracker/core/currency/money.dart';
 import 'package:equity_tracker/core/enums/transaction_type.dart';
 import 'package:equity_tracker/features/transaction/data/merchant_info.dart';
 import 'package:equity_tracker/features/transaction/data/transaction_details_draft.dart';
@@ -54,7 +55,7 @@ void main() {
         id: 1,
         title: '停車費',
         type: TransactionType.expense,
-        amount: 15,
+        money: Money(minorUnits: 15, currencyCode: 'TWD'),
         categoryId: 'cat-1',
         date: now,
         createdAt: now,

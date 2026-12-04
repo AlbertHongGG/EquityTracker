@@ -43,7 +43,8 @@ String buildBatchCategorizationUserPrompt(List<AITransactionSummary> items) {
     'id': t.id,
     'title': t.title,
     'note': t.note ?? '',
-    'amount': t.amount,
+    'currency': t.money.currencyCode,
+    'amount': t.money.majorUnits,
   }).toList();
 
   return '''請對以下 ${items.length} 筆交易項目進行分類：

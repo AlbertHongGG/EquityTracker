@@ -1,30 +1,33 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_staggered_animations/flutter_staggered_animations.dart';
-
+import 'package:equity_tracker/core/router/app_router.dart';
+import 'package:equity_tracker/features/transaction/data/transaction_model.dart';
+import 'package:equity_tracker/features/transaction/domain/calculate_daily_totals_usecase.dart';
 import 'package:equity_tracker/features/transaction/screens/add_edit_transaction/add_edit_transaction_screen.dart';
 import 'package:equity_tracker/features/transaction/widgets/common/date_header.dart';
+import 'package:equity_tracker/features/transaction/widgets/common/exchange_transaction_item.dart';
 import 'package:equity_tracker/features/transaction/widgets/common/transaction_item.dart';
-import 'package:equity_tracker/features/transaction/data/transaction_model.dart';
 
 class DailyTransactionCard extends StatelessWidget {
   final DateTime date;
   final List<TransactionModel> transactions;
   final int index;
-  final String currencySymbol;
+  final String activeCurrencyCode;
 
   const DailyTransactionCard({
     super.key,
     required this.date,
     required this.transactions,
     required this.index,
-    required this.currencySymbol,
+    required this.activeCurrencyCode,
   });
 
   @override
   Widget build(BuildContext context) {
-    final dayTotal = transactions.fold<int>(
-      0,
-      (sum, t) => t.type.name == 'income' ? sum + t.amount : sum - t.amount,
+    const dailyTotalsUseCase = CalculateDailyTotalsUseCase();
+    final dayNet = dailyTotalsUseCase.execute(
+      transactions: transactions,
+      currencyCode: activeCurrencyCode,
     );
 
     return AnimationConfiguration.staggeredList(
@@ -61,8 +64,7 @@ class DailyTransactionCard extends StatelessWidget {
                   },
                   child: DateHeader(
                     date: date,
-                    totalAmount: dayTotal,
-                    currencySymbol: currencySymbol,
+                    netAmount: dayNet,
                   ),
                 ),
                 for (var i = 0; i < transactions.length; i++) ...[
@@ -78,18 +80,19 @@ class DailyTransactionCard extends StatelessWidget {
                             .withValues(alpha: 0.05),
                       ),
                     ),
-                  TransactionItem(
-                    transaction: transactions[i],
-                    onTap: () {
-                      Navigator.push(
-                        context,
-                        MaterialPageRoute(
-                          builder: (context) =>
-                              AddEditTransactionScreen(transaction: transactions[i]),
-                        ),
-                      );
-                    },
-                  ),
+                  if (transactions[i].isExchange)
+                    ExchangeTransactionItem(
+                      transaction: transactions[i],
+                      activeCurrencyCode: activeCurrencyCode,
+                      onTap: () =>
+                          openTransactionEditor(context, transactions[i]),
+                    )
+                  else
+                    TransactionItem(
+                      transaction: transactions[i],
+                      onTap: () =>
+                          openTransactionEditor(context, transactions[i]),
+                    ),
                 ],
                 const SizedBox(height: 8),
               ],

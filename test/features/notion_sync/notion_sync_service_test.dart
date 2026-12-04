@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:equity_tracker/core/currency/money.dart';
 import 'package:equity_tracker/core/enums/sync_status.dart';
 import 'package:equity_tracker/core/enums/transaction_type.dart';
 import 'package:equity_tracker/features/category/data/category_model.dart';
@@ -154,11 +155,11 @@ class _FakeNotionApiClient extends NotionApiClient {
     String token,
     String dbId,
     TransactionModel transaction,
-    String categoryName,
+    String? categoryName,
   ) async {
     createdPayloads.add(transaction);
     if (onCreate != null) {
-      return await onCreate!(transaction, categoryName);
+      return await onCreate!(transaction, categoryName ?? '');
     }
     await Future<void>.delayed(const Duration(milliseconds: 20));
     return 'notion_page_${_pageSeq++}';
@@ -169,11 +170,11 @@ class _FakeNotionApiClient extends NotionApiClient {
     String token,
     String pageId,
     TransactionModel transaction,
-    String categoryName,
+    String? categoryName,
   ) async {
-    updatedPayloads.add((pageId, transaction, categoryName));
+    updatedPayloads.add((pageId, transaction, categoryName ?? ''));
     if (onUpdate != null) {
-      return await onUpdate!(pageId, transaction, categoryName);
+      return await onUpdate!(pageId, transaction, categoryName ?? '');
     }
     await Future<void>.delayed(const Duration(milliseconds: 10));
     return true;
@@ -253,7 +254,7 @@ void main() {
       txRepo.seed(TransactionModel(
         title: '統一超商',
         type: TransactionType.expense,
-        amount: 6,
+        money: Money(minorUnits: 6, currencyCode: 'TWD'),
         categoryId: 'cat_invoice',
         date: now,
         createdAt: now,
@@ -262,7 +263,7 @@ void main() {
       txRepo.seed(TransactionModel(
         title: '全聯實業',
         type: TransactionType.expense,
-        amount: 23,
+        money: Money(minorUnits: 23, currencyCode: 'TWD'),
         categoryId: 'cat_invoice',
         date: now,
         createdAt: now,
@@ -271,7 +272,7 @@ void main() {
       txRepo.seed(TransactionModel(
         title: '義美吉盛',
         type: TransactionType.expense,
-        amount: 128,
+        money: Money(minorUnits: 128, currencyCode: 'TWD'),
         categoryId: 'cat_invoice',
         date: now,
         createdAt: now,
@@ -311,7 +312,7 @@ void main() {
       txRepo.seed(TransactionModel(
         title: '第1筆',
         type: TransactionType.expense,
-        amount: 50,
+        money: Money(minorUnits: 50, currencyCode: 'TWD'),
         categoryId: 'cat_invoice',
         date: now,
         createdAt: now,
@@ -325,7 +326,7 @@ void main() {
       txRepo.seed(TransactionModel(
         title: '第2筆',
         type: TransactionType.expense,
-        amount: 99,
+        money: Money(minorUnits: 99, currencyCode: 'TWD'),
         categoryId: 'cat_invoice',
         date: now,
         createdAt: now,
@@ -355,7 +356,7 @@ void main() {
       final seeded = txRepo.seed(TransactionModel(
         title: '全聯實業',
         type: TransactionType.expense,
-        amount: 23,
+        money: Money(minorUnits: 23, currencyCode: 'TWD'),
         categoryId: 'cat_invoice',
         date: now,
         createdAt: now,
@@ -405,7 +406,7 @@ void main() {
         notionId: 'page_existing',
         title: '午餐 v1',
         type: TransactionType.expense,
-        amount: 100,
+        money: Money(minorUnits: 100, currencyCode: 'TWD'),
         categoryId: 'cat_food',
         date: now,
         createdAt: now,
@@ -419,7 +420,7 @@ void main() {
       // v1 推播尚未結束，使用者又改為 v2
       txRepo.store[seeded.id!] = txRepo.store[seeded.id!]!.copyWith(
         title: '午餐 v2',
-        amount: 120,
+        money: Money(minorUnits: 120, currencyCode: 'TWD'),
         syncStatus: SyncStatus.pendingUpdate,
         syncVersion: 2,
       );
@@ -441,7 +442,7 @@ void main() {
           notionId: 'remote_page_1',
           title: '遠端帳目',
           type: TransactionType.expense,
-          amount: 88,
+          money: Money(minorUnits: 88, currencyCode: 'TWD'),
           categoryId: 'cat_food',
           date: now,
           createdAt: now,

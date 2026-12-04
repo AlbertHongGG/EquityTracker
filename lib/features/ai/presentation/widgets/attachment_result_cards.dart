@@ -1,12 +1,12 @@
 import 'package:flutter/material.dart';
-import 'package:go_router/go_router.dart';
+import 'package:equity_tracker/core/currency/currency_formatter.dart';
+import 'package:equity_tracker/core/router/app_router.dart';
 import 'package:equity_tracker/features/ai/domain/entities/ai_transaction_summary.dart';
 import 'package:equity_tracker/features/ai/domain/entities/ai_transaction_view_item.dart';
 import 'package:equity_tracker/features/ai/domain/entities/category_correction_item.dart';
 import 'package:equity_tracker/features/ai/domain/entities/title_correction_item.dart';
 import 'package:equity_tracker/features/ai/domain/models/chat_message.dart';
 import 'package:equity_tracker/features/transaction/data/transaction_model.dart';
-import 'package:equity_tracker/core/enums/transaction_type.dart';
 
 class AttachmentResultCards extends StatelessWidget {
   final ChatAttachmentPayload payload;
@@ -29,9 +29,9 @@ class AttachmentResultCards extends StatelessWidget {
         _buildTitleCorrections(context, items),
       DeletedTransactionsAttachment(
         :final items,
-        :final totalAmount,
+        :final totalAmountSummary,
       ) =>
-        _buildDeletedTransactions(context, items, totalAmount),
+        _buildDeletedTransactions(context, items, totalAmountSummary),
     };
   }
 
@@ -49,20 +49,27 @@ class AttachmentResultCards extends StatelessWidget {
             child: InkWell(
               borderRadius: BorderRadius.circular(12),
               onTap: () {
-                final tx = TransactionModel(
-                  id: item.id,
-                  title: item.title,
-                  amount: item.amount,
-                  categoryId: item.categoryId,
-                  type: item.isExpense
-                      ? TransactionType.expense
-                      : TransactionType.income,
-                  date: item.date,
-                  createdAt: DateTime.now(),
-                  note: item.note,
-                );
+                final tx = item.isExchange && item.exchangeReceivedMoney != null
+                    ? TransactionModel.exchange(
+                        id: item.id,
+                        title: item.title,
+                        spent: item.money,
+                        received: item.exchangeReceivedMoney!,
+                        date: item.date,
+                        note: item.note,
+                      )
+                    : TransactionModel(
+                        id: item.id,
+                        title: item.title,
+                        money: item.money,
+                        categoryId: item.categoryId,
+                        type: item.type,
+                        date: item.date,
+                        createdAt: DateTime.now(),
+                        note: item.note,
+                      );
                 Navigator.of(context).pop();
-                context.push('/add-transaction', extra: {'transaction': tx});
+                openTransactionEditor(context, tx);
               },
               child: Container(
                 padding: const EdgeInsets.all(12),
@@ -116,7 +123,7 @@ class AttachmentResultCards extends StatelessWidget {
                       ),
                     ),
                     Text(
-                      '\$${item.amount}',
+                      CurrencyFormatter.format(item.money),
                       style: TextStyle(
                         fontSize: 16,
                         fontWeight: FontWeight.bold,
@@ -150,18 +157,16 @@ class AttachmentResultCards extends StatelessWidget {
               child: InkWell(
                 borderRadius: BorderRadius.circular(12),
                 onTap: () {
-                  final tx = TransactionModel(
+                  final tx = TransactionModel.expense(
                     id: item.transactionId,
                     title: item.title,
-                    amount: item.amount,
+                    money: item.money,
                     categoryId: item.newCategoryId,
-                    type: TransactionType.expense,
                     date: item.date,
-                    createdAt: DateTime.now(),
                     note: item.note,
                   );
                   Navigator.of(context).pop();
-                  context.push('/add-transaction', extra: {'transaction': tx});
+                  openTransactionEditor(context, tx);
                 },
                 child: Container(
                   padding: const EdgeInsets.all(12),
@@ -240,7 +245,7 @@ class AttachmentResultCards extends StatelessWidget {
                         ),
                       ),
                       Text(
-                        '\$${item.amount}',
+                        CurrencyFormatter.format(item.money),
                         style: TextStyle(
                           fontSize: 16,
                           fontWeight: FontWeight.bold,
@@ -275,18 +280,16 @@ class AttachmentResultCards extends StatelessWidget {
               child: InkWell(
                 borderRadius: BorderRadius.circular(12),
                 onTap: () {
-                  final tx = TransactionModel(
+                  final tx = TransactionModel.expense(
                     id: item.transactionId,
                     title: item.newTitle,
-                    amount: item.amount,
+                    money: item.money,
                     categoryId: item.categoryId,
-                    type: TransactionType.expense,
                     date: item.date,
-                    createdAt: DateTime.now(),
                     note: item.note,
                   );
                   Navigator.of(context).pop();
-                  context.push('/add-transaction', extra: {'transaction': tx});
+                  openTransactionEditor(context, tx);
                 },
                 child: Container(
                   padding: const EdgeInsets.all(12),
@@ -361,7 +364,7 @@ class AttachmentResultCards extends StatelessWidget {
                       ),
                       const SizedBox(width: 8),
                       Text(
-                        '\$${item.amount}',
+                        CurrencyFormatter.format(item.money),
                         style: TextStyle(
                           fontSize: 16,
                           fontWeight: FontWeight.bold,
@@ -383,7 +386,7 @@ class AttachmentResultCards extends StatelessWidget {
   Widget _buildDeletedTransactions(
     BuildContext context,
     List<AITransactionSummary> items,
-    int totalAmount,
+    String totalAmountSummary,
   ) {
     const maxDisplay = 5;
     final visibleItems = items.take(maxDisplay).toList();
@@ -431,7 +434,7 @@ class AttachmentResultCards extends StatelessWidget {
                   ),
                 ),
                 Text(
-                  '總計 \$$totalAmount',
+                  '總計 $totalAmountSummary',
                   style: TextStyle(
                     fontSize: 13,
                     fontWeight: FontWeight.bold,
@@ -471,7 +474,7 @@ class AttachmentResultCards extends StatelessWidget {
                     ),
                     const SizedBox(width: 8),
                     Text(
-                      '\$${item.amount}',
+                      CurrencyFormatter.format(item.money),
                       style: TextStyle(
                         fontSize: 13,
                         fontFamily: 'Outfit',

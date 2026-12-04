@@ -1,4 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:equity_tracker/core/currency/currency_registry.dart';
+import 'package:equity_tracker/core/currency/money_input_parser.dart';
 import 'package:equity_tracker/core/enums/transaction_type.dart';
 import 'package:equity_tracker/features/transaction/data/merchant_info.dart';
 import 'package:equity_tracker/features/transaction/data/transaction_details_draft.dart';
@@ -7,8 +9,8 @@ import 'package:equity_tracker/features/transaction/providers/transaction_notifi
 
 class AddEditTransactionState {
   final TransactionType type;
+  final String currencyCode;
   final DateTime date;
-  final int amount;
   final String title;
   final String note;
   final MerchantInfo merchantInfo;
@@ -18,8 +20,8 @@ class AddEditTransactionState {
 
   AddEditTransactionState({
     required this.type,
+    required this.currencyCode,
     required this.date,
-    this.amount = 0,
     this.title = '',
     this.note = '',
     this.merchantInfo = const MerchantInfo.empty(),
@@ -38,23 +40,24 @@ class AddEditTransactionState {
 
   AddEditTransactionState copyWith({
     TransactionType? type,
+    String? currencyCode,
     DateTime? date,
-    int? amount,
     String? title,
     String? note,
     MerchantInfo? merchantInfo,
     String? categoryId,
+    bool clearCategory = false,
     bool? isSaving,
     String? error,
   }) {
     return AddEditTransactionState(
       type: type ?? this.type,
+      currencyCode: currencyCode ?? this.currencyCode,
       date: date ?? this.date,
-      amount: amount ?? this.amount,
       title: title ?? this.title,
       note: note ?? this.note,
       merchantInfo: merchantInfo ?? this.merchantInfo,
-      categoryId: categoryId ?? this.categoryId,
+      categoryId: clearCategory ? null : (categoryId ?? this.categoryId),
       isSaving: isSaving ?? this.isSaving,
       error: error,
     );
@@ -68,6 +71,7 @@ class AddEditTransactionController extends Notifier<AddEditTransactionState> {
   AddEditTransactionState build() {
     return AddEditTransactionState(
       type: TransactionType.expense,
+      currencyCode: CurrencyRegistry.defaultPrimaryCode,
       date: DateTime.now(),
     );
   }
@@ -77,43 +81,50 @@ class AddEditTransactionController extends Notifier<AddEditTransactionState> {
     if (transaction != null) {
       state = AddEditTransactionState(
         type: transaction.type,
+        currencyCode: transaction.money.currencyCode,
         date: transaction.date,
-        amount: transaction.amount,
         title: transaction.title ?? '',
         note: transaction.note ?? '',
         merchantInfo: transaction.merchantInfo,
         categoryId: transaction.categoryId,
       );
-    } else if (initialDate != null) {
-      final now = DateTime.now();
-      state = state.copyWith(
-        date: DateTime(
-          initialDate.year,
-          initialDate.month,
-          initialDate.day,
-          now.hour,
-          now.minute,
-          now.second,
-        ),
-      );
-    } else {
-      state = AddEditTransactionState(
-        type: TransactionType.expense,
-        date: DateTime.now(),
-      );
+      return;
     }
+
+    final defaultCurrency = ref.read(selectedCurrencyProvider);
+    final now = DateTime.now();
+    final date = initialDate != null
+        ? DateTime(
+            initialDate.year,
+            initialDate.month,
+            initialDate.day,
+            now.hour,
+            now.minute,
+            now.second,
+          )
+        : now;
+
+    state = AddEditTransactionState(
+      type: TransactionType.expense,
+      currencyCode: defaultCurrency,
+      date: date,
+    );
   }
 
   void updateType(TransactionType type) {
-    state = state.copyWith(type: type, categoryId: null); // Reset category on type change
+    if (type.isExchange) return;
+    state = state.copyWith(type: type, clearCategory: true);
+  }
+
+  void updateCurrency(String currencyCode) {
+    state = state.copyWith(
+      currencyCode: CurrencyRegistry.of(currencyCode).code,
+      error: null,
+    );
   }
 
   void updateDate(DateTime date) {
     state = state.copyWith(date: date);
-  }
-
-  void updateAmount(int amount) {
-    state = state.copyWith(amount: amount);
   }
 
   void updateCategory(String categoryId) {
@@ -128,15 +139,15 @@ class AddEditTransactionController extends Notifier<AddEditTransactionState> {
     );
   }
 
-  // Returns true if save was successful
   Future<bool> saveTransaction({
     required String titleText,
     required String amountText,
   }) async {
     if (state.isSaving) return false;
 
-    final parsed = int.tryParse(amountText);
-    if (parsed == null || parsed <= 0) {
+    final parsedMoney =
+        MoneyInputParser.tryParse(amountText, state.currencyCode);
+    if (parsedMoney == null || !parsedMoney.isPositive) {
       state = state.copyWith(error: 'Amount must be > 0');
       return false;
     }
@@ -148,24 +159,51 @@ class AddEditTransactionController extends Notifier<AddEditTransactionState> {
     state = state.copyWith(isSaving: true, error: null);
 
     final trimmedNote = state.note.trim();
-    final newTx = TransactionModel(
-      id: _transaction?.id,
-      notionId: _transaction?.notionId,
-      title: titleText.isNotEmpty ? titleText : null,
-      type: state.type,
-      amount: parsed,
-      categoryId: state.categoryId!,
-      date: state.date,
-      createdAt: _transaction?.createdAt ?? DateTime.now(),
-      note: trimmedNote.isNotEmpty ? trimmedNote : null,
-      merchantInfo: state.merchantInfo.normalized,
-    );
+    final newTx = state.type == TransactionType.income
+        ? TransactionModel.income(
+            id: _transaction?.id,
+            notionId: _transaction?.notionId,
+            title: titleText.isNotEmpty ? titleText : null,
+            money: parsedMoney,
+            categoryId: state.categoryId!,
+            date: state.date,
+            createdAt: _transaction?.createdAt ?? DateTime.now(),
+            note: trimmedNote.isNotEmpty ? trimmedNote : null,
+            merchantInfo: state.merchantInfo.normalized,
+            syncStatus: _transaction?.syncStatus ??
+                TransactionModel.income(
+                  money: parsedMoney,
+                  categoryId: state.categoryId!,
+                  date: state.date,
+                ).syncStatus,
+            syncVersion: _transaction?.syncVersion ?? 0,
+          )
+        : TransactionModel.expense(
+            id: _transaction?.id,
+            notionId: _transaction?.notionId,
+            title: titleText.isNotEmpty ? titleText : null,
+            money: parsedMoney,
+            categoryId: state.categoryId!,
+            date: state.date,
+            createdAt: _transaction?.createdAt ?? DateTime.now(),
+            note: trimmedNote.isNotEmpty ? trimmedNote : null,
+            merchantInfo: state.merchantInfo.normalized,
+            syncStatus: _transaction?.syncStatus ??
+                TransactionModel.expense(
+                  money: parsedMoney,
+                  categoryId: state.categoryId!,
+                  date: state.date,
+                ).syncStatus,
+            syncVersion: _transaction?.syncVersion ?? 0,
+          );
 
     try {
       if (_transaction == null) {
         await ref.read(transactionListProvider.notifier).addTransaction(newTx);
       } else {
-        await ref.read(transactionListProvider.notifier).updateTransaction(newTx);
+        await ref
+            .read(transactionListProvider.notifier)
+            .updateTransaction(newTx);
       }
       state = state.copyWith(isSaving: false);
       return true;
@@ -177,11 +215,14 @@ class AddEditTransactionController extends Notifier<AddEditTransactionState> {
 
   Future<void> deleteTransaction() async {
     if (_transaction?.id != null) {
-      await ref.read(transactionListProvider.notifier).deleteTransaction(_transaction!.id!, _transaction!.notionId);
+      await ref
+          .read(transactionListProvider.notifier)
+          .deleteTransaction(_transaction!.id!, _transaction!.notionId);
     }
   }
 }
 
-final addEditTransactionControllerProvider = NotifierProvider<AddEditTransactionController, AddEditTransactionState>(
+final addEditTransactionControllerProvider =
+    NotifierProvider<AddEditTransactionController, AddEditTransactionState>(
   AddEditTransactionController.new,
 );

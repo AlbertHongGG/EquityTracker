@@ -6,10 +6,7 @@ class DeduplicationGuard(
     private val rawKeyWindowMs: Long = 10_000L,
     private val semanticWindowMs: Long = 15_000L
 ) {
-    // 記錄 sbn.key 的時間戳
     private val keyTimestamps = ConcurrentHashMap<String, Long>()
-
-    // 記錄業務語意簽章 (如 "rule_esun|160") 的時間戳
     private val semanticTimestamps = ConcurrentHashMap<String, Long>()
 
     fun shouldProcessRaw(key: String, currentTime: Long = System.currentTimeMillis()): Boolean {
@@ -23,8 +20,13 @@ class DeduplicationGuard(
         return true
     }
 
-    fun shouldProcessExpense(ruleId: String, amount: Int, currentTime: Long = System.currentTimeMillis()): Boolean {
-        val signature = "$ruleId|$amount"
+    fun shouldProcessExpense(
+        ruleId: String,
+        currencyCode: String,
+        amountMinor: Long,
+        currentTime: Long = System.currentTimeMillis()
+    ): Boolean {
+        val signature = "$ruleId|$currencyCode|$amountMinor"
         val lastTime = semanticTimestamps[signature]
         if (lastTime != null && (currentTime - lastTime) < semanticWindowMs) {
             return false

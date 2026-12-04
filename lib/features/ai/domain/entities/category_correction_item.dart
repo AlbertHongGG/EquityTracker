@@ -1,8 +1,10 @@
+import 'package:equity_tracker/core/currency/money.dart';
+
 class CategoryCorrectionItem {
   final int transactionId;
   final String title;
   final String? note;
-  final int amount;
+  final Money money;
   final DateTime date;
   final String oldCategoryId;
   final String oldCategoryName;
@@ -14,7 +16,7 @@ class CategoryCorrectionItem {
     required this.transactionId,
     required this.title,
     this.note,
-    required this.amount,
+    required this.money,
     required this.date,
     required this.oldCategoryId,
     required this.oldCategoryName,

@@ -9,6 +9,7 @@ import android.os.Build
 import androidx.core.app.NotificationCompat
 import com.jasonhong.equity_tracker.MainActivity
 import com.jasonhong.equity_tracker.R
+import com.jasonhong.equity_tracker.currency.CurrencySpec
 
 class AutoBookkeepingNotifier {
 
@@ -20,7 +21,6 @@ class AutoBookkeepingNotifier {
     fun sendSuccessNotification(context: Context, tx: InsertedTransactionResult) {
         val notificationManager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
 
-        // 確保 Channel 已建立
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             val channel = NotificationChannel(
                 CHANNEL_ID,
@@ -33,7 +33,6 @@ class AutoBookkeepingNotifier {
             notificationManager.createNotificationChannel(channel)
         }
 
-        // 點擊通知時啟動 MainActivity 並傳遞交易 ID
         val intent = Intent(context, MainActivity::class.java).apply {
             flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
             putExtra(EXTRA_EDIT_TX_ID, tx.id)
@@ -47,7 +46,8 @@ class AutoBookkeepingNotifier {
         )
 
         val title = "自動記帳：${tx.title}"
-        val body = "[${tx.categoryName}] 支出 $${tx.amount}"
+        val formatted = CurrencySpec.formatMinorUnits(tx.amountMinor, tx.currencyCode)
+        val body = "[${tx.categoryName}] 支出 $formatted"
 
         val notification = NotificationCompat.Builder(context, CHANNEL_ID)
             .setSmallIcon(R.mipmap.launcher_icon)
