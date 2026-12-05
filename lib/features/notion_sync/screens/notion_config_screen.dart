@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter/services.dart';
 import 'package:equity_tracker/features/notion_sync/controllers/notion_config_controller.dart';
 import 'package:equity_tracker/features/notion_sync/controllers/sync_progress_controller.dart';
+import 'package:equity_tracker/features/notion_sync/services/notion_sync_service.dart';
 import 'package:equity_tracker/core/widgets/app_switch.dart';
 import 'package:equity_tracker/core/widgets/premium_config_card.dart';
 import 'package:equity_tracker/core/widgets/premium_config_header.dart';
@@ -187,6 +188,41 @@ class _NotionConfigScreenState extends ConsumerState<NotionConfigScreen> with Si
                         ),
                       ),
                     ),
+                    if (state.connectionSuccess) ...[
+                      const SizedBox(height: 12),
+                      SizedBox(
+                        width: double.infinity,
+                        height: 48,
+                        child: OutlinedButton.icon(
+                          onPressed: ref.watch(syncProgressProvider).isSyncing
+                              ? null
+                              : () {
+                                  ref
+                                      .read(notionSyncServiceProvider)
+                                      .backfillAllToNotion();
+                                },
+                          icon: const Icon(Icons.sync_rounded, size: 18),
+                          label: const Text(
+                            'Re-sync All to Notion',
+                            style: TextStyle(
+                              fontFamily: 'Outfit',
+                              fontSize: 14,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                          style: OutlinedButton.styleFrom(
+                            foregroundColor:
+                                isDark ? Colors.white70 : Colors.black87,
+                            side: BorderSide(
+                              color: isDark ? Colors.white24 : Colors.black12,
+                            ),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(24),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
                         ],
                       ),
                     ),

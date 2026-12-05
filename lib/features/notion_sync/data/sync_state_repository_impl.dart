@@ -41,12 +41,30 @@ class SyncStateRepositoryImpl implements ISyncStateRepository {
   Future<void> setLastPullIds(List<String> ids) async => (await _prefs).setStringList('notion_last_pull_ids', ids);
 
   @override
+  Future<int> getSyncedSchemaVersion() async =>
+      (await _prefs).getInt('notion_synced_schema_version') ?? 0;
+
+  @override
+  Future<void> setSyncedSchemaVersion(int version) async =>
+      (await _prefs).setInt('notion_synced_schema_version', version);
+
+  @override
+  Future<int> getMarkedSchemaVersion() async =>
+      (await _prefs).getInt('notion_marked_schema_version') ?? 0;
+
+  @override
+  Future<void> setMarkedSchemaVersion(int version) async =>
+      (await _prefs).setInt('notion_marked_schema_version', version);
+
+  @override
   Future<void> resetCursors() async {
     await setIsEnabled(false);
     final p = await _prefs;
     await p.remove('notion_last_sync_time');
     await p.remove('notion_prev_sync_time');
     await p.remove('notion_last_pull_ids');
+    await p.remove('notion_synced_schema_version');
+    await p.remove('notion_marked_schema_version');
   }
 
   @override
@@ -58,6 +76,7 @@ class SyncStateRepositoryImpl implements ISyncStateRepository {
       'last_sync_time': await getLastSyncTime(),
       'prev_sync_time': await getPrevSyncTime(),
       'last_pull_ids': await getLastPullIds(),
+      'synced_schema_version': await getSyncedSchemaVersion(),
     };
   }
 
@@ -99,6 +118,12 @@ class SyncStateRepositoryImpl implements ISyncStateRepository {
       await setLastPullIds(pullIds);
     } else {
       await p.remove('notion_last_pull_ids');
+    }
+
+    if (state['synced_schema_version'] is int) {
+      await setSyncedSchemaVersion(state['synced_schema_version'] as int);
+    } else {
+      await p.remove('notion_synced_schema_version');
     }
   }
 }

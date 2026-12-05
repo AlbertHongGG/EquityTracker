@@ -62,7 +62,9 @@ class NotionTransactionMapper {
         'select': {'name': received.currencyCode},
       };
       properties[NotionSchema.counterAmount] = {'number': received.majorUnits};
-      properties[NotionSchema.category] = {'select': null};
+      properties[NotionSchema.category] = {
+        'select': {'name': NotionSchema.exchangeCategoryName},
+      };
     } else if (categoryName != null && categoryName.isNotEmpty) {
       properties[NotionSchema.category] = {
         'select': {'name': categoryName},

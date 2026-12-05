@@ -655,6 +655,19 @@ class TransactionRepository {
     );
   }
 
+  /// 將所有已同步至 Notion 的歷史交易標記為 pendingUpdate，以便依最新 Schema 補齊遠端欄位。
+  Future<int> markAllSyncedForRemoteBackfill() async {
+    final db = await _dbHelper.database;
+    return await db.rawUpdate(
+      '''
+      UPDATE transactions
+      SET syncStatus = ?, syncVersion = syncVersion + 1
+      WHERE notionId IS NOT NULL AND notionId != '' AND syncStatus = ?
+      ''',
+      [SyncStatus.pendingUpdate.name, SyncStatus.synced.name],
+    );
+  }
+
   Future<int> deleteTransaction(int id) async {
     final db = await _dbHelper.database;
     return await db.delete('transactions', where: 'id = ?', whereArgs: [id]);

@@ -6,6 +6,7 @@ import 'package:equity_tracker/core/logging/domain/api_log_category.dart';
 import 'package:equity_tracker/features/category/data/category_model.dart';
 import 'package:equity_tracker/features/notion_sync/data/notion_date_codec.dart';
 import 'package:equity_tracker/features/notion_sync/domain/notion_models.dart';
+import 'package:equity_tracker/features/notion_sync/domain/notion_schema_validator.dart';
 import 'package:equity_tracker/features/transaction/data/transaction_model.dart';
 
 class NotionApiClient {
@@ -16,8 +17,15 @@ class NotionApiClient {
 
   NotionApiClient([this.callRecorder]);
 
-  Future<bool> testConnection(String token, String dbId) async {
-    if (token.isEmpty || dbId.isEmpty) return false;
+  Future<NotionVerificationResult> verifyDatabase(
+    String token,
+    String dbId,
+  ) async {
+    if (token.isEmpty || dbId.isEmpty) {
+      return NotionVerificationResult.unreachable(
+        'Integration Token and Database ID are required.',
+      );
+    }
     final url = Uri.parse('https://api.notion.com/v1/databases/$dbId');
     final headers = {
       'Authorization': 'Bearer $token',
@@ -28,17 +36,52 @@ class NotionApiClient {
       final response = callRecorder != null
           ? await callRecorder!.recordHttpCall(
               category: ApiLogCategory.notionSync,
-              sourceName: 'testConnection',
+              sourceName: 'verifyDatabase',
               method: 'GET',
               url: url,
               headers: headers,
               action: () => http.get(url, headers: headers),
             )
           : await http.get(url, headers: headers);
-      return response.statusCode == 200;
-    } catch (e) {
-      return false;
+
+      if (response.statusCode != 200) {
+        return NotionVerificationResult.unreachable();
+      }
+
+      final data = jsonDecode(response.body);
+      final properties = data is Map<String, dynamic>
+          ? data['properties'] as Map<String, dynamic>?
+          : null;
+      if (properties == null) {
+        return NotionVerificationResult.unreachable(
+          'Invalid Notion database metadata response.',
+        );
+      }
+
+      final validation = NotionSchemaValidator.validate(properties);
+      if (!validation.isValid) {
+        return NotionVerificationResult.invalidSchema(validation);
+      }
+      return NotionVerificationResult.success();
+    } catch (_) {
+      return NotionVerificationResult.unreachable();
     }
+  }
+
+  Future<http.Response> _sendWithRateLimitRetry(
+    Future<http.Response> Function() send,
+  ) async {
+    const maxRetries = 2;
+    for (var attempt = 0; attempt <= maxRetries; attempt++) {
+      final response = await send();
+      if (response.statusCode != 429 || attempt == maxRetries) {
+        return response;
+      }
+      final retryAfterSec =
+          int.tryParse(response.headers['retry-after'] ?? '') ?? 1;
+      await Future.delayed(Duration(seconds: retryAfterSec.clamp(1, 5)));
+    }
+    return send();
   }
 
   Future<List<TransactionModel>> fetchTransactions(
@@ -167,16 +210,12 @@ class NotionApiClient {
               url: url,
               headers: headers,
               body: body,
-              action: () => http.post(
-                url,
-                headers: headers,
-                body: jsonEncode(body),
+              action: () => _sendWithRateLimitRetry(
+                () => http.post(url, headers: headers, body: jsonEncode(body)),
               ),
             )
-          : await http.post(
-              url,
-              headers: headers,
-              body: jsonEncode(body),
+          : await _sendWithRateLimitRetry(
+              () => http.post(url, headers: headers, body: jsonEncode(body)),
             );
 
       if (response.statusCode == 200) {
@@ -216,16 +255,12 @@ class NotionApiClient {
               url: url,
               headers: headers,
               body: body,
-              action: () => http.patch(
-                url,
-                headers: headers,
-                body: jsonEncode(body),
+              action: () => _sendWithRateLimitRetry(
+                () => http.patch(url, headers: headers, body: jsonEncode(body)),
               ),
             )
-          : await http.patch(
-              url,
-              headers: headers,
-              body: jsonEncode(body),
+          : await _sendWithRateLimitRetry(
+              () => http.patch(url, headers: headers, body: jsonEncode(body)),
             );
 
       return response.statusCode == 200;

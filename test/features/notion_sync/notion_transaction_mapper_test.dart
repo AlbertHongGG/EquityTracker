@@ -82,7 +82,10 @@ void main() {
       expect(props[NotionSchema.type]['select']['name'], 'exchange');
       expect(props[NotionSchema.counterCurrency]['select']['name'], 'JPY');
       expect(props[NotionSchema.counterAmount]['number'], 45000);
-      expect(props[NotionSchema.category]['select'], isNull);
+      expect(
+        props[NotionSchema.category]['select']['name'],
+        NotionSchema.exchangeCategoryName,
+      );
       expect(props[NotionSchema.note]['rich_text'][0]['text']['content'], '臨櫃換匯');
     });
   });

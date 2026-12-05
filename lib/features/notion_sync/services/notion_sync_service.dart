@@ -9,6 +9,7 @@ import 'package:equity_tracker/features/notion_sync/controllers/notion_config_co
 import 'package:equity_tracker/features/notion_sync/controllers/sync_progress_controller.dart';
 import 'package:equity_tracker/features/notion_sync/data/notion_api_client.dart';
 import 'package:equity_tracker/features/notion_sync/data/notion_date_codec.dart';
+import 'package:equity_tracker/features/notion_sync/domain/notion_schema.dart';
 import 'package:equity_tracker/features/notion_sync/domain/sync_state_repository.dart';
 import 'package:equity_tracker/features/transaction/data/transaction_repository.dart';
 import 'package:equity_tracker/features/transaction/providers/transaction_notifier.dart';
@@ -32,6 +33,7 @@ class NotionSyncService {
   final void Function(String finalStatus)? _onSyncStop;
   final Future<void> Function() _onTransactionsSynced;
   final DateTime Function() _now;
+  final Duration _pushDelay;
 
   Future<void>? _activeLoop;
   bool _pendingPush = false;
@@ -49,6 +51,7 @@ class NotionSyncService {
     void Function(String status, double progress)? onSyncProgress,
     void Function(String finalStatus)? onSyncStop,
     DateTime Function()? nowProvider,
+    Duration pushDelay = const Duration(milliseconds: 350),
   })  : _syncStateRepository = syncStateRepository,
         _apiClient = apiClient,
         _transactionRepository = transactionRepository,
@@ -58,7 +61,8 @@ class NotionSyncService {
         _onSyncStart = onSyncStart,
         _onSyncProgress = onSyncProgress,
         _onSyncStop = onSyncStop,
-        _now = nowProvider ?? DateTime.now;
+        _now = nowProvider ?? DateTime.now,
+        _pushDelay = pushDelay;
 
   /// 非同步排程一次靜默推播（Fire-and-Forget）。
   /// 若目前已有同步在執行，會自動合併為下一輪單次收尾推播，不會併發重入。
@@ -79,6 +83,13 @@ class NotionSyncService {
       _pendingFullSyncSilent = false;
     }
     return _ensureLoopRunning();
+  }
+
+  /// 手動將所有已同步至 Notion 的歷史交易重新標記並補齊最新 Schema 欄位。
+  Future<void> backfillAllToNotion() async {
+    await _syncStateRepository.setMarkedSchemaVersion(0);
+    await _syncStateRepository.setSyncedSchemaVersion(0);
+    await syncFromNotion(silent: false);
   }
 
   Future<void> undoNotionSync() async {
@@ -145,7 +156,23 @@ class NotionSyncService {
 
     if (!silent) _onSyncStart?.call('Pushing local changes...');
 
-    await _executePush();
+    final markedVersion = await _syncStateRepository.getMarkedSchemaVersion();
+    if (markedVersion < NotionSchema.currentVersion) {
+      await _transactionRepository.markAllSyncedForRemoteBackfill();
+      await _syncStateRepository.setMarkedSchemaVersion(
+        NotionSchema.currentVersion,
+      );
+    }
+
+    final pushAllSucceeded = await _executePush(showProgress: !silent);
+    if (pushAllSucceeded) {
+      final syncedVersion = await _syncStateRepository.getSyncedSchemaVersion();
+      if (syncedVersion < NotionSchema.currentVersion) {
+        await _syncStateRepository.setSyncedSchemaVersion(
+          NotionSchema.currentVersion,
+        );
+      }
+    }
 
     try {
       if (!silent) {
@@ -208,22 +235,34 @@ class NotionSyncService {
     }
   }
 
-  Future<void> _executePush() async {
+  Future<bool> _executePush({bool showProgress = false}) async {
     final config = _readConfig();
-    if (!_isConfigReady(config)) return;
+    if (!_isConfigReady(config)) return false;
 
     final pending = await _transactionRepository.getPendingTransactions();
-    if (pending.isEmpty) return;
+    if (pending.isEmpty) return true;
 
     try {
       final categories = await _categoryRepository.getCategories();
-      if (categories.isEmpty) return;
+      if (categories.isEmpty) return false;
 
       bool dataChanged = false;
+      bool allSucceeded = true;
       final token = config.token.trim();
       final dbId = config.dbId.trim();
 
-      for (final tx in pending) {
+      for (var i = 0; i < pending.length; i++) {
+        if (pending.length > 1 && i > 0 && _pushDelay > Duration.zero) {
+          await Future.delayed(_pushDelay);
+        }
+        if (showProgress && pending.length > 1) {
+          _onSyncProgress?.call(
+            'Syncing to Notion... (${i + 1}/${pending.length})',
+            0.2 * (i + 1) / pending.length,
+          );
+        }
+
+        final tx = pending[i];
         final txId = tx.id;
         if (txId == null) continue;
 
@@ -250,6 +289,8 @@ class NotionSyncService {
                 notionId: newId,
               );
               dataChanged = true;
+            } else {
+              allSucceeded = false;
             }
 
           case SyncStatus.pendingUpdate:
@@ -270,6 +311,8 @@ class NotionSyncService {
                   expectedSyncVersion: tx.syncVersion,
                 );
                 dataChanged = true;
+              } else {
+                allSucceeded = false;
               }
             } else {
               final success = await _apiClient.updateTransaction(
@@ -284,6 +327,8 @@ class NotionSyncService {
                   expectedSyncVersion: tx.syncVersion,
                 );
                 dataChanged = true;
+              } else {
+                allSucceeded = false;
               }
             }
 
@@ -294,6 +339,8 @@ class NotionSyncService {
               if (success) {
                 await _transactionRepository.finalizeRemoteDelete(txId);
                 dataChanged = true;
+              } else {
+                allSucceeded = false;
               }
             } else {
               await _transactionRepository.finalizeRemoteDelete(txId);
@@ -308,8 +355,10 @@ class NotionSyncService {
       if (dataChanged) {
         await _onTransactionsSynced();
       }
+      return allSucceeded;
     } catch (e) {
       debugPrint('Push Error: $e');
+      return false;
     }
   }
 

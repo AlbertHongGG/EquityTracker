@@ -7,6 +7,7 @@ import 'package:equity_tracker/features/category/data/category_model.dart';
 import 'package:equity_tracker/features/category/data/category_repository.dart';
 import 'package:equity_tracker/features/notion_sync/controllers/notion_config_controller.dart';
 import 'package:equity_tracker/features/notion_sync/data/notion_api_client.dart';
+import 'package:equity_tracker/features/notion_sync/domain/notion_schema.dart';
 import 'package:equity_tracker/features/notion_sync/domain/sync_state_repository.dart';
 import 'package:equity_tracker/features/notion_sync/services/notion_sync_service.dart';
 import 'package:equity_tracker/features/transaction/data/transaction_model.dart';
@@ -19,6 +20,19 @@ class _InMemorySyncStateRepository implements ISyncStateRepository {
   String? lastSyncTime;
   String? prevSyncTime;
   List<String>? lastPullIds;
+  int syncedSchemaVersion = NotionSchema.currentVersion;
+  int markedSchemaVersion = NotionSchema.currentVersion;
+
+  @override
+  Future<int> getSyncedSchemaVersion() async => syncedSchemaVersion;
+  @override
+  Future<void> setSyncedSchemaVersion(int version) async =>
+      syncedSchemaVersion = version;
+  @override
+  Future<int> getMarkedSchemaVersion() async => markedSchemaVersion;
+  @override
+  Future<void> setMarkedSchemaVersion(int version) async =>
+      markedSchemaVersion = version;
 
   @override
   Future<String> getToken() async => token;
@@ -50,6 +64,8 @@ class _InMemorySyncStateRepository implements ISyncStateRepository {
     lastSyncTime = null;
     prevSyncTime = null;
     lastPullIds = null;
+    syncedSchemaVersion = 0;
+    markedSchemaVersion = 0;
   }
 
   @override
@@ -75,6 +91,24 @@ class _InMemoryTransactionRepository extends TransactionRepository {
     final saved = tx.copyWith(id: id);
     store[id] = saved;
     return saved;
+  }
+
+  @override
+  Future<int> markAllSyncedForRemoteBackfill() async {
+    var count = 0;
+    for (final entry in store.entries.toList()) {
+      final tx = entry.value;
+      if (tx.notionId != null &&
+          tx.notionId!.isNotEmpty &&
+          tx.syncStatus == SyncStatus.synced) {
+        store[entry.key] = tx.copyWith(
+          syncStatus: SyncStatus.pendingUpdate,
+          syncVersion: tx.syncVersion + 1,
+        );
+        count++;
+      }
+    }
+    return count;
   }
 
   @override
@@ -453,6 +487,56 @@ void main() {
 
       expect(syncStateRepo.lastSyncTime, isNotNull);
       expect(syncStateRepo.lastSyncTime!.endsWith('Z'), isTrue);
+    });
+
+    test('Schema 版本落後時自動補齊所有已同步紀錄，全數成功才推進版本號（部分失敗可斷點續傳）',
+        () async {
+      syncStateRepo.syncedSchemaVersion = 1;
+      syncStateRepo.markedSchemaVersion = 1;
+      final tx1 = txRepo.seed(
+        TransactionModel(
+          notionId: 'page_old_1',
+          title: '舊交易 1',
+          type: TransactionType.expense,
+          money: Money(minorUnits: 40, currencyCode: 'TWD'),
+          categoryId: 'cat_food',
+          date: now,
+          createdAt: now,
+          syncStatus: SyncStatus.synced,
+        ),
+      );
+      final tx2 = txRepo.seed(
+        TransactionModel(
+          notionId: 'page_old_2',
+          title: '舊交易 2',
+          type: TransactionType.expense,
+          money: Money(minorUnits: 540, currencyCode: 'TWD'),
+          categoryId: 'cat_food',
+          date: now,
+          createdAt: now,
+          syncStatus: SyncStatus.synced,
+        ),
+      );
+
+      // 第一輪：page_old_2 模擬暫時失敗
+      apiClient.onUpdate = (pageId, _, _) async => pageId == 'page_old_1';
+
+      await service.syncFromNotion(silent: true);
+
+      expect(txRepo.store[tx1.id!]!.syncStatus, SyncStatus.synced);
+      expect(txRepo.store[tx2.id!]!.syncStatus, SyncStatus.pendingUpdate);
+      expect(syncStateRepo.syncedSchemaVersion, 1);
+
+      // 第二輪：網路恢復，僅補推尚未完成的 page_old_2，完成後版本推進至 currentVersion
+      apiClient.updatedPayloads.clear();
+      apiClient.onUpdate = null;
+
+      await service.syncFromNotion(silent: true);
+
+      expect(apiClient.updatedPayloads.length, 1);
+      expect(apiClient.updatedPayloads.first.$1, 'page_old_2');
+      expect(txRepo.store[tx2.id!]!.syncStatus, SyncStatus.synced);
+      expect(syncStateRepo.syncedSchemaVersion, NotionSchema.currentVersion);
     });
   });
 }

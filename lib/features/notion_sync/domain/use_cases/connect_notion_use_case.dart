@@ -23,10 +23,14 @@ class ConnectNotionUseCase {
     final cleanToken = token.trim();
     final cleanDbId = dbId.trim();
     
-    // 1. Verify credentials with API
-    final isValid = await _notionApiClient.testConnection(cleanToken, cleanDbId);
-    if (!isValid) {
-      throw Exception('Failed to connect to Notion. Please check your Token and Database ID.');
+    // 1. Verify credentials and strict Notion Database schema
+    final verification =
+        await _notionApiClient.verifyDatabase(cleanToken, cleanDbId);
+    if (!verification.isSuccess) {
+      throw Exception(
+        verification.errorMessage ??
+            'Failed to connect to Notion. Please check your Token and Database ID.',
+      );
     }
 
     // 2. Persist configuration and FORCE enable sync state
