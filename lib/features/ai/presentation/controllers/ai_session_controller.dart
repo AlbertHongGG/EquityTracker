@@ -105,14 +105,7 @@ class AISessionController extends Notifier<AISessionState> {
           suspendedState: suspendedState,
         );
       case WorkflowCompleted(:final message, :final payload):
-        if (payload != null && payload.renderAsStandaloneMessage) {
-          if (message.trim().isNotEmpty) {
-            _addMessage(message, ChatMessageType.ai);
-          }
-          _addMessage('', ChatMessageType.ai, payload: payload);
-        } else {
-          _addMessage(message, ChatMessageType.ai, payload: payload);
-        }
+        _addMessage(message, ChatMessageType.ai, payload: payload);
         state = state.copyWith(
           isProcessing: false,
           clearSuspendedState: true,

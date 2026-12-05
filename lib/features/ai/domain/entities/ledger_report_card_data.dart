@@ -1,19 +1,6 @@
 import 'package:equity_tracker/features/ai/domain/entities/ai_transaction_summary.dart';
 
-/// 報表焦點主數據項目（自動適配 1 欄全寬或 2 欄並排對等排版）
-class LedgerFocusItem {
-  final String label;
-  final String value;
-  final String caption;
-
-  const LedgerFocusItem({
-    required this.label,
-    required this.value,
-    required this.caption,
-  });
-}
-
-/// 報表精簡輔助數據格（等寬對齊列）
+/// 統一消費檔案卡之精簡統計格（2x2 等寬對齊，無框線雜訊）
 class LedgerStatCell {
   final String label;
   final String value;
@@ -37,13 +24,15 @@ class LedgerMonthlyBar {
   });
 }
 
-/// 具明確語意角色標籤的可點擊交易紀錄（支援單筆合併多標籤，如「首次 · 最近」）
+/// 具明確語意角色標籤與相對時間的可點擊錨點紀錄（支援單筆合併「首次 · 最近」）
 class LedgerTaggedRecord {
   final List<String> tags;
+  final String? relativeTimeLabel;
   final AITransactionSummary transaction;
 
   const LedgerTaggedRecord({
     required this.tags,
+    this.relativeTimeLabel,
     required this.transaction,
   });
 

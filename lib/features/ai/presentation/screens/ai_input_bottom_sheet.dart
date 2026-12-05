@@ -382,67 +382,90 @@ class _AiInputBottomSheetState extends ConsumerState<AiInputBottomSheet> {
             const SizedBox(width: 8),
           ],
           Flexible(
-            child: message.isStandaloneAttachment
-                ? AttachmentResultCards(
-                    payload: message.payload!,
-                    isDark: isDark,
-                  )
-                : Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 16,
-                      vertical: 12,
-                    ),
-                    decoration: BoxDecoration(
-                      color: isUser
-                          ? Theme.of(context).primaryColor
-                          : (isError
-                                ? Colors.red.withValues(alpha: 0.1)
-                                : (isDark
-                                      ? AppColors.surfaceDark
-                                      : Colors.white)),
-                      borderRadius: BorderRadius.only(
-                        topLeft: const Radius.circular(20),
-                        topRight: const Radius.circular(20),
-                        bottomLeft: Radius.circular(isUser ? 20 : 4),
-                        bottomRight: Radius.circular(isUser ? 4 : 20),
-                      ),
-                      boxShadow: isUser || isError
-                          ? []
-                          : [
-                              BoxShadow(
-                                color: Colors.black.withValues(alpha: 0.05),
-                                blurRadius: 10,
-                                offset: const Offset(0, 2),
-                              ),
-                            ],
-                    ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        if (!isUser && !isError)
-                          AiMarkdownText(
-                            content: message.text,
-                            isDark: isDark,
-                          )
-                        else
-                          Text(
-                            message.text,
-                            style: TextStyle(
-                              fontSize: 15,
-                              color: isUser ? Colors.white : Colors.red,
-                            ),
-                          ),
-                        if (message.payload != null)
-                          AttachmentResultCards(
-                            payload: message.payload!,
-                            isDark: isDark,
-                          ),
-                      ],
-                    ),
-                  ),
+            child: _buildMessageContent(
+              context,
+              message: message,
+              isUser: isUser,
+              isError: isError,
+              isDark: isDark,
+            ),
           ),
         ],
       ),
+    );
+  }
+
+  Widget _buildMessageContent(
+    BuildContext context, {
+    required ChatMessage message,
+    required bool isUser,
+    required bool isError,
+    required bool isDark,
+  }) {
+    final payload = message.payload;
+    final detachCard = payload != null && payload.detachFromBubble;
+
+    final bubble = Container(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+      decoration: BoxDecoration(
+        color: isUser
+            ? Theme.of(context).primaryColor
+            : (isError
+                  ? Colors.red.withValues(alpha: 0.1)
+                  : (isDark ? AppColors.surfaceDark : Colors.white)),
+        borderRadius: BorderRadius.only(
+          topLeft: const Radius.circular(20),
+          topRight: const Radius.circular(20),
+          bottomLeft: Radius.circular(isUser ? 20 : 4),
+          bottomRight: Radius.circular(isUser ? 4 : 20),
+        ),
+        boxShadow: isUser || isError
+            ? []
+            : [
+                BoxShadow(
+                  color: Colors.black.withValues(alpha: 0.05),
+                  blurRadius: 10,
+                  offset: const Offset(0, 2),
+                ),
+              ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          if (!isUser && !isError)
+            AiMarkdownText(
+              content: message.text,
+              isDark: isDark,
+            )
+          else
+            Text(
+              message.text,
+              style: TextStyle(
+                fontSize: 15,
+                color: isUser ? Colors.white : Colors.red,
+              ),
+            ),
+          if (payload != null && !detachCard)
+            AttachmentResultCards(
+              payload: payload,
+              isDark: isDark,
+            ),
+        ],
+      ),
+    );
+
+    if (!detachCard) return bubble;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        bubble,
+        const SizedBox(height: 8),
+        AttachmentResultCards(
+          payload: payload,
+          isDark: isDark,
+        ),
+      ],
     );
   }
 

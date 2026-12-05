@@ -13,70 +13,55 @@ void main() {
   AITransactionSummary tx(int id, int minor, DateTime date) =>
       AITransactionSummary(
         id: id,
-        title: '春宅',
+        title: '健身',
         money: Money(minorUnits: minor, currencyCode: 'TWD'),
-        categoryId: 'drink',
+        categoryId: 'fitness',
         date: date,
       );
 
-  group('LedgerReportCardBuilder', () {
-    test('單一面向 firstOccurrence：單一焦點 + 歷史軌跡 + 僅列 [首次] 關鍵紀錄', () {
-      final report = engine.analyze(
-        plan: const LedgerQueryPlan(
-          aspects: {LedgerQueryAspect.firstOccurrence},
-          subjectLabel: '春宅',
-          keyword: '春宅',
-        ),
-        transactions: [
-          tx(1, 60, DateTime(2025, 11, 30)),
-          tx(2, 80, DateTime(2026, 7, 27)),
-        ],
-      );
-
-      final card = builder.build(report);
-      expect(card.renderAsStandaloneMessage, isTrue);
-      expect(card.reportSubtitle, '歷史軌跡');
-      expect(card.focusItems.length, 1);
-      expect(card.focusItems.single.label, '首次消費');
-      expect(card.focusItems.single.value, '2025/11/30');
-      expect(card.monthlyTrend, isEmpty);
-      expect(card.keyRecordsTitle, '關鍵紀錄');
-      expect(card.keyRecords.length, 1);
-      expect(card.keyRecords.single.tags, ['首次']);
-    });
-
-    test('複合面向 firstOccurrence + lastOccurrence：雙焦點對等並排 + 去重輔助列 + [首次][最近]', () {
+  group('LedgerReportCardBuilder (統一消費檔案卡)', () {
+    test('完整產出 4 項摘要統計、3 個月趨勢與首次/最近錨點（含距今天數）', () {
       final report = engine.analyze(
         plan: const LedgerQueryPlan(
           aspects: {
             LedgerQueryAspect.firstOccurrence,
             LedgerQueryAspect.lastOccurrence,
           },
-          subjectLabel: '春宅',
-          keyword: '春宅',
+          subjectLabel: '健身',
+          keyword: '健身',
         ),
         transactions: [
-          tx(1, 60, DateTime(2025, 11, 30)),
-          tx(2, 80, DateTime(2026, 7, 27)),
+          tx(1, 50, DateTime(2026, 9, 15)),
+          tx(2, 50, DateTime(2026, 10, 21)),
+          tx(3, 50, DateTime(2026, 12, 5)),
         ],
       );
 
       final card = builder.build(report);
-      expect(card.reportSubtitle, '歷史軌跡');
-      expect(card.focusItems.map((f) => f.label).toList(), ['首次消費', '最近一次']);
-      expect(card.secondaryStats.map((s) => s.label).toList(), ['累計次數', '累計金額']);
-      expect(card.keyRecords.length, 2);
-      expect(card.keyRecords[0].tags, ['首次']);
-      expect(card.keyRecords[1].tags, ['最近']);
+      expect(card.detachFromBubble, isTrue);
+      expect(card.subjectLabel, '健身');
+      expect(card.summaryStats.map((s) => s.label).toList(), [
+        '累計次數',
+        '近 30 天',
+        '累計金額',
+        '平均單筆',
+      ]);
+      expect(card.summaryStats[0].value, '3 次');
+      expect(card.summaryStats[1].value, '1 次');
+      expect(card.summaryStats[2].value, 'NT\$150');
+      expect(card.summaryStats[3].value, 'NT\$50');
+      expect(card.monthlyTrend.length, 3);
+      expect(card.anchorRecords.length, 2);
+      expect(card.anchorRecords[0].tags, ['首次']);
+      expect(card.anchorRecords[0].relativeTimeLabel, '81 天前');
+      expect(card.anchorRecords[1].tags, ['最近']);
+      expect(card.anchorRecords[1].relativeTimeLabel, '今天');
     });
 
-    test('僅有一筆紀錄且同時問首次與最近一次：合併標籤為 首次 · 最近 不重複列兩筆', () {
+    test('僅有一筆交易時自動合併錨點標籤為 首次 · 最近 不重複顯示', () {
       final report = engine.analyze(
         plan: const LedgerQueryPlan(
-          aspects: {
-            LedgerQueryAspect.firstOccurrence,
-            LedgerQueryAspect.lastOccurrence,
-          },
+          aspects: {LedgerQueryAspect.overview},
           subjectLabel: '春宅',
           keyword: '春宅',
         ),
@@ -86,34 +71,9 @@ void main() {
       );
 
       final card = builder.build(report);
-      expect(card.keyRecords.length, 1);
-      expect(card.keyRecords.single.combinedTagLabel, '首次 · 最近');
-    });
-
-    test('複合面向 frequency + spending：雙焦點 + 近3月趨勢條 + 最高紀錄', () {
-      final report = engine.analyze(
-        plan: const LedgerQueryPlan(
-          aspects: {
-            LedgerQueryAspect.frequency,
-            LedgerQueryAspect.spending,
-          },
-          subjectLabel: '春宅',
-          keyword: '春宅',
-        ),
-        transactions: [
-          tx(1, 60, DateTime(2026, 11, 10)),
-          tx(2, 120, DateTime(2026, 12, 1)),
-          tx(3, 50, DateTime(2026, 12, 4)),
-        ],
-      );
-
-      final card = builder.build(report);
-      expect(card.reportSubtitle, '消費分析報告');
-      expect(card.focusItems.map((f) => f.label).toList(), ['近 30 天', '累計花費']);
-      expect(card.monthlyTrend.length, 3);
-      expect(card.keyRecordsTitle, '關鍵紀錄');
-      expect(card.keyRecords.single.tags, ['最高']);
-      expect(card.keyRecords.single.transaction.id, 2);
+      expect(card.anchorRecords.length, 1);
+      expect(card.anchorRecords.single.combinedTagLabel, '首次 · 最近');
+      expect(card.anchorRecords.single.relativeTimeLabel, '4 天前');
     });
   });
 }

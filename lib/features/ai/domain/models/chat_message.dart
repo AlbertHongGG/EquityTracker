@@ -10,8 +10,8 @@ enum ChatMessageType { user, ai, system, error }
 sealed class ChatAttachmentPayload {
   const ChatAttachmentPayload();
 
-  /// 是否於對話串中拆分為獨立卡片訊息（不包在文字氣泡內）
-  bool get renderAsStandaloneMessage => false;
+  /// 是否於單一 AI 回合內抽離文字氣泡外、作為獨立卡片表面呈現（避免雙層框線）
+  bool get detachFromBubble => false;
 }
 
 /// 新增交易成功附件 (可點擊檢視/編輯交易)
@@ -43,30 +43,24 @@ final class DeletedTransactionsAttachment extends ChatAttachmentPayload {
   });
 }
 
-/// 帳本問答總結報表附件（獨立訊息呈現，依提問面向動態組合區段）
+/// 帳本問答統一消費檔案卡附件（固定結構、零內部重複、抽離氣泡外獨立呈現）
 final class LedgerQueryResultAttachment extends ChatAttachmentPayload {
   final String subjectLabel;
-  final String reportSubtitle;
-  final String? badgeText;
-  final List<LedgerFocusItem> focusItems;
-  final List<LedgerStatCell> secondaryStats;
+  final String badgeText;
+  final List<LedgerStatCell> summaryStats;
   final List<LedgerMonthlyBar> monthlyTrend;
-  final String keyRecordsTitle;
-  final List<LedgerTaggedRecord> keyRecords;
+  final List<LedgerTaggedRecord> anchorRecords;
 
   const LedgerQueryResultAttachment({
     required this.subjectLabel,
-    required this.reportSubtitle,
-    this.badgeText,
-    required this.focusItems,
-    required this.secondaryStats,
+    required this.badgeText,
+    required this.summaryStats,
     required this.monthlyTrend,
-    required this.keyRecordsTitle,
-    required this.keyRecords,
+    required this.anchorRecords,
   });
 
   @override
-  bool get renderAsStandaloneMessage => true;
+  bool get detachFromBubble => true;
 }
 
 class ChatMessage {
@@ -75,8 +69,6 @@ class ChatMessage {
   final ChatMessageType type;
   final ChatAttachmentPayload? payload;
   final DateTime timestamp;
-
-  bool get isStandaloneAttachment => text.trim().isEmpty && payload != null;
 
   ChatMessage({
     required this.id,
