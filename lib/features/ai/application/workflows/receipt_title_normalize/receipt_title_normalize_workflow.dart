@@ -1,3 +1,4 @@
+import 'package:equity_tracker/features/ai/domain/entities/receipt_title_normalize_scope.dart';
 import 'package:equity_tracker/features/ai/domain/entities/title_correction_item.dart';
 import 'package:equity_tracker/features/ai/domain/enums/ai_intent.dart';
 import 'package:equity_tracker/features/ai/domain/models/chat_message.dart';
@@ -18,6 +19,7 @@ class ReceiptTitleNormalizeWorkflow implements IAIWorkflow {
   final IMapSearchService mapSearchService;
   final bool isGoogleMapEnabled;
   final MerchantGrouper merchantGrouper;
+  final ReceiptTitleNormalizeScope scope;
 
   ReceiptTitleNormalizeWorkflow({
     required this.ledgerGateway,
@@ -25,18 +27,19 @@ class ReceiptTitleNormalizeWorkflow implements IAIWorkflow {
     required this.mapSearchService,
     required this.isGoogleMapEnabled,
     this.merchantGrouper = const MerchantGrouper(),
+    this.scope = ReceiptTitleNormalizeScope.taiwanInvoice,
   });
 
   @override
   WorkflowDescriptor get descriptor => const WorkflowDescriptor(
         intent: AIIntent.normalizeReceiptTitles,
-        displayName: '發票店名智慧修正',
+        displayName: '台灣發票店名智慧修正',
         description:
-            '使用者希望將類別為「發票」的記帳項目，依據營業人名稱、統一編號與地址資訊，批次判別並修正為真實店名（例如將「統一超商股份有限公司…」修正為「7-ELEVEN 大龍門市」）。',
+            '使用者希望將類別為「發票」且幣別為新台幣（TWD）的台灣電子發票記帳項目，依據營業人名稱、統一編號與地址資訊，批次判別並修正為真實店名（例如將「統一超商股份有限公司…」修正為「7-ELEVEN 大龍門市」）。不處理外幣或國外收據。',
         examples: [
           '幫我把發票的名稱修正為真實店名',
-          '整理發票店名',
-          '把發票項目的營業人名稱改成實際店家',
+          '整理台灣發票店名',
+          '把台幣發票項目的營業人名稱改成實際店家',
         ],
       );
 
@@ -45,22 +48,28 @@ class ReceiptTitleNormalizeWorkflow implements IAIWorkflow {
     String userInput, {
     void Function(String step)? onProgress,
   }) async {
-    onProgress?.call('正在搜尋類別為「發票」的記帳項目...');
-    final invoiceCat =
-        await ledgerGateway.findCategoryByName('發票', isExpense: true);
+    onProgress?.call(
+      '正在搜尋類別為「${scope.categoryName}」且幣別為 ${scope.currencyDisplayLabel} 的記帳項目...',
+    );
+    final invoiceCat = await ledgerGateway.findCategoryByName(
+      scope.categoryName,
+      isExpense: scope.isExpense,
+    );
 
     if (invoiceCat == null) {
-      return const WorkflowCompleted(
-        message: '系統目前沒有找到「發票」這個類別，無需進行名稱修正。',
+      return WorkflowCompleted(
+        message: '系統目前沒有找到「${scope.categoryName}」這個類別，無需進行名稱修正。',
       );
     }
 
-    final invoiceTransactions =
-        await ledgerGateway.getTransactionsByCategoryId(invoiceCat.id);
+    final invoiceTransactions = await ledgerGateway.queryTransactions(
+      scope.toQueryCriteria(invoiceCat.id),
+    );
 
     if (invoiceTransactions.isEmpty) {
-      return const WorkflowCompleted(
-        message: '目前沒有任何類別為「發票」的記帳項目需要修正名稱。',
+      return WorkflowCompleted(
+        message:
+            '目前沒有任何${scope.currencyDisplayLabel}的「${scope.categoryName}」記帳項目需要修正名稱。',
       );
     }
 

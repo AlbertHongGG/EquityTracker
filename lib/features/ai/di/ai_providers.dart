@@ -6,6 +6,7 @@ import 'package:equity_tracker/features/ai/application/workflows/bookkeeping/boo
 import 'package:equity_tracker/features/ai/application/workflows/delete_transactions/delete_transactions_workflow.dart';
 import 'package:equity_tracker/features/ai/application/workflows/receipt_reclassify/receipt_reclassify_workflow.dart';
 import 'package:equity_tracker/features/ai/application/workflows/receipt_title_normalize/receipt_title_normalize_workflow.dart';
+import 'package:equity_tracker/features/ai/domain/entities/receipt_title_normalize_scope.dart';
 import 'package:equity_tracker/features/ai/domain/ports/i_ledger_gateway.dart';
 import 'package:equity_tracker/features/ai/infrastructure/agents/batch_categorization_agent/batch_categorization_agent.dart';
 import 'package:equity_tracker/features/ai/infrastructure/agents/batch_merchant_name_agent/batch_merchant_name_agent.dart';
@@ -160,6 +161,7 @@ final receiptTitleNormalizeWorkflowProvider =
     mapSearchService: ref.watch(mapSearchServiceProvider),
     isGoogleMapEnabled:
         ref.watch(aiConfigControllerProvider).isGoogleMapEnabled,
+    scope: ReceiptTitleNormalizeScope.taiwanInvoice,
   );
 });
 

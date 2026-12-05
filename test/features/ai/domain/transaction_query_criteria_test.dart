@@ -14,6 +14,10 @@ void main() {
       const expenseOnly = TransactionQueryCriteria(isExpense: true);
       expect(expenseOnly.hasSubstantiveFilter, isFalse);
       expect(expenseOnly.hasAnyFilter, isTrue);
+
+      const currencyOnly = TransactionQueryCriteria(currencyCode: 'TWD');
+      expect(currencyOnly.hasSubstantiveFilter, isFalse);
+      expect(currencyOnly.hasAnyFilter, isTrue);
     });
 
     test('任一實質條件存在時 hasSubstantiveFilter 為 true', () {
@@ -46,6 +50,7 @@ void main() {
         'max_amount': '500',
         'keyword': '  咖啡  ',
         'is_expense': true,
+        'currency_code': ' twd ',
       });
 
       expect(criteria.startDate, DateTime(2026, 11, 1, 0, 0, 0));
@@ -55,6 +60,7 @@ void main() {
       expect(criteria.maxAmount, 500);
       expect(criteria.keyword, '咖啡');
       expect(criteria.isExpense, isTrue);
+      expect(criteria.currencyCode, 'TWD');
     });
 
     test('applyPatch 疊加新條件時 100% 保留未變動的舊欄位', () {
@@ -85,12 +91,14 @@ void main() {
         categoryIds: const ['cat_food'],
         keyword: '星巴克',
         minAmount: 100,
+        currencyCode: 'TWD',
       );
 
       final patched = original.applyPatch(
         const TransactionQueryPatch(
           clearCategories: true,
           clearKeyword: true,
+          clearCurrencyCode: true,
         ),
       );
 
@@ -99,6 +107,7 @@ void main() {
       expect(patched.minAmount, 100);
       expect(patched.categoryIds, isEmpty);
       expect(patched.keyword, isNull);
+      expect(patched.currencyCode, isNull);
     });
 
     test('TransactionQueryPatch.fromJson 正確解析與判斷 isEmpty', () {
@@ -108,11 +117,13 @@ void main() {
         'start_date': '2026-11-27',
         'end_date': '2026-11-27',
         'clear_categories': true,
+        'currency_code': 'jpy',
       });
       expect(patch.isEmpty, isFalse);
       expect(patch.startDate, DateTime(2026, 11, 27, 0, 0, 0));
       expect(patch.endDate, DateTime(2026, 11, 27, 23, 59, 59, 999));
       expect(patch.clearCategories, isTrue);
+      expect(patch.currencyCode, 'JPY');
     });
   });
 }

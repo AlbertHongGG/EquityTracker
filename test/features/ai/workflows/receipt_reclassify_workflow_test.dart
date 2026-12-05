@@ -62,14 +62,6 @@ class MockLedgerGateway implements ILedgerGateway {
   }
 
   @override
-  Future<List<AITransactionSummary>> getTransactionsByCategoryId(String categoryId) async {
-    if (invoiceCategory != null && categoryId == invoiceCategory!.id) {
-      return invoiceTransactions;
-    }
-    return [];
-  }
-
-  @override
   Future<void> batchUpdateCategories(Map<int, String> txIdToNewCategoryId) async {
     lastBatchUpdates = Map.from(txIdToNewCategoryId);
   }
@@ -86,6 +78,10 @@ class MockLedgerGateway implements ILedgerGateway {
   Future<List<AITransactionSummary>> queryTransactions(
     TransactionQueryCriteria criteria,
   ) async {
+    if (invoiceCategory != null &&
+        criteria.categoryIds.contains(invoiceCategory!.id)) {
+      return invoiceTransactions;
+    }
     return [];
   }
 

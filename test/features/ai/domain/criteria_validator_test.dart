@@ -66,5 +66,29 @@ void main() {
       expect(sanitized.categoryIds, ['cat_food']);
       expect(sanitized.keyword, '星巴克');
     });
+
+    test('支援驗證並正規化 currencyCode，拒絕非法幣別代碼', () {
+      const validRaw = TransactionQueryCriteria(
+        categoryIds: ['cat_food'],
+        currencyCode: ' twd ',
+      );
+      final validRes = validator.validate(
+        validRaw,
+        validCategoryIds: validCategories,
+      );
+      expect(validRes, isA<CriteriaValid>());
+      expect((validRes as CriteriaValid).criteria.currencyCode, 'TWD');
+
+      const invalidRaw = TransactionQueryCriteria(
+        categoryIds: ['cat_food'],
+        currencyCode: 'XYZ',
+      );
+      final invalidRes = validator.validate(
+        invalidRaw,
+        validCategoryIds: validCategories,
+      );
+      expect(invalidRes, isA<CriteriaInvalid>());
+      expect((invalidRes as CriteriaInvalid).reason, contains('不支援的幣別代碼'));
+    });
   });
 }

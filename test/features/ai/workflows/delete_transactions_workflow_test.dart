@@ -86,11 +86,6 @@ class FakeLedgerGateway implements ILedgerGateway {
       null;
 
   @override
-  Future<List<AITransactionSummary>> getTransactionsByCategoryId(
-          String categoryId) async =>
-      const [];
-
-  @override
   Future<List<AITransactionSummary>> queryTransactions(
     TransactionQueryCriteria criteria,
   ) async {

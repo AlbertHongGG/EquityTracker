@@ -15,9 +15,6 @@ abstract interface class ILedgerGateway {
   /// 依名稱搜尋分類 (例如尋找「發票」或「其他」)
   Future<AICategoryRef?> findCategoryByName(String name, {bool? isExpense});
 
-  /// 撈取指定分類 ID 底下的所有交易摘要
-  Future<List<AITransactionSummary>> getTransactionsByCategoryId(String categoryId);
-
   /// 依結構化查詢條件撈取符合範圍的交易摘要
   Future<List<AITransactionSummary>> queryTransactions(
     TransactionQueryCriteria criteria,

@@ -1,4 +1,5 @@
 import 'package:equity_tracker/features/ai/domain/entities/category_correction_item.dart';
+import 'package:equity_tracker/features/ai/domain/entities/transaction_query_criteria.dart';
 import 'package:equity_tracker/features/ai/domain/enums/ai_intent.dart';
 import 'package:equity_tracker/features/ai/domain/models/chat_message.dart';
 import 'package:equity_tracker/features/ai/domain/models/workflow_step_result.dart';
@@ -42,8 +43,12 @@ class ReceiptReclassifyWorkflow implements IAIWorkflow {
       );
     }
 
-    final invoiceTransactions =
-        await ledgerGateway.getTransactionsByCategoryId(invoiceCat.id);
+    final invoiceTransactions = await ledgerGateway.queryTransactions(
+      TransactionQueryCriteria(
+        categoryIds: [invoiceCat.id],
+        isExpense: true,
+      ),
+    );
 
     if (invoiceTransactions.isEmpty) {
       return const WorkflowCompleted(

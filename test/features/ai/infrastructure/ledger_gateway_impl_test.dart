@@ -34,11 +34,6 @@ class FakeTransactionRepository extends TransactionRepository {
   bool queryTransactionsCalled = false;
 
   @override
-  Future<List<TransactionModel>> getTransactionsByCategoryId(String categoryId) async {
-    return transactions.where((t) => t.categoryId == categoryId).toList();
-  }
-
-  @override
   Future<List<TransactionModel>> queryTransactions({
     DateTime? startDate,
     DateTime? endDate,
@@ -182,20 +177,24 @@ void main() {
       expect(notFound, isNull);
     });
 
-    test('getTransactionsByCategoryId 能將交易實體轉換為領域摘要', () async {
+    test('queryTransactions 能透傳分類與 currencyCode 篩選並精準隔離台幣與外幣', () async {
       final now = DateTime.now();
       fakeTxRepo.transactions = [
         TransactionModel.expense(id: 101, title: '7-11', money: Money(minorUnits: 85, currencyCode: 'TWD'), categoryId: 'cat_receipt', date: now, createdAt: now),
         TransactionModel.expense(id: 102, title: '全家', money: Money(minorUnits: 45, currencyCode: 'TWD'), categoryId: 'cat_receipt', date: now, createdAt: now),
-        TransactionModel.expense(id: 103, title: '其他', money: Money(minorUnits: 100, currencyCode: 'TWD'), categoryId: 'other', date: now, createdAt: now),
+        TransactionModel.expense(id: 103, title: 'Lawson', money: Money(minorUnits: 500, currencyCode: 'JPY'), categoryId: 'cat_receipt', date: now, createdAt: now),
+        TransactionModel.expense(id: 104, title: '其他', money: Money(minorUnits: 100, currencyCode: 'TWD'), categoryId: 'other', date: now, createdAt: now),
       ];
 
-      final summaries = await gateway.getTransactionsByCategoryId('cat_receipt');
+      final summaries = await gateway.queryTransactions(
+        const TransactionQueryCriteria(
+          categoryIds: ['cat_receipt'],
+          currencyCode: 'TWD',
+          isExpense: true,
+        ),
+      );
       expect(summaries.length, 2);
-      expect(summaries[0].id, 101);
-      expect(summaries[0].title, '7-11');
-      expect(summaries[1].id, 102);
-      expect(summaries[1].title, '全家');
+      expect(summaries.map((s) => s.id), [101, 102]);
     });
 
     test('createTransactions 多筆批次寫入僅觸發單次原子寫入、單次 Notion 排程與單次 UI 刷新', () async {
@@ -324,7 +323,9 @@ void main() {
         ),
       ];
 
-      final summaries = await gateway.getTransactionsByCategoryId('cat_invoice');
+      final summaries = await gateway.queryTransactions(
+        const TransactionQueryCriteria(categoryIds: ['cat_invoice']),
+      );
       expect(summaries.length, 1);
       expect(summaries.first.merchantInfo.name, '統一超商股份有限公司台北市第一五七分公司');
       expect(summaries.first.merchantInfo.taxId, '27254321');

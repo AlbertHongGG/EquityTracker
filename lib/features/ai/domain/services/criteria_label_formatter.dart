@@ -1,3 +1,4 @@
+import 'package:equity_tracker/core/currency/currency_registry.dart';
 import 'package:equity_tracker/features/ai/domain/entities/ai_category_ref.dart';
 import 'package:equity_tracker/features/ai/domain/entities/transaction_query_criteria.dart';
 
@@ -36,6 +37,15 @@ class CriteriaLabelFormatter {
         _formatAmountSegment(criteria.minAmount, criteria.maxAmount);
     if (amountSegment != null) {
       detailSegments.add(amountSegment);
+    }
+
+    final rawCurrency = criteria.currencyCode?.trim();
+    if (rawCurrency != null && rawCurrency.isNotEmpty) {
+      final resolved = CurrencyRegistry.tryOf(rawCurrency);
+      final currencyLabel = resolved != null
+          ? '${resolved.displayName} (${resolved.code})'
+          : CurrencyRegistry.normalizeCode(rawCurrency);
+      detailSegments.add(currencyLabel);
     }
 
     if (criteria.isExpense != null) {

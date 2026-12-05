@@ -1,3 +1,4 @@
+import 'package:equity_tracker/core/currency/currency_registry.dart';
 import 'package:equity_tracker/features/ai/domain/entities/transaction_query_criteria.dart';
 
 /// 查詢條件確定性驗證結果 (Sealed class)
@@ -43,6 +44,16 @@ class CriteriaValidator {
             ? trimmedKeyword
             : null;
 
+    final rawCurrency = raw.currencyCode?.trim();
+    String? sanitizedCurrencyCode;
+    if (rawCurrency != null && rawCurrency.isNotEmpty) {
+      final resolved = CurrencyRegistry.tryOf(rawCurrency);
+      if (resolved == null) {
+        return CriteriaInvalid('不支援的幣別代碼「$rawCurrency」，請確認後再試。');
+      }
+      sanitizedCurrencyCode = resolved.code;
+    }
+
     final sanitized = TransactionQueryCriteria(
       startDate: raw.startDate,
       endDate: raw.endDate,
@@ -51,6 +62,7 @@ class CriteriaValidator {
       maxAmount: raw.maxAmount,
       keyword: sanitizedKeyword,
       isExpense: raw.isExpense,
+      currencyCode: sanitizedCurrencyCode,
     );
 
     if (!sanitized.hasSubstantiveFilter) {

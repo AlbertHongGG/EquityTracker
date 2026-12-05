@@ -58,5 +58,18 @@ void main() {
         '2026/11/01 起 的金額 \$300 以上',
       );
     });
+
+    test('含幣別條件時於標籤正確呈現幣別名稱與代碼', () {
+      const criteria = TransactionQueryCriteria(
+        categoryIds: ['cat_food'],
+        currencyCode: 'twd',
+        isExpense: true,
+      );
+
+      expect(
+        formatter.format(criteria, categories: categories),
+        '「餐飲」分類、新台幣 (TWD)、支出',
+      );
+    });
   });
 }

@@ -62,9 +62,6 @@ class FakeTxRepo extends TransactionRepository {
   final List<TransactionModel> added = [];
 
   @override
-  Future<List<TransactionModel>> getTransactionsByCategoryId(String categoryId) async => [];
-
-  @override
   Future<List<TransactionModel>> batchInsertTransactions(
     List<TransactionModel> transactions, {
     required bool isNotionSyncEnabled,

@@ -1,5 +1,4 @@
 import 'package:equity_tracker/core/currency/currency_registry.dart';
-import 'package:equity_tracker/core/currency/money.dart';
 import 'package:equity_tracker/core/currency/money_input_parser.dart';
 import 'package:equity_tracker/core/enums/transaction_type.dart';
 import 'package:equity_tracker/features/ai/domain/entities/ai_category_ref.dart';
@@ -91,14 +90,6 @@ class LedgerGatewayImpl implements ILedgerGateway {
   }
 
   @override
-  Future<List<AITransactionSummary>> getTransactionsByCategoryId(
-    String categoryId,
-  ) async {
-    final txs = await _transactionRepo.getTransactionsByCategoryId(categoryId);
-    return txs.where((t) => t.id != null).map(_toSummary).toList();
-  }
-
-  @override
   Future<List<AITransactionSummary>> queryTransactions(
     TransactionQueryCriteria criteria,
   ) async {
@@ -116,6 +107,7 @@ class LedgerGatewayImpl implements ILedgerGateway {
       startDate: criteria.startDate,
       endDate: criteria.endDate,
       categoryIds: criteria.categoryIds,
+      currencyCode: criteria.currencyCode,
       minAmountMinor: criteria.minAmount,
       maxAmountMinor: criteria.maxAmount,
       keyword: criteria.keyword,
