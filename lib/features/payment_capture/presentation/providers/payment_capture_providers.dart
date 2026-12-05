@@ -4,6 +4,7 @@ import 'package:equity_tracker/features/payment_capture/application/payment_capt
 import 'package:equity_tracker/features/payment_capture/application/payment_capture_coordinator.dart';
 import 'package:equity_tracker/features/payment_capture/domain/models/capture_rule.dart';
 import 'package:equity_tracker/features/payment_capture/domain/models/simulated_notification.dart';
+import 'package:equity_tracker/features/payment_capture/domain/services/capture_default_category_resolver.dart';
 
 final paymentCaptureBridgeProvider = Provider<PaymentCaptureBridge>((ref) {
   return PaymentCaptureBridge();
@@ -61,15 +62,27 @@ class PaymentCaptureNotifier extends AsyncNotifier<PaymentCaptureState> {
   Future<PaymentCaptureState> build() async {
     final bridge = ref.read(paymentCaptureBridgeProvider);
     final repo = ref.read(paymentCaptureRepositoryProvider);
+    final categoryRepo = ref.read(categoryRepositoryProvider);
 
     final isGranted = await bridge.isPermissionGranted();
     final config = await repo.loadConfig();
+    final categories = await categoryRepo.getCategories();
+
+    final resolvedDefaultCatId =
+        CaptureDefaultCategoryResolver.resolveDefaultCategoryId(
+      categories,
+      config.defaultCategoryId,
+    );
+    if (resolvedDefaultCatId != null &&
+        resolvedDefaultCatId != config.defaultCategoryId) {
+      await repo.setDefaultCategoryId(resolvedDefaultCatId);
+    }
 
     return PaymentCaptureState(
       isPermissionGranted: isGranted,
       isEnabled: config.isEnabled,
       notifyOnSuccess: config.notifyOnSuccess,
-      defaultCategoryId: config.defaultCategoryId,
+      defaultCategoryId: resolvedDefaultCatId ?? config.defaultCategoryId,
       rules: config.rules,
     );
   }

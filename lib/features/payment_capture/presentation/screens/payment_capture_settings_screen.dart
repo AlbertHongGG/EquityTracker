@@ -54,20 +54,9 @@ class _PaymentCaptureSettingsScreenState
     List<CategoryModel> categories,
     String? defaultCategoryId,
   ) {
-    if (categories.isEmpty) return 'Default';
-
-    if (defaultCategoryId != null) {
-      final matched = categories.where((c) => c.id == defaultCategoryId);
-      if (matched.isNotEmpty) return matched.first.name;
-    }
-
-    final creditCard = categories.where((c) => c.name == '信用卡');
-    if (creditCard.isNotEmpty) return creditCard.first.name;
-
-    final other = categories.where((c) => c.name == '其他');
-    if (other.isNotEmpty) return other.first.name;
-
-    return categories.first.name;
+    if (defaultCategoryId == null || categories.isEmpty) return 'Not Set';
+    final matched = categories.where((c) => c.id == defaultCategoryId);
+    return matched.isNotEmpty ? matched.first.name : 'Not Set';
   }
 
   void _handleMasterToggle(PaymentCaptureState state, bool enabled) {

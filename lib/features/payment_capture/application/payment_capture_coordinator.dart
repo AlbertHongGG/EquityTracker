@@ -5,6 +5,7 @@ import 'package:equity_tracker/features/notion_sync/controllers/notion_config_co
 import 'package:equity_tracker/features/notion_sync/services/notion_sync_service.dart';
 import 'package:equity_tracker/features/payment_capture/application/payment_capture_bridge.dart';
 import 'package:equity_tracker/features/payment_capture/data/payment_capture_repository.dart';
+import 'package:equity_tracker/features/payment_capture/domain/services/capture_default_category_resolver.dart';
 import 'package:equity_tracker/features/transaction/providers/transaction_notifier.dart';
 
 class PaymentCaptureCoordinator {
@@ -20,6 +21,7 @@ class PaymentCaptureCoordinator {
     _initialized = true;
 
     await _repository.getRules();
+    await _ensureDefaultCategoryMaterialized();
 
     _bridge.registerCallbacks(
       onTransactionCaptured: (_) async {
@@ -34,6 +36,19 @@ class PaymentCaptureCoordinator {
     final initialEditTxId = await _bridge.consumeInitialEditTxId();
     if (initialEditTxId != null) {
       await _navigateToEditScreen(initialEditTxId);
+    }
+  }
+
+  Future<void> _ensureDefaultCategoryMaterialized() async {
+    final config = await _repository.loadConfig();
+    final categories =
+        await _ref.read(categoryRepositoryProvider).getCategories();
+    final resolvedId = CaptureDefaultCategoryResolver.resolveDefaultCategoryId(
+      categories,
+      config.defaultCategoryId,
+    );
+    if (resolvedId != null && resolvedId != config.defaultCategoryId) {
+      await _repository.setDefaultCategoryId(resolvedId);
     }
   }
 

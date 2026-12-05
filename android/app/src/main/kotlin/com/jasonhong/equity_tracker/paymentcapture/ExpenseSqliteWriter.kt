@@ -10,7 +10,8 @@ import java.util.Locale
 import java.util.TimeZone
 
 class ExpenseSqliteWriter(
-    private val dedupStore: PersistentDedupStore = PersistentDedupStore()
+    private val dedupStore: PersistentDedupStore = PersistentDedupStore(),
+    private val categoryResolver: ExpenseCategoryResolver = ExpenseCategoryResolver()
 ) {
     companion object {
         private const val TAG = "ExpenseSqliteWriter"
@@ -64,7 +65,11 @@ class ExpenseSqliteWriter(
                     return null
                 }
 
-                val categoryPair = resolveCategory(db, expense.categoryId, defaultCategoryId)
+                val categoryPair = categoryResolver.resolve(
+                    lookup = SqliteCategoryLookup(db),
+                    ruleCategoryId = expense.categoryId,
+                    defaultCategoryId = defaultCategoryId
+                )
                 resolvedCatId = categoryPair.first
                 resolvedCatName = categoryPair.second
 
@@ -113,47 +118,5 @@ class ExpenseSqliteWriter(
             } catch (_: Exception) {
             }
         }
-    }
-
-    private fun resolveCategory(
-        db: SQLiteDatabase,
-        ruleCategoryId: String?,
-        defaultCategoryId: String?
-    ): Pair<String, String> {
-        val candidateIds = listOfNotNull(
-            ruleCategoryId?.takeIf { it.isNotBlank() },
-            defaultCategoryId?.takeIf { it.isNotBlank() }
-        )
-
-        for (id in candidateIds) {
-            db.rawQuery(
-                "SELECT id, name FROM categories WHERE id = ? LIMIT 1",
-                arrayOf(id)
-            ).use { cursor ->
-                if (cursor.moveToFirst()) {
-                    return Pair(cursor.getString(0), cursor.getString(1) ?: "Expense")
-                }
-            }
-        }
-
-        db.rawQuery(
-            "SELECT id, name FROM categories WHERE type = 'expense' AND isEnabled = 1 ORDER BY sortOrder ASC LIMIT 1",
-            null
-        ).use { cursor ->
-            if (cursor.moveToFirst()) {
-                return Pair(cursor.getString(0), cursor.getString(1) ?: "Expense")
-            }
-        }
-
-        db.rawQuery(
-            "SELECT id, name FROM categories WHERE type = 'expense' LIMIT 1",
-            null
-        ).use { cursor ->
-            if (cursor.moveToFirst()) {
-                return Pair(cursor.getString(0), cursor.getString(1) ?: "Expense")
-            }
-        }
-
-        return Pair("expense_default", "Expense")
     }
 }
