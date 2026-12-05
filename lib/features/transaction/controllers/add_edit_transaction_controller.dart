@@ -147,8 +147,8 @@ class AddEditTransactionController extends Notifier<AddEditTransactionState> {
 
     final parsedMoney =
         MoneyInputParser.tryParse(amountText, state.currencyCode);
-    if (parsedMoney == null || !parsedMoney.isPositive) {
-      state = state.copyWith(error: 'Amount must be > 0');
+    if (parsedMoney == null || parsedMoney.isNegative) {
+      state = state.copyWith(error: 'Amount must be >= 0');
       return false;
     }
     if (state.categoryId == null) {

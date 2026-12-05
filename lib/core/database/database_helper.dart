@@ -21,11 +21,36 @@ class DatabaseHelper {
     final path = join(await getDatabasesPath(), 'equity_tracker.db');
     final db = await openDatabase(
       path,
-      version: 7,
+      version: 8,
       onCreate: _onCreate,
+      onUpgrade: _onUpgrade,
     );
     await _ensureDefaultCategoriesExist(db);
     return db;
+  }
+
+  Future<void> _onUpgrade(Database db, int oldVersion, int newVersion) async {
+    if (oldVersion < 8) {
+      await _healInvalidTransactions(db);
+    }
+  }
+
+  /// v8 自癒遷移：清理先前寫入的負數異常交易，並正規化純日期字串。
+  Future<void> _healInvalidTransactions(Database db) async {
+    await db.delete(
+      'transactions',
+      where: 'amountMinor < 0 AND (notionId IS NULL OR notionId = ?)',
+      whereArgs: [''],
+    );
+    await db.update(
+      'transactions',
+      {'syncStatus': 'pendingDelete'},
+      where: 'amountMinor < 0 AND notionId IS NOT NULL AND notionId != ?',
+      whereArgs: [''],
+    );
+    await db.rawUpdate(
+      "UPDATE transactions SET date = date || 'T00:00:00.000' WHERE LENGTH(date) = 10",
+    );
   }
 
   Future<void> _onCreate(Database db, int version) async {

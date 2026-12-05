@@ -64,7 +64,7 @@ void main() {
       expect(restored.categoryId, isNull);
     });
 
-    test('rejects invalid states (same currency exchange, zero amount, missing category)', () {
+    test('rejects invalid states (same currency exchange, negative amount, missing category)', () {
       expect(
         () => TransactionModel.exchange(
           spent: Money(minorUnits: 1000, currencyCode: 'TWD'),
@@ -76,7 +76,7 @@ void main() {
 
       expect(
         () => TransactionModel.expense(
-          money: Money(minorUnits: 0, currencyCode: 'TWD'),
+          money: Money(minorUnits: -100, currencyCode: 'TWD'),
           categoryId: 'cat_food',
           date: sampleDate,
         ),

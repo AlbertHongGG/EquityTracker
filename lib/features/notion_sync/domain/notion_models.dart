@@ -128,7 +128,7 @@ class NotionTransactionMapper {
         CurrencyRegistry.defaultPrimaryCode;
 
     final amountProp = props[NotionSchema.amount]?['number'] as num?;
-    if (amountProp == null || amountProp <= 0) {
+    if (amountProp == null || amountProp < 0) {
       throw const FormatException(
         'Missing or invalid amount field (${NotionSchema.amount})',
       );
@@ -155,6 +155,7 @@ class NotionTransactionMapper {
           props[NotionSchema.counterAmount]?['number'] as num?;
       final counterCode = CurrencyRegistry.tryOf(rawCounterCurrency)?.code;
       if (counterCode == null ||
+          !money.isPositive ||
           counterAmountProp == null ||
           counterAmountProp <= 0 ||
           counterCode == currencyCode) {

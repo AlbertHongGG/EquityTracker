@@ -45,14 +45,14 @@ class TransactionModel {
     this.syncStatus = SyncStatus.synced,
     this.syncVersion = 0,
   }) {
-    if (!money.isPositive) {
-      throw ArgumentError.value(
-        money.minorUnits,
-        'money.minorUnits',
-        'Transaction amount must be positive',
-      );
-    }
     if (type.isExchange) {
+      if (!money.isPositive) {
+        throw ArgumentError.value(
+          money.minorUnits,
+          'money.minorUnits',
+          'Exchange amount must be positive',
+        );
+      }
       if (exchangeDetail == null) {
         throw ArgumentError('Exchange transaction requires exchangeDetail');
       }
@@ -65,6 +65,13 @@ class TransactionModel {
         );
       }
     } else {
+      if (money.isNegative) {
+        throw ArgumentError.value(
+          money.minorUnits,
+          'money.minorUnits',
+          'Transaction amount cannot be negative',
+        );
+      }
       if (exchangeDetail != null) {
         throw ArgumentError('Income/expense transaction cannot have exchangeDetail');
       }

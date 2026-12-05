@@ -88,6 +88,9 @@ class ReceiptSqliteWriter {
                         var itemTotalMinor = 0L
                         for (item in payload.items) {
                             val amountMinor = CurrencySpec.majorToMinorUnits(item.amountMajor, currencyCode)
+                            if (amountMinor < 0L) {
+                                throw IllegalArgumentException("Negative amountMinor is not allowed: $amountMinor (${item.name})")
+                            }
                             val insertedId = insertTransactionRow(
                                 db = db,
                                 payload = payload,

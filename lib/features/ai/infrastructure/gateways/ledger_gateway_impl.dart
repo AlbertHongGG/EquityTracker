@@ -190,7 +190,7 @@ class LedgerGatewayImpl implements ILedgerGateway {
       final resolvedCode =
           CurrencyRegistry.tryOf(draft.currency)?.code ?? fallbackCurrency;
       final money = MoneyInputParser.fromMajorNum(draft.price!, resolvedCode);
-      if (!money.isPositive) continue;
+      if (money.isNegative) continue;
 
       final title = (draft.store != null && draft.store!.isNotEmpty)
           ? draft.store!

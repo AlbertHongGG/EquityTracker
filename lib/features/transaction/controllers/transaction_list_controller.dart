@@ -45,6 +45,24 @@ final transactionListControllerProvider =
 
   ref.watch(transactionListProvider);
 
+  if (filteredTransactionsAsync.hasError) {
+    return TransactionListState(
+      overview: CurrencyOverview.zero(selectedCurrency),
+      groupedTransactions: const {},
+      isLoading: false,
+      errorMessage: filteredTransactionsAsync.error.toString(),
+    );
+  }
+
+  if (groupedTransactionsAsync.hasError) {
+    return TransactionListState(
+      overview: CurrencyOverview.zero(selectedCurrency),
+      groupedTransactions: const {},
+      isLoading: false,
+      errorMessage: groupedTransactionsAsync.error.toString(),
+    );
+  }
+
   if (!filteredTransactionsAsync.hasValue &&
       filteredTransactionsAsync.isLoading) {
     return TransactionListState.initial(selectedCurrency);
