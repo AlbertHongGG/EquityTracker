@@ -48,8 +48,12 @@ class LedgerQueryPlanValidator {
       endDate = tmp;
     }
 
+    final normalizedAspects = plan.aspects.isEmpty
+        ? const {LedgerQueryAspect.overview}
+        : Set<LedgerQueryAspect>.unmodifiable(plan.aspects);
+
     final normalizedPlan = LedgerQueryPlan(
-      questionType: plan.questionType,
+      aspects: normalizedAspects,
       subjectLabel: plan.subjectLabel.trim().isEmpty
           ? (normalizedKeyword ?? '消費紀錄')
           : plan.subjectLabel.trim(),

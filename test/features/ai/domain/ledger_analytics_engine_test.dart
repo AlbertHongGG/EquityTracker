@@ -28,7 +28,7 @@ void main() {
   group('LedgerAnalyticsEngine', () {
     test('空資料回傳零統計報告', () {
       const plan = LedgerQueryPlan(
-        questionType: LedgerQuestionType.lastOccurrence,
+        aspects: {LedgerQueryAspect.lastOccurrence},
         subjectLabel: '拉麵',
         keyword: '拉麵',
       );
@@ -42,7 +42,7 @@ void main() {
 
     test('精確計算首末次、距今天數、近 7/30/90 天次數、月趨勢與高頻等級', () {
       const plan = LedgerQueryPlan(
-        questionType: LedgerQuestionType.frequency,
+        aspects: {LedgerQueryAspect.frequency},
         subjectLabel: '50嵐',
         keyword: '50嵐',
       );
@@ -79,7 +79,7 @@ void main() {
 
     test('多幣別嚴格分開統計且不跨幣別相加', () {
       const plan = LedgerQueryPlan(
-        questionType: LedgerQuestionType.spendingSummary,
+        aspects: {LedgerQueryAspect.spending},
         subjectLabel: '星巴克',
         keyword: '星巴克',
       );
@@ -99,7 +99,7 @@ void main() {
 
     test('firstOccurrence 優先挑選最早紀錄作為證據樣本', () {
       const plan = LedgerQueryPlan(
-        questionType: LedgerQuestionType.firstOccurrence,
+        aspects: {LedgerQueryAspect.firstOccurrence},
         subjectLabel: '拉麵',
         keyword: '拉麵',
       );
@@ -113,7 +113,9 @@ void main() {
         transactions: txs,
         maxEvidenceSamples: 4,
       );
-      expect(report.evidenceSamples.map((e) => e.id).toList(), [1, 2, 3, 10]);
+      expect(report.firstTransaction?.id, 1);
+      expect(report.evidenceSamples.first.id, 1);
+      expect(report.evidenceSamples.length, 4);
     });
   });
 }

@@ -381,7 +381,7 @@ void main() {
 
       final result = await gateway.queryTransactionsForAnalysis(
         const LedgerQueryPlan(
-          questionType: LedgerQuestionType.frequency,
+          aspects: {LedgerQueryAspect.frequency},
           subjectLabel: '50嵐',
           keyword: '50嵐',
         ),

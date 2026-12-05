@@ -1,16 +1,14 @@
-import 'package:equity_tracker/core/currency/currency_formatter.dart';
 import 'package:equity_tracker/features/ai/application/workflows/ledger_query/ledger_query_state.dart';
 import 'package:equity_tracker/features/ai/domain/entities/ai_transaction_summary.dart';
-import 'package:equity_tracker/features/ai/domain/entities/ledger_analytics_report.dart';
 import 'package:equity_tracker/features/ai/domain/entities/ledger_match_group.dart';
 import 'package:equity_tracker/features/ai/domain/entities/ledger_query_plan.dart';
 import 'package:equity_tracker/features/ai/domain/enums/ai_intent.dart';
-import 'package:equity_tracker/features/ai/domain/models/chat_message.dart';
 import 'package:equity_tracker/features/ai/domain/models/workflow_step_result.dart';
 import 'package:equity_tracker/features/ai/domain/ports/i_ledger_gateway.dart';
 import 'package:equity_tracker/features/ai/domain/services/ledger_analytics_engine.dart';
 import 'package:equity_tracker/features/ai/domain/services/ledger_match_grouper.dart';
 import 'package:equity_tracker/features/ai/domain/services/ledger_query_plan_validator.dart';
+import 'package:equity_tracker/features/ai/domain/services/ledger_report_card_builder.dart';
 import 'package:equity_tracker/features/ai/domain/workflows/i_ai_workflow.dart';
 import 'package:equity_tracker/features/ai/domain/workflows/workflow_descriptor.dart';
 import 'package:equity_tracker/features/ai/infrastructure/agents/ledger_answer_agent/ledger_answer_agent.dart';
@@ -30,6 +28,7 @@ class LedgerQueryWorkflow implements IAIWorkflow {
   final LedgerQueryPlanValidator planValidator;
   final LedgerMatchGrouper matchGrouper;
   final LedgerAnalyticsEngine analyticsEngine;
+  final LedgerReportCardBuilder reportCardBuilder;
   final DateTime Function() _now;
 
   LedgerQueryWorkflow({
@@ -39,6 +38,7 @@ class LedgerQueryWorkflow implements IAIWorkflow {
     required this.answerAgent,
     this.planValidator = const LedgerQueryPlanValidator(),
     this.matchGrouper = const LedgerMatchGrouper(),
+    this.reportCardBuilder = const LedgerReportCardBuilder(),
     LedgerAnalyticsEngine? analyticsEngine,
     DateTime Function()? nowProvider,
   })  : _now = nowProvider ?? DateTime.now,
@@ -270,11 +270,7 @@ class LedgerQueryWorkflow implements IAIWorkflow {
 
     return WorkflowCompleted(
       message: answerText,
-      payload: LedgerQueryResultAttachment(
-        subjectLabel: report.subjectLabel,
-        metrics: _buildSummaryMetrics(report),
-        sampleTransactions: report.evidenceSamples,
-      ),
+      payload: reportCardBuilder.build(report),
     );
   }
 
@@ -293,39 +289,6 @@ class LedgerQueryWorkflow implements IAIWorkflow {
     return transactions
         .where((tx) => allowedTxIds.contains(tx.id))
         .toList(growable: false);
-  }
-
-  List<LedgerQueryMetricItem> _buildSummaryMetrics(
-    LedgerAnalyticsReport report,
-  ) {
-    String fmtDate(DateTime dt) =>
-        '${dt.year}/${dt.month.toString().padLeft(2, '0')}/${dt.day.toString().padLeft(2, '0')}';
-
-    final metrics = <LedgerQueryMetricItem>[
-      LedgerQueryMetricItem(label: '總次數', value: '${report.totalCount} 次'),
-      LedgerQueryMetricItem(
-        label: '近 30 天',
-        value: '${report.frequency.countLast30Days} 次',
-      ),
-    ];
-
-    if (report.lastTransaction != null) {
-      metrics.add(
-        LedgerQueryMetricItem(
-          label: '最近一次',
-          value: fmtDate(report.lastTransaction!.date),
-        ),
-      );
-    }
-
-    if (report.currencyStats.isNotEmpty) {
-      final totalText = report.currencyStats
-          .map((s) => CurrencyFormatter.format(s.total))
-          .join('、');
-      metrics.add(LedgerQueryMetricItem(label: '累計金額', value: totalText));
-    }
-
-    return metrics;
   }
 
   String _buildZeroResultMessage(LedgerQueryPlan plan) {

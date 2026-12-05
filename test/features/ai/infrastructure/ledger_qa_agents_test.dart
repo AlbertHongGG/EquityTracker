@@ -37,7 +37,7 @@ void main() {
         _StubAIProvider('''
         {
           "needs_clarification": false,
-          "question_type": "last_occurrence",
+          "aspects": ["first_occurrence", "last_occurrence"],
           "subject_label": "麥當勞",
           "keyword": "麥當勞",
           "category_ids": [],
@@ -50,7 +50,7 @@ void main() {
 
       final result = await agent.execute(
         LedgerQueryPlanInput(
-          userInput: '上次吃麥當勞是什麼時候？',
+          userInput: '第一次和上次吃麥當勞是什麼時候？',
           currentDate: DateTime(2026, 12, 5),
           categories: const [
             AICategoryRef(id: 'food', name: '餐飲', isExpense: true),
@@ -60,7 +60,10 @@ void main() {
 
       expect(result, isA<LedgerQueryPlanned>());
       final plan = (result as LedgerQueryPlanned).plan;
-      expect(plan.questionType, LedgerQuestionType.lastOccurrence);
+      expect(plan.aspects, {
+        LedgerQueryAspect.firstOccurrence,
+        LedgerQueryAspect.lastOccurrence,
+      });
       expect(plan.keyword, '麥當勞');
       expect(plan.startDate, isNull);
     });
@@ -174,7 +177,7 @@ void main() {
         nowProvider: () => DateTime(2026, 12, 5),
       ).analyze(
         plan: const LedgerQueryPlan(
-          questionType: LedgerQuestionType.lastOccurrence,
+          aspects: {LedgerQueryAspect.lastOccurrence},
           subjectLabel: '麥當勞',
           keyword: '麥當勞',
         ),

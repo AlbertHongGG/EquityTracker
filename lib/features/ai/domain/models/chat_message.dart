@@ -1,6 +1,7 @@
 import 'package:equity_tracker/features/ai/domain/entities/ai_transaction_summary.dart';
 import 'package:equity_tracker/features/ai/domain/entities/ai_transaction_view_item.dart';
 import 'package:equity_tracker/features/ai/domain/entities/category_correction_item.dart';
+import 'package:equity_tracker/features/ai/domain/entities/ledger_report_card_data.dart';
 import 'package:equity_tracker/features/ai/domain/entities/title_correction_item.dart';
 
 enum ChatMessageType { user, ai, system, error }
@@ -8,6 +9,9 @@ enum ChatMessageType { user, ai, system, error }
 /// 結構化訊息附件 (Sealed class)
 sealed class ChatAttachmentPayload {
   const ChatAttachmentPayload();
+
+  /// 是否於對話串中拆分為獨立卡片訊息（不包在文字氣泡內）
+  bool get renderAsStandaloneMessage => false;
 }
 
 /// 新增交易成功附件 (可點擊檢視/編輯交易)
@@ -39,28 +43,30 @@ final class DeletedTransactionsAttachment extends ChatAttachmentPayload {
   });
 }
 
-/// 帳本問答統計指標項目
-class LedgerQueryMetricItem {
-  final String label;
-  final String value;
-
-  const LedgerQueryMetricItem({
-    required this.label,
-    required this.value,
-  });
-}
-
-/// 帳本問答查詢結果附件（顯示關鍵統計指標與可點擊查證的相關交易）
+/// 帳本問答總結報表附件（獨立訊息呈現，依提問面向動態組合區段）
 final class LedgerQueryResultAttachment extends ChatAttachmentPayload {
   final String subjectLabel;
-  final List<LedgerQueryMetricItem> metrics;
-  final List<AITransactionSummary> sampleTransactions;
+  final String reportSubtitle;
+  final String? badgeText;
+  final List<LedgerFocusItem> focusItems;
+  final List<LedgerStatCell> secondaryStats;
+  final List<LedgerMonthlyBar> monthlyTrend;
+  final String keyRecordsTitle;
+  final List<LedgerTaggedRecord> keyRecords;
 
   const LedgerQueryResultAttachment({
     required this.subjectLabel,
-    required this.metrics,
-    required this.sampleTransactions,
+    required this.reportSubtitle,
+    this.badgeText,
+    required this.focusItems,
+    required this.secondaryStats,
+    required this.monthlyTrend,
+    required this.keyRecordsTitle,
+    required this.keyRecords,
   });
+
+  @override
+  bool get renderAsStandaloneMessage => true;
 }
 
 class ChatMessage {
@@ -69,6 +75,8 @@ class ChatMessage {
   final ChatMessageType type;
   final ChatAttachmentPayload? payload;
   final DateTime timestamp;
+
+  bool get isStandaloneAttachment => text.trim().isEmpty && payload != null;
 
   ChatMessage({
     required this.id,

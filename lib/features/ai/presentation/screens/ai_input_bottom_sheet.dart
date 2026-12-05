@@ -6,6 +6,7 @@ import 'package:equity_tracker/core/theme/app_colors.dart';
 import 'package:equity_tracker/core/logging/presentation/screens/api_log_viewer_screen.dart';
 import 'package:equity_tracker/features/ai/presentation/widgets/thinking_orb.dart';
 import 'package:equity_tracker/features/ai/presentation/widgets/action_prompt_cards.dart';
+import 'package:equity_tracker/features/ai/presentation/widgets/ai_markdown_text.dart';
 import 'package:equity_tracker/features/ai/presentation/widgets/attachment_result_cards.dart';
 import 'package:equity_tracker/core/voice/controllers/voice_controller.dart';
 import 'package:equity_tracker/core/notifications/providers/notification_providers.dart';
@@ -381,52 +382,64 @@ class _AiInputBottomSheetState extends ConsumerState<AiInputBottomSheet> {
             const SizedBox(width: 8),
           ],
           Flexible(
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-              decoration: BoxDecoration(
-                color: isUser
-                    ? Theme.of(context).primaryColor
-                    : (isError
-                          ? Colors.red.withValues(alpha: 0.1)
-                          : (isDark ? AppColors.surfaceDark : Colors.white)),
-                borderRadius: BorderRadius.only(
-                  topLeft: const Radius.circular(20),
-                  topRight: const Radius.circular(20),
-                  bottomLeft: Radius.circular(isUser ? 20 : 4),
-                  bottomRight: Radius.circular(isUser ? 4 : 20),
-                ),
-                boxShadow: isUser || isError
-                    ? []
-                    : [
-                        BoxShadow(
-                          color: Colors.black.withValues(alpha: 0.05),
-                          blurRadius: 10,
-                          offset: const Offset(0, 2),
-                        ),
-                      ],
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    message.text,
-                    style: TextStyle(
-                      fontSize: 15,
+            child: message.isStandaloneAttachment
+                ? AttachmentResultCards(
+                    payload: message.payload!,
+                    isDark: isDark,
+                  )
+                : Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 16,
+                      vertical: 12,
+                    ),
+                    decoration: BoxDecoration(
                       color: isUser
-                          ? Colors.white
+                          ? Theme.of(context).primaryColor
                           : (isError
-                                ? Colors.red
-                                : (isDark ? Colors.white : Colors.black87)),
+                                ? Colors.red.withValues(alpha: 0.1)
+                                : (isDark
+                                      ? AppColors.surfaceDark
+                                      : Colors.white)),
+                      borderRadius: BorderRadius.only(
+                        topLeft: const Radius.circular(20),
+                        topRight: const Radius.circular(20),
+                        bottomLeft: Radius.circular(isUser ? 20 : 4),
+                        bottomRight: Radius.circular(isUser ? 4 : 20),
+                      ),
+                      boxShadow: isUser || isError
+                          ? []
+                          : [
+                              BoxShadow(
+                                color: Colors.black.withValues(alpha: 0.05),
+                                blurRadius: 10,
+                                offset: const Offset(0, 2),
+                              ),
+                            ],
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        if (!isUser && !isError)
+                          AiMarkdownText(
+                            content: message.text,
+                            isDark: isDark,
+                          )
+                        else
+                          Text(
+                            message.text,
+                            style: TextStyle(
+                              fontSize: 15,
+                              color: isUser ? Colors.white : Colors.red,
+                            ),
+                          ),
+                        if (message.payload != null)
+                          AttachmentResultCards(
+                            payload: message.payload!,
+                            isDark: isDark,
+                          ),
+                      ],
                     ),
                   ),
-                  if (message.payload != null)
-                    AttachmentResultCards(
-                      payload: message.payload!,
-                      isDark: isDark,
-                    ),
-                ],
-              ),
-            ),
           ),
         ],
       ),

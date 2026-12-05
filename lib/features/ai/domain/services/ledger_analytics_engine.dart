@@ -24,12 +24,13 @@ class LedgerAnalyticsEngine {
     if (transactions.isEmpty) {
       return LedgerAnalyticsReport(
         subjectLabel: plan.subjectLabel,
-        questionType: plan.questionType,
+        requestedAspects: plan.aspects,
         referenceNow: referenceNow,
         totalCount: 0,
         uniqueDaysCount: 0,
         firstTransaction: null,
         lastTransaction: null,
+        highestTransaction: null,
         daysSinceFirst: null,
         daysSinceLast: null,
         frequency: const LedgerFrequencyMetrics(
@@ -58,6 +59,9 @@ class LedgerAnalyticsEngine {
 
     final firstTx = sortedAsc.first;
     final lastTx = sortedAsc.last;
+    final highestTx = sortedAsc.reduce(
+      (a, b) => b.money.minorUnits > a.money.minorUnits ? b : a,
+    );
 
     final todayDate = DateTime(
       referenceNow.year,
@@ -80,18 +84,19 @@ class LedgerAnalyticsEngine {
     final topItems = _computeTopItems(sortedAsc, limit: 5);
     final evidenceSamples = _pickEvidenceSamples(
       sortedAsc: sortedAsc,
-      questionType: plan.questionType,
+      aspects: plan.aspects,
       limit: maxEvidenceSamples,
     );
 
     return LedgerAnalyticsReport(
       subjectLabel: plan.subjectLabel,
-      questionType: plan.questionType,
+      requestedAspects: plan.aspects,
       referenceNow: referenceNow,
       totalCount: sortedAsc.length,
       uniqueDaysCount: uniqueDays.length,
       firstTransaction: firstTx,
       lastTransaction: lastTx,
+      highestTransaction: highestTx,
       daysSinceFirst: daysSinceFirst,
       daysSinceLast: daysSinceLast,
       frequency: frequency,
@@ -283,46 +288,43 @@ class LedgerAnalyticsEngine {
 
   List<AITransactionSummary> _pickEvidenceSamples({
     required List<AITransactionSummary> sortedAsc,
-    required LedgerQuestionType questionType,
+    required Set<LedgerQueryAspect> aspects,
     required int limit,
   }) {
     if (sortedAsc.length <= limit) {
-      if (questionType == LedgerQuestionType.firstOccurrence) {
+      if (aspects.length == 1 &&
+          aspects.contains(LedgerQueryAspect.firstOccurrence)) {
         return List<AITransactionSummary>.unmodifiable(sortedAsc);
       }
       return List<AITransactionSummary>.unmodifiable(sortedAsc.reversed);
     }
 
-    switch (questionType) {
-      case LedgerQuestionType.firstOccurrence:
-        // 最早的記錄優先，並附帶最後 1 筆作對比
-        final head = sortedAsc.take(limit - 1).toList();
-        head.add(sortedAsc.last);
-        return List<AITransactionSummary>.unmodifiable(head);
-
-      case LedgerQuestionType.spendingSummary:
-      case LedgerQuestionType.ranking:
-        // 混合最高金額與最近消費
-        final byAmountDesc = List<AITransactionSummary>.from(sortedAsc)
-          ..sort((a, b) => b.money.minorUnits.compareTo(a.money.minorUnits));
-        final picked = <AITransactionSummary>[];
-        final seenIds = <int>{};
-        for (final tx in sortedAsc.reversed.take(limit ~/ 2)) {
-          if (seenIds.add(tx.id)) picked.add(tx);
-        }
-        for (final tx in byAmountDesc) {
-          if (picked.length >= limit) break;
-          if (seenIds.add(tx.id)) picked.add(tx);
-        }
-        return List<AITransactionSummary>.unmodifiable(picked);
-
-      case LedgerQuestionType.lastOccurrence:
-      case LedgerQuestionType.frequency:
-      case LedgerQuestionType.generalLookup:
-        return List<AITransactionSummary>.unmodifiable(
-          sortedAsc.reversed.take(limit),
-        );
+    final picked = <AITransactionSummary>[];
+    final seenIds = <int>{};
+    void addIfAbsent(AITransactionSummary tx) {
+      if (picked.length < limit && seenIds.add(tx.id)) {
+        picked.add(tx);
+      }
     }
+
+    if (aspects.contains(LedgerQueryAspect.firstOccurrence)) {
+      addIfAbsent(sortedAsc.first);
+    }
+    if (aspects.contains(LedgerQueryAspect.lastOccurrence)) {
+      addIfAbsent(sortedAsc.last);
+    }
+    if (aspects.contains(LedgerQueryAspect.spending)) {
+      final highest = sortedAsc.reduce(
+        (a, b) => b.money.minorUnits > a.money.minorUnits ? b : a,
+      );
+      addIfAbsent(highest);
+    }
+    for (final tx in sortedAsc.reversed) {
+      if (picked.length >= limit) break;
+      addIfAbsent(tx);
+    }
+
+    return List<AITransactionSummary>.unmodifiable(picked);
   }
 }
 

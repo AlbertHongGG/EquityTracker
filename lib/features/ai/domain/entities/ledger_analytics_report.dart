@@ -5,15 +5,16 @@ import 'package:equity_tracker/features/ai/domain/entities/ledger_query_plan.dar
 
 /// 客觀消費頻率分級（依近 30 天次數與平均間隔確定性計算）
 enum FrequencyLevel {
-  veryHigh('極高（幾乎每隔 1-2 天）'),
-  high('偏高（每週數次）'),
-  moderate('中等（每週約 1 次）'),
-  occasional('偶爾（每月 1-2 次）'),
-  rare('很少（數月一次或單次）');
+  veryHigh('頻率極高', '極高（幾乎每隔 1-2 天）'),
+  high('頻率偏高', '偏高（每週數次）'),
+  moderate('頻率中等', '中等（每週約 1 次）'),
+  occasional('偶爾消費', '偶爾（每月 1-2 次）'),
+  rare('很少消費', '很少（數月一次或單次）');
 
+  final String shortLabel;
   final String description;
 
-  const FrequencyLevel(this.description);
+  const FrequencyLevel(this.shortLabel, this.description);
 }
 
 /// 單一幣別消費彙總統計（嚴格不跨幣別混算）
@@ -105,15 +106,16 @@ class LedgerGroupStat {
       };
 }
 
-/// 確定性帳本統計分析報告（Pure Dart 計算產出，供 AnswerAgent 與 UI 使用）
+/// 確定性帳本統計分析報告（Pure Dart 計算產出，供 AnswerAgent 與報表建構器使用）
 class LedgerAnalyticsReport {
   final String subjectLabel;
-  final LedgerQuestionType questionType;
+  final Set<LedgerQueryAspect> requestedAspects;
   final DateTime referenceNow;
   final int totalCount;
   final int uniqueDaysCount;
   final AITransactionSummary? firstTransaction;
   final AITransactionSummary? lastTransaction;
+  final AITransactionSummary? highestTransaction;
   final int? daysSinceFirst;
   final int? daysSinceLast;
   final LedgerFrequencyMetrics frequency;
@@ -123,12 +125,13 @@ class LedgerAnalyticsReport {
 
   const LedgerAnalyticsReport({
     required this.subjectLabel,
-    required this.questionType,
+    required this.requestedAspects,
     required this.referenceNow,
     required this.totalCount,
     required this.uniqueDaysCount,
     required this.firstTransaction,
     required this.lastTransaction,
+    required this.highestTransaction,
     required this.daysSinceFirst,
     required this.daysSinceLast,
     required this.frequency,
@@ -149,7 +152,8 @@ class LedgerAnalyticsReport {
 
     return {
       'subject': subjectLabel,
-      'question_type': questionType.wireName,
+      'requested_aspects':
+          requestedAspects.map((a) => a.wireName).toList(growable: false),
       'reference_today': fmtDate(referenceNow),
       'total_count': totalCount,
       'unique_days_count': uniqueDaysCount,
@@ -163,6 +167,8 @@ class LedgerAnalyticsReport {
           ...txBrief(lastTransaction!),
           'days_ago': daysSinceLast,
         },
+      if (highestTransaction != null)
+        'highest_spending': txBrief(highestTransaction!),
       'frequency': frequency.toPromptJson(),
       'spending_by_currency':
           currencyStats.map((s) => s.toPromptJson()).toList(),

@@ -46,12 +46,12 @@ void main() {
 
     test('shouldDisambiguate 僅在有關鍵字且命中 >= 2 組時回傳 true', () {
       const keywordPlan = LedgerQueryPlan(
-        questionType: LedgerQuestionType.frequency,
+        aspects: {LedgerQueryAspect.frequency},
         subjectLabel: '紅茶',
         keyword: '紅茶',
       );
       const categoryPlan = LedgerQueryPlan(
-        questionType: LedgerQuestionType.frequency,
+        aspects: {LedgerQueryAspect.frequency},
         subjectLabel: '飲料',
         categoryIds: ['drink'],
       );

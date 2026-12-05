@@ -1,25 +1,41 @@
 import 'package:equity_tracker/features/ai/domain/entities/transaction_query_criteria.dart';
 
-/// 帳本問答的問題類型
-enum LedgerQuestionType {
+/// 帳本問答的查詢面向（可多選組合，支援複合提問）
+enum LedgerQueryAspect {
   firstOccurrence('first_occurrence'),
   lastOccurrence('last_occurrence'),
   frequency('frequency'),
-  spendingSummary('spending_summary'),
-  ranking('ranking'),
-  generalLookup('general_lookup');
+  spending('spending'),
+  overview('overview');
 
   final String wireName;
 
-  const LedgerQuestionType(this.wireName);
+  const LedgerQueryAspect(this.wireName);
 
-  static LedgerQuestionType fromString(String? raw) {
-    if (raw == null) return LedgerQuestionType.generalLookup;
+  static LedgerQueryAspect? tryFromString(String? raw) {
+    if (raw == null) return null;
     final normalized = raw.trim().toLowerCase();
-    for (final value in LedgerQuestionType.values) {
+    for (final value in LedgerQueryAspect.values) {
       if (value.wireName == normalized) return value;
     }
-    return LedgerQuestionType.generalLookup;
+    return null;
+  }
+
+  static Set<LedgerQueryAspect> parseSet(dynamic raw) {
+    if (raw is! List) return const {LedgerQueryAspect.overview};
+    final result = <LedgerQueryAspect>{};
+    for (final item in raw) {
+      if (item is String) {
+        final parsed = tryFromString(item);
+        if (parsed != null) result.add(parsed);
+      }
+    }
+    if (result.isEmpty) return const {LedgerQueryAspect.overview};
+    // 若同時包含具體面向與 overview，移除冗餘的 overview
+    if (result.length > 1 && result.contains(LedgerQueryAspect.overview)) {
+      result.remove(LedgerQueryAspect.overview);
+    }
+    return Set<LedgerQueryAspect>.unmodifiable(result);
   }
 }
 
@@ -28,7 +44,7 @@ enum LedgerQuestionType {
 /// 由 [LedgerQueryPlannerAgent] 產出，經 [LedgerQueryPlanValidator] 驗證後
 /// 交由 [ILedgerGateway] 執行精確資料檢索。
 class LedgerQueryPlan {
-  final LedgerQuestionType questionType;
+  final Set<LedgerQueryAspect> aspects;
   final String subjectLabel;
   final String? keyword;
   final List<String> categoryIds;
@@ -37,7 +53,7 @@ class LedgerQueryPlan {
   final bool? isExpense;
 
   const LedgerQueryPlan({
-    required this.questionType,
+    required this.aspects,
     required this.subjectLabel,
     this.keyword,
     this.categoryIds = const [],
@@ -56,7 +72,7 @@ class LedgerQueryPlan {
       endDate != null;
 
   LedgerQueryPlan copyWith({
-    LedgerQuestionType? questionType,
+    Set<LedgerQueryAspect>? aspects,
     String? subjectLabel,
     String? keyword,
     bool clearKeyword = false,
@@ -68,7 +84,7 @@ class LedgerQueryPlan {
     bool? isExpense,
   }) {
     return LedgerQueryPlan(
-      questionType: questionType ?? this.questionType,
+      aspects: aspects ?? this.aspects,
       subjectLabel: subjectLabel ?? this.subjectLabel,
       keyword: clearKeyword ? null : (keyword ?? this.keyword),
       categoryIds: categoryIds ?? this.categoryIds,
@@ -80,7 +96,7 @@ class LedgerQueryPlan {
 
   Map<String, dynamic> toJson() {
     return {
-      'question_type': questionType.wireName,
+      'aspects': aspects.map((a) => a.wireName).toList(growable: false),
       'subject_label': subjectLabel,
       if (hasKeyword) 'keyword': keyword!.trim(),
       if (categoryIds.isNotEmpty) 'category_ids': categoryIds,
@@ -91,7 +107,6 @@ class LedgerQueryPlan {
   }
 
   factory LedgerQueryPlan.fromJson(Map<String, dynamic> json) {
-    // 借用 TransactionQueryCriteria 的標準日期、分類與布林解析邏輯
     final base = TransactionQueryCriteria.fromJson(json);
     final rawSubject = json['subject_label'];
     final subject = rawSubject is String && rawSubject.trim().isNotEmpty
@@ -99,9 +114,7 @@ class LedgerQueryPlan {
         : (base.keyword ?? '消費紀錄');
 
     return LedgerQueryPlan(
-      questionType: LedgerQuestionType.fromString(
-        json['question_type'] as String?,
-      ),
+      aspects: LedgerQueryAspect.parseSet(json['aspects']),
       subjectLabel: subject,
       keyword: base.keyword,
       categoryIds: base.categoryIds,

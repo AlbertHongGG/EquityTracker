@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:equity_tracker/features/ai/application/orchestrator/ai_orchestrator.dart';
 import 'package:equity_tracker/features/ai/di/ai_providers.dart';
+import 'package:equity_tracker/features/ai/domain/entities/ledger_report_card_data.dart';
 import 'package:equity_tracker/features/ai/domain/enums/ai_intent.dart';
 import 'package:equity_tracker/features/ai/domain/models/workflow_interaction_spec.dart';
 import 'package:equity_tracker/features/ai/domain/models/workflow_step_result.dart';
@@ -138,6 +139,50 @@ void main() {
       expect(state.suspendedState, isNull);
       expect(state.messages.last.type, ChatMessageType.system);
       expect(state.messages.last.text, contains('已取消'));
+    });
+
+    test('renderAsStandaloneMessage 為 true 時拆分為兩則獨立 AI 訊息', () async {
+      final orchestrator = _ControllableOrchestrator();
+      orchestrator.nextResult = const WorkflowCompleted(
+        message: '第一次喝春宅是在 **2025/11/30**。',
+        payload: LedgerQueryResultAttachment(
+          subjectLabel: '春宅',
+          reportSubtitle: '歷史軌跡',
+          badgeText: '共 2 筆',
+          focusItems: [
+            LedgerFocusItem(
+              label: '首次消費',
+              value: '2025/11/30',
+              caption: '距今 370 天 · NT\$60',
+            ),
+          ],
+          secondaryStats: [],
+          monthlyTrend: [],
+          keyRecordsTitle: '關鍵紀錄',
+          keyRecords: [],
+        ),
+      );
+
+      final container = ProviderContainer(
+        overrides: [
+          aiOrchestratorProvider.overrideWithValue(orchestrator),
+        ],
+      );
+      addTearDown(container.dispose);
+
+      final controller = container.read(aiSessionControllerProvider.notifier);
+      await controller.sendMessage('第一次喝春宅是什麼時候？');
+
+      final aiMessages = container
+          .read(aiSessionControllerProvider)
+          .messages
+          .where((m) => m.type == ChatMessageType.ai)
+          .toList();
+      expect(aiMessages.length, 2);
+      expect(aiMessages[0].text, contains('2025/11/30'));
+      expect(aiMessages[0].payload, isNull);
+      expect(aiMessages[1].isStandaloneAttachment, isTrue);
+      expect(aiMessages[1].payload, isA<LedgerQueryResultAttachment>());
     });
   });
 }

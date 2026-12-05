@@ -161,7 +161,7 @@ void main() {
       planner.queue.add(
         const LedgerQueryPlanned(
           LedgerQueryPlan(
-            questionType: LedgerQuestionType.lastOccurrence,
+            aspects: {LedgerQueryAspect.lastOccurrence},
             subjectLabel: '麥當勞',
             keyword: '麥當勞',
           ),
@@ -186,7 +186,7 @@ void main() {
       planner.queue.add(
         const LedgerQueryPlanned(
           LedgerQueryPlan(
-            questionType: LedgerQuestionType.frequency,
+            aspects: {LedgerQueryAspect.frequency},
             subjectLabel: '飲料',
             categoryIds: ['drink'],
           ),
@@ -209,7 +209,7 @@ void main() {
         const LedgerQueryNeedsClarification('系統沒有「餅乾」分類，請問想查哪個品牌或品項？'),
         const LedgerQueryPlanned(
           LedgerQueryPlan(
-            questionType: LedgerQuestionType.frequency,
+            aspects: {LedgerQueryAspect.frequency},
             subjectLabel: '義美小泡芙',
             keyword: '義美小泡芙',
           ),
@@ -232,7 +232,7 @@ void main() {
       planner.queue.add(
         const LedgerQueryPlanned(
           LedgerQueryPlan(
-            questionType: LedgerQuestionType.frequency,
+            aspects: {LedgerQueryAspect.frequency},
             subjectLabel: '星巴克',
             keyword: '星巴克',
           ),
@@ -256,7 +256,7 @@ void main() {
       planner.queue.add(
         const LedgerQueryPlanned(
           LedgerQueryPlan(
-            questionType: LedgerQuestionType.frequency,
+            aspects: {LedgerQueryAspect.frequency},
             subjectLabel: '紅茶',
             keyword: '紅茶',
           ),
@@ -293,7 +293,7 @@ void main() {
       planner.queue.add(
         const LedgerQueryPlanned(
           LedgerQueryPlan(
-            questionType: LedgerQuestionType.frequency,
+            aspects: {LedgerQueryAspect.frequency},
             subjectLabel: '紅茶',
             keyword: '紅茶',
           ),
@@ -325,7 +325,7 @@ void main() {
       planner.queue.add(
         const LedgerQueryPlanned(
           LedgerQueryPlan(
-            questionType: LedgerQuestionType.lastOccurrence,
+            aspects: {LedgerQueryAspect.lastOccurrence},
             subjectLabel: '鼎泰豐',
             keyword: '鼎泰豐',
           ),
