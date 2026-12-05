@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:equity_tracker/core/currency/currency.dart';
+import 'package:equity_tracker/core/currency/currency_registry.dart';
 import 'package:equity_tracker/core/widgets/currency_picker_sheet.dart';
 
 /// 頂部左上角純圖示幣別切換按鈕（點擊喚起共用底部抽屜 [CurrencyPickerSheet]）。
@@ -17,12 +19,16 @@ class CurrencySheetIconButton extends StatelessWidget {
 
   Future<void> _openSheet(BuildContext context) async {
     HapticFeedback.selectionClick();
+    final currencies = currencyCodes
+        .map(CurrencyRegistry.tryOf)
+        .whereType<Currency>()
+        .toList(growable: false);
+
     final picked = await CurrencyPickerSheet.show(
       context,
+      currencies: currencies,
       selectedCode: selectedCurrencyCode,
-      allowedCodes: currencyCodes,
-      prioritizedCodes: currencyCodes,
-      title: '切換檢視幣別',
+      title: 'VIEW CURRENCY',
     );
     if (picked != null && picked.code != selectedCurrencyCode) {
       onSelected(picked.code);
@@ -36,7 +42,7 @@ class CurrencySheetIconButton extends StatelessWidget {
       onPressed: () => _openSheet(context),
       constraints: const BoxConstraints(minWidth: 36, minHeight: 36),
       padding: EdgeInsets.zero,
-      tooltip: '切換幣別',
+      tooltip: 'Switch Currency',
       icon: Icon(
         Icons.paid_outlined,
         color: isDark ? Colors.white70 : Colors.black54,

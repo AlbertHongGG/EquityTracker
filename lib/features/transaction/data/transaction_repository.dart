@@ -1,5 +1,7 @@
 import 'package:sqflite/sqflite.dart';
 import 'package:equity_tracker/core/currency/currency_registry.dart';
+import 'package:equity_tracker/core/currency/currency_usage_scope.dart';
+import 'package:equity_tracker/core/currency/currency_usage_stat.dart';
 import 'package:equity_tracker/core/currency/money.dart';
 import 'package:equity_tracker/core/database/database_helper.dart';
 import 'package:equity_tracker/core/enums/sync_status.dart';
@@ -235,6 +237,65 @@ class TransactionRepository {
       }
     }
     return codes;
+  }
+
+  /// 依場景統計各幣別在帳本中的使用次數與最近使用時間（排除 pendingDelete）。
+  Future<List<CurrencyUsageStat>> getCurrencyUsageStats(
+    CurrencyUsageScope scope,
+  ) async {
+    final db = await _dbHelper.database;
+    final deletedStatus = SyncStatus.pendingDelete.name;
+
+    final String sql;
+    final List<Object?> args;
+
+    switch (scope) {
+      case CurrencyUsageScope.bookkeeping:
+        sql = '''
+          SELECT currencyCode AS code, COUNT(*) AS usageCount, MAX(date) AS lastUsedAt
+          FROM transactions
+          WHERE type IN (?, ?) AND syncStatus != ?
+          GROUP BY currencyCode
+        ''';
+        args = [
+          TransactionType.expense.name,
+          TransactionType.income.name,
+          deletedStatus,
+        ];
+      case CurrencyUsageScope.exchangeFrom:
+        sql = '''
+          SELECT currencyCode AS code, COUNT(*) AS usageCount, MAX(date) AS lastUsedAt
+          FROM transactions
+          WHERE type = ? AND syncStatus != ?
+          GROUP BY currencyCode
+        ''';
+        args = [TransactionType.exchange.name, deletedStatus];
+      case CurrencyUsageScope.exchangeTo:
+        sql = '''
+          SELECT counterCurrencyCode AS code, COUNT(*) AS usageCount, MAX(date) AS lastUsedAt
+          FROM transactions
+          WHERE type = ? AND counterCurrencyCode IS NOT NULL AND syncStatus != ?
+          GROUP BY counterCurrencyCode
+        ''';
+        args = [TransactionType.exchange.name, deletedStatus];
+    }
+
+    final rows = await db.rawQuery(sql, args);
+    final stats = <CurrencyUsageStat>[];
+    for (final row in rows) {
+      final currency = CurrencyRegistry.tryOf(row['code'] as String?);
+      if (currency == null) continue;
+      final count = (row['usageCount'] as num?)?.toInt() ?? 0;
+      final rawDate = row['lastUsedAt'] as String?;
+      stats.add(
+        CurrencyUsageStat(
+          currencyCode: currency.code,
+          usageCount: count,
+          lastUsedAt: rawDate != null ? DateTime.tryParse(rawDate) : null,
+        ),
+      );
+    }
+    return stats;
   }
 
   /// 原子性批次刪除交易（支援 SQLite 參數分批與 Notion 軟刪除語意）

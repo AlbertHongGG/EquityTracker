@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 
 import 'package:equity_tracker/core/currency/currency_formatter.dart';
+import 'package:equity_tracker/core/currency/currency_usage_scope.dart';
 import 'package:equity_tracker/core/enums/frequency.dart';
 import 'package:equity_tracker/core/notifications/providers/notification_providers.dart';
 import 'package:equity_tracker/core/theme/app_colors.dart';
@@ -16,9 +17,9 @@ import 'package:equity_tracker/core/widgets/pickers/string_wheel_picker.dart';
 import 'package:equity_tracker/core/widgets/segmented_type_tab.dart';
 import 'package:equity_tracker/features/category/providers/category_notifier.dart';
 import 'package:equity_tracker/features/category/widgets/common/category_grid.dart';
-import 'package:equity_tracker/features/settings/providers/settings_notifier.dart';
 import 'package:equity_tracker/features/transaction/controllers/add_edit_recurring_transaction_controller.dart';
 import 'package:equity_tracker/features/transaction/data/recurring_transaction_model.dart';
+import 'package:equity_tracker/features/transaction/providers/transaction_notifier.dart';
 import 'package:equity_tracker/features/transaction/screens/add_edit_recurring_transaction/frequency_selector.dart';
 import 'package:equity_tracker/features/transaction/screens/add_edit_recurring_transaction/recurring_transaction_header.dart';
 import 'package:equity_tracker/features/transaction/screens/add_edit_recurring_transaction/trigger_date_time_selector.dart';
@@ -346,13 +347,16 @@ class _AddEditRecurringTransactionModelScreenState
   Future<void> _pickCurrency() async {
     FocusScope.of(context).unfocus();
     final state = ref.read(addEditRecurringTransactionControllerProvider);
-    final enabledCodes =
-        ref.read(settingsNotifierProvider).value?.enabledCurrencyCodes ??
-            const [];
+    final currencies = await loadRankedCurrencies(
+      ref,
+      CurrencyUsageScope.bookkeeping,
+      ensureCode: state.currencyCode,
+    );
+    if (!mounted) return;
     final picked = await CurrencyPickerSheet.show(
       context,
+      currencies: currencies,
       selectedCode: state.currencyCode,
-      prioritizedCodes: enabledCodes,
     );
     if (picked != null && mounted) {
       ref

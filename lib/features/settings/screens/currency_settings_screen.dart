@@ -31,8 +31,8 @@ class CurrencySettingsScreen extends ConsumerWidget {
   ) async {
     final picked = await CurrencyPickerSheet.show(
       context,
+      currencies: _orderedCurrencies(prefs),
       selectedCode: prefs.primaryCode,
-      prioritizedCodes: prefs.enabledCodes,
       title: 'PRIMARY CURRENCY',
     );
     if (picked == null || picked.code == prefs.primaryCode) return;

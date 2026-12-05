@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'package:equity_tracker/core/currency/currency_usage_scope.dart';
 import 'package:equity_tracker/core/notifications/providers/notification_providers.dart';
 import 'package:equity_tracker/core/theme/app_colors.dart';
 import 'package:equity_tracker/core/widgets/calculator_pad.dart';
@@ -11,10 +12,10 @@ import 'package:equity_tracker/core/widgets/pickers/premium_calendar_picker.dart
 import 'package:equity_tracker/core/widgets/sheet/lens_wise_sheet_handle.dart';
 import 'package:equity_tracker/core/widgets/sheet/lens_wise_sheet_header.dart';
 import 'package:equity_tracker/core/widgets/sheet/lens_wise_text_field.dart';
-import 'package:equity_tracker/features/settings/providers/settings_notifier.dart';
 import 'package:equity_tracker/features/transaction/controllers/add_edit_exchange_controller.dart';
 import 'package:equity_tracker/features/transaction/data/transaction_model.dart';
 import 'package:equity_tracker/features/transaction/domain/exchange_triad_solver.dart';
+import 'package:equity_tracker/features/transaction/providers/transaction_notifier.dart';
 import 'package:equity_tracker/features/transaction/screens/add_edit_exchange/widgets/recent_exchange_reference_list.dart';
 import 'package:equity_tracker/features/transaction/screens/add_edit_transaction/transaction_date_selector.dart';
 import 'package:equity_tracker/features/transaction/widgets/form/amount_currency_display.dart';
@@ -119,17 +120,24 @@ class _AddEditExchangeScreenState extends ConsumerState<AddEditExchangeScreen> {
   Future<void> _pickCurrency({required bool isSpentSide}) async {
     FocusScope.of(context).unfocus();
     final state = ref.read(addEditExchangeControllerProvider);
-    final enabledCodes =
-        ref.read(settingsNotifierProvider).value?.enabledCurrencyCodes ??
-            const [];
+    final selectedCode =
+        isSpentSide ? state.fromCurrencyCode : state.toCurrencyCode;
+    final currencies = await loadRankedCurrencies(
+      ref,
+      isSpentSide
+          ? CurrencyUsageScope.exchangeFrom
+          : CurrencyUsageScope.exchangeTo,
+      ensureCode: selectedCode,
+    );
+    if (!mounted) return;
     final picked = await CurrencyPickerSheet.show(
       context,
-      selectedCode: isSpentSide ? state.fromCurrencyCode : state.toCurrencyCode,
+      currencies: currencies,
+      selectedCode: selectedCode,
       disabledCodes: {
         isSpentSide ? state.toCurrencyCode : state.fromCurrencyCode,
       },
-      prioritizedCodes: enabledCodes,
-      title: isSpentSide ? '換出幣別' : '換入幣別',
+      title: isSpentSide ? 'FROM CURRENCY' : 'TO CURRENCY',
     );
 
     if (picked != null && mounted) {

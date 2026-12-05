@@ -95,7 +95,7 @@ void main() {
       await tester.pumpAndSettle();
 
       // 嚴格只顯示帳本擁有的 TWD、JPY，不應出現未持有的 USD
-      expect(find.text('切換檢視幣別'), findsOneWidget);
+      expect(find.text('VIEW CURRENCY'), findsOneWidget);
       expect(find.text('TWD'), findsOneWidget);
       expect(find.text('JPY'), findsOneWidget);
       expect(find.text('USD'), findsNothing);

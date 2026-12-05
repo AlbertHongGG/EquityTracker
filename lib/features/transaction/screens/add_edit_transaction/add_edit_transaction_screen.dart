@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 
 import 'package:equity_tracker/core/currency/currency_formatter.dart';
 import 'package:equity_tracker/core/currency/currency_registry.dart';
+import 'package:equity_tracker/core/currency/currency_usage_scope.dart';
 import 'package:equity_tracker/core/notifications/providers/notification_providers.dart';
 import 'package:equity_tracker/core/theme/app_colors.dart';
 import 'package:equity_tracker/core/widgets/calculator_pad.dart';
@@ -13,9 +14,9 @@ import 'package:equity_tracker/core/widgets/pickers/premium_calendar_picker.dart
 import 'package:equity_tracker/core/widgets/segmented_type_tab.dart';
 import 'package:equity_tracker/features/category/providers/category_notifier.dart';
 import 'package:equity_tracker/features/category/widgets/common/category_grid.dart';
-import 'package:equity_tracker/features/settings/providers/settings_notifier.dart';
 import 'package:equity_tracker/features/transaction/controllers/add_edit_transaction_controller.dart';
 import 'package:equity_tracker/features/transaction/data/transaction_model.dart';
+import 'package:equity_tracker/features/transaction/providers/transaction_notifier.dart';
 import 'package:equity_tracker/features/transaction/screens/add_edit_transaction/transaction_date_selector.dart';
 import 'package:equity_tracker/features/transaction/screens/add_edit_transaction/transaction_header.dart';
 import 'package:equity_tracker/features/transaction/widgets/form/save_button_status.dart';
@@ -119,12 +120,16 @@ class _AddEditTransactionScreenState
     FocusScope.of(context).unfocus();
     final currentCode =
         ref.read(addEditTransactionControllerProvider).currencyCode;
-    final enabled = ref.read(settingsNotifierProvider).value?.enabledCurrencyCodes ??
-        CurrencyRegistry.defaultEnabledCodes;
+    final currencies = await loadRankedCurrencies(
+      ref,
+      CurrencyUsageScope.bookkeeping,
+      ensureCode: currentCode,
+    );
+    if (!mounted) return;
     final picked = await CurrencyPickerSheet.show(
       context,
+      currencies: currencies,
       selectedCode: currentCode,
-      prioritizedCodes: enabled,
     );
     if (picked != null && mounted) {
       if (picked.minorUnitDigits == 0 && _amountController.text.contains('.')) {

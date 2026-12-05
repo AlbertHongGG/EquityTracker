@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:equity_tracker/core/currency/currency_registry.dart';
+import 'package:equity_tracker/core/currency/currency_usage_scope.dart';
 import 'package:equity_tracker/core/notifications/providers/notification_providers.dart';
 import 'package:equity_tracker/core/widgets/currency_picker_sheet.dart';
 import 'package:equity_tracker/core/widgets/sheet/lens_wise_sheet_handle.dart';
@@ -11,6 +12,7 @@ import 'package:equity_tracker/features/payment_capture/data/default_capture_rul
 import 'package:equity_tracker/features/payment_capture/domain/models/capture_rule.dart';
 import 'package:equity_tracker/features/payment_capture/domain/models/match_policy.dart';
 import 'package:equity_tracker/features/payment_capture/presentation/widgets/category_picker_sheet.dart';
+import 'package:equity_tracker/features/transaction/providers/transaction_notifier.dart';
 
 class CaptureRuleSheet extends ConsumerStatefulWidget {
   final CaptureRule? initialRule;
@@ -211,8 +213,15 @@ class _CaptureRuleSheetState extends ConsumerState<CaptureRuleSheet> {
                             ? 'Follow Primary Currency'
                             : '${_selectedCurrencyCode!} (${CurrencyRegistry.of(_selectedCurrencyCode!).symbol})',
                         onTap: () async {
+                          final currencies = await loadRankedCurrencies(
+                            ref,
+                            CurrencyUsageScope.bookkeeping,
+                            ensureCode: _selectedCurrencyCode,
+                          );
+                          if (!context.mounted) return;
                           final picked = await CurrencyPickerSheet.show(
                             context,
+                            currencies: currencies,
                             selectedCode: _selectedCurrencyCode ??
                                 CurrencyRegistry.defaultPrimaryCode,
                             title: 'RULE CURRENCY',

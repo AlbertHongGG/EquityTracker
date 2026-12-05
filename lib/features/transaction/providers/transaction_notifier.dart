@@ -1,7 +1,11 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'package:equity_tracker/core/currency/currency.dart';
+import 'package:equity_tracker/core/currency/currency_ranker.dart';
 import 'package:equity_tracker/core/currency/currency_registry.dart';
+import 'package:equity_tracker/core/currency/currency_usage_scope.dart';
+import 'package:equity_tracker/core/currency/currency_usage_stat.dart';
 import 'package:equity_tracker/core/currency/money.dart';
 import 'package:equity_tracker/core/enums/sync_status.dart';
 import 'package:equity_tracker/core/enums/transaction_type.dart';
@@ -62,9 +66,50 @@ final selectedCurrencyProvider =
   SelectedCurrencyNotifier.new,
 );
 
-/// 帳本實際持有的幣別清單（主幣別若存在則置頂，其餘僅列資料庫實際有紀錄之幣別；若帳本為空則保底主幣別）。
+/// 依場景從帳本聚合各幣別使用頻率與最近使用時間。
+final currencyUsageStatsProvider =
+    FutureProvider.family<List<CurrencyUsageStat>, CurrencyUsageScope>(
+  (ref, scope) async {
+    ref.watch(transactionListProvider);
+    return ref.watch(transactionRepositoryProvider).getCurrencyUsageStats(scope);
+  },
+);
+
+/// 依場景回傳「已過濾為 Active 幣別 + 依常用度動態排序」的幣別清單。
+final rankedCurrenciesProvider =
+    FutureProvider.family<List<Currency>, CurrencyUsageScope>(
+  (ref, scope) async {
+    final settings = ref.watch(settingsNotifierProvider).value;
+    final enabledCodes =
+        settings?.enabledCurrencyCodes ?? CurrencyRegistry.defaultEnabledCodes;
+    final primaryCode =
+        settings?.primaryCurrencyCode ?? CurrencyRegistry.defaultPrimaryCode;
+    final stats = await ref.watch(currencyUsageStatsProvider(scope).future);
+
+    return CurrencyRanker.rank(
+      allowedCodes: enabledCodes,
+      primaryCode: primaryCode,
+      stats: stats,
+    );
+  },
+);
+
+/// 讀取依場景排好序的 Active 幣別；若 [ensureCode] 已被停用（例如編輯舊帳），仍保底納入。
+Future<List<Currency>> loadRankedCurrencies(
+  WidgetRef ref,
+  CurrencyUsageScope scope, {
+  String? ensureCode,
+}) async {
+  final ranked = await ref.read(rankedCurrenciesProvider(scope).future);
+  if (ensureCode == null || ranked.any((c) => c.code == ensureCode)) {
+    return ranked;
+  }
+  final extra = CurrencyRegistry.tryOf(ensureCode);
+  return extra == null ? ranked : [...ranked, extra];
+}
+
+/// 帳本實際持有的幣別清單（依記帳常用度排序；若帳本為空則保底主幣別）。
 final activeCurrencyCodesProvider = FutureProvider<List<String>>((ref) async {
-  // 監聽交易清單異動，有新外幣寫入時即時刷新
   ref.watch(transactionListProvider);
   final settings = ref.watch(settingsNotifierProvider).value;
   final primary =
@@ -76,22 +121,15 @@ final activeCurrencyCodesProvider = FutureProvider<List<String>>((ref) async {
     return [primary];
   }
 
-  final dbSet = dbCodes.toSet();
-  final ordered = <String>[];
-  if (dbSet.contains(primary)) {
-    ordered.add(primary);
-  }
-  for (final currency in CurrencyRegistry.supported) {
-    if (dbSet.contains(currency.code) && !ordered.contains(currency.code)) {
-      ordered.add(currency.code);
-    }
-  }
-  for (final code in dbCodes) {
-    if (!ordered.contains(code)) {
-      ordered.add(code);
-    }
-  }
-  return ordered;
+  final stats = await ref.watch(
+    currencyUsageStatsProvider(CurrencyUsageScope.bookkeeping).future,
+  );
+  final ranked = CurrencyRanker.rank(
+    allowedCodes: dbCodes,
+    primaryCode: primary,
+    stats: stats,
+  );
+  return ranked.map((c) => c.code).toList(growable: false);
 });
 
 // --- Filter State ---

@@ -1,35 +1,33 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:equity_tracker/core/currency/currency.dart';
-import 'package:equity_tracker/core/currency/currency_registry.dart';
 import 'package:equity_tracker/core/theme/app_colors.dart';
 import 'package:equity_tracker/core/widgets/sheet/lens_wise_sheet_handle.dart';
 
-/// 統一的 ISO 4217 幣別選擇器底部抽屜。
+/// 純展示型的 ISO 4217 幣別選擇器底部抽屜。
+///
+/// 過濾與常用度排序皆由呼叫端（[CurrencyRanker] / Provider）於進入前完成。
 class CurrencyPickerSheet extends StatelessWidget {
+  final List<Currency> currencies;
   final String selectedCode;
   final Set<String> disabledCodes;
-  final List<String> prioritizedCodes;
-  final List<String>? allowedCodes;
   final ValueChanged<Currency> onSelected;
   final String title;
 
   const CurrencyPickerSheet({
     super.key,
+    required this.currencies,
     required this.selectedCode,
     required this.onSelected,
     this.disabledCodes = const {},
-    this.prioritizedCodes = const [],
-    this.allowedCodes,
     this.title = 'SELECT CURRENCY',
   });
 
   static Future<Currency?> show(
     BuildContext context, {
+    required List<Currency> currencies,
     required String selectedCode,
     Set<String> disabledCodes = const {},
-    List<String> prioritizedCodes = const [],
-    List<String>? allowedCodes,
     String title = 'SELECT CURRENCY',
   }) {
     return showModalBottomSheet<Currency>(
@@ -37,51 +35,19 @@ class CurrencyPickerSheet extends StatelessWidget {
       backgroundColor: Colors.transparent,
       isScrollControlled: true,
       builder: (ctx) => CurrencyPickerSheet(
+        currencies: currencies,
         selectedCode: selectedCode,
         disabledCodes: disabledCodes,
-        prioritizedCodes: prioritizedCodes,
-        allowedCodes: allowedCodes,
         title: title,
         onSelected: (currency) => Navigator.pop(ctx, currency),
       ),
     );
   }
 
-  List<Currency> _orderedCurrencies() {
-    final ordered = <Currency>[];
-    final added = <String>{};
-    final allowedSet = allowedCodes?.toSet();
-
-    for (final code in prioritizedCodes) {
-      final c = CurrencyRegistry.tryOf(code);
-      if (c != null &&
-          (allowedSet == null || allowedSet.contains(c.code)) &&
-          added.add(c.code)) {
-        ordered.add(c);
-      }
-    }
-    if (allowedCodes != null) {
-      for (final code in allowedCodes!) {
-        final c = CurrencyRegistry.tryOf(code);
-        if (c != null && added.add(c.code)) {
-          ordered.add(c);
-        }
-      }
-      return ordered;
-    }
-    for (final c in CurrencyRegistry.supported) {
-      if (added.add(c.code)) {
-        ordered.add(c);
-      }
-    }
-    return ordered;
-  }
-
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final primaryColor = Theme.of(context).primaryColor;
-    final currencies = _orderedCurrencies();
 
     return Container(
       constraints: BoxConstraints(
@@ -163,8 +129,8 @@ class CurrencyPickerSheet extends StatelessWidget {
                                   color: isSelected
                                       ? primaryColor
                                       : (isDark
-                                          ? Colors.white
-                                          : Colors.black87),
+                                            ? Colors.white
+                                            : Colors.black87),
                                 ),
                               ),
                             ),
@@ -182,8 +148,8 @@ class CurrencyPickerSheet extends StatelessWidget {
                                       color: isSelected
                                           ? primaryColor
                                           : (isDark
-                                              ? Colors.white
-                                              : Colors.black87),
+                                                ? Colors.white
+                                                : Colors.black87),
                                     ),
                                   ),
                                   Text(
