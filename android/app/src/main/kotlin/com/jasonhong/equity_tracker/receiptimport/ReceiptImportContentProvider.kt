@@ -9,14 +9,14 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 /**
- * 多來源無頭批次收據匯入 ContentProvider (Protocol v3)。
+ * 多來源無頭批次收據匯入 ContentProvider (Protocol v4)。
  *
  * 契約：
  * - Authority: com.jasonhong.equitytracker.receipt.import
  * - Method: import_receipts_batch
  * - Input Bundle:
- *   - schema_version: Int (必填，必須為 3)
- *   - payloads_json: String (必填，標準 Protocol v3 JSON Array)
+ *   - schema_version: Int (必填，必須為 4)
+ *   - payloads_json: String (必填，標準 Protocol v4 JSON Array)
  *   - import_mode: String (必填，"DEDUPLICATE" | "FORCE_INSERT")
  *   - source_app: String? (選填，僅於 callingPackage 無法取得時作為備援)
  * - Output Bundle:
