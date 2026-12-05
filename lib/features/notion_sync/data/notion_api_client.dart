@@ -16,48 +16,6 @@ class NotionApiClient {
 
   NotionApiClient([this.callRecorder]);
 
-  Map<String, dynamic> _buildProperties(
-    TransactionModel transaction,
-    String? categoryName,
-  ) {
-    final properties = <String, dynamic>{
-      '名稱': {
-        'title': [
-          {
-            'text': {'content': transaction.title ?? 'Transaction'},
-          },
-        ],
-      },
-      '交易類型': {
-        'select': {'name': transaction.type.name},
-      },
-      '幣別': {
-        'select': {'name': transaction.money.currencyCode},
-      },
-      '金額': {'number': transaction.money.majorUnits},
-      '時間': {
-        'date': {'start': NotionDateCodec.formatLocalDateTime(transaction.date)},
-      },
-    };
-
-    if (transaction.isExchange) {
-      final received = transaction.exchangeDetail!.received;
-      properties['換入幣別'] = {
-        'select': {'name': received.currencyCode},
-      };
-      properties['換入金額'] = {'number': received.majorUnits};
-      properties['類別'] = {'select': null};
-    } else if (categoryName != null && categoryName.isNotEmpty) {
-      properties['類別'] = {
-        'select': {'name': categoryName},
-      };
-      properties['換入幣別'] = {'select': null};
-      properties['換入金額'] = {'number': null};
-    }
-
-    return properties;
-  }
-
   Future<bool> testConnection(String token, String dbId) async {
     if (token.isEmpty || dbId.isEmpty) return false;
     final url = Uri.parse('https://api.notion.com/v1/databases/$dbId');
@@ -189,7 +147,10 @@ class NotionApiClient {
       final url = Uri.parse(_kApiUrl);
       final body = {
         'parent': {'database_id': dbId},
-        'properties': _buildProperties(transaction, categoryName),
+        'properties': NotionTransactionMapper.toNotionProperties(
+          transaction,
+          categoryName,
+        ),
       };
 
       final headers = {
@@ -235,7 +196,10 @@ class NotionApiClient {
     try {
       final url = Uri.parse('$_kApiUrl/$pageId');
       final body = {
-        'properties': _buildProperties(transaction, categoryName),
+        'properties': NotionTransactionMapper.toNotionProperties(
+          transaction,
+          categoryName,
+        ),
       };
 
       final headers = {

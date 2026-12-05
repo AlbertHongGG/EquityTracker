@@ -21,6 +21,24 @@
 | AI 智能記帳 | API Key 或本地端點位址 | App 內「設定 -> AI 設定」 |
 | Notion 雲端同步 | Integration Token 與 Database ID | App 內「設定 -> Notion 設定」 |
 
+## Notion 資料庫欄位規格
+
+使用者須先於 Notion 建立對應 Database 並授予 Integration 存取權限（App 不會自動建表）。欄位名稱與屬性型別須完全相符：
+
+| 欄位名稱 | 屬性型別 | 說明 |
+| :--- | :--- | :--- |
+| `名稱` | `Title` | 交易標題 |
+| `交易類型` | `Select` | `expense`、`income`、`exchange` |
+| `幣別` | `Select` | ISO 4217 代碼（如 `TWD`、`JPY`、`USD`） |
+| `金額` | `Number` | 交易金額（換匯為換出金額） |
+| `類別` | `Select` | 收支分類名稱（換匯留空） |
+| `時間` | `Date` | 交易日期與時間 |
+| `換入幣別` | `Select` | 換匯專用：換入幣別 |
+| `換入金額` | `Number` | 換匯專用：換入金額 |
+| `備註` | `Text` | 交易備註與通知記帳原始內容 |
+
+> 本地專屬欄位（如營業人名稱、統編、地址）僅存於本機 SQLite，同步拉取時會自動保留不被覆寫。
+
 ## 跨 App 收據匯入介面（Android Protocol v3）
 
 供同簽章外部 App（例如發票／收據管理工具）以無頭方式批次寫入帳務。

@@ -115,12 +115,14 @@ class _NotionConfigScreenState extends ConsumerState<NotionConfigScreen> with Si
                         children: [
                           Icon(Icons.info_outline_rounded, size: 14, color: isDark ? Colors.white38 : Colors.black38),
                           const SizedBox(width: 6),
-                          Text(
-                            'Required Columns: "名稱", "金額", "類別", "時間"',
-                            style: TextStyle(
-                              fontFamily: 'Outfit',
-                              fontSize: 12,
-                              color: isDark ? Colors.white38 : Colors.black38,
+                          Expanded(
+                            child: Text(
+                              'Columns: 名稱, 交易類型, 幣別, 金額, 類別, 時間, 換入幣別, 換入金額, 備註',
+                              style: TextStyle(
+                                fontFamily: 'Outfit',
+                                fontSize: 12,
+                                color: isDark ? Colors.white38 : Colors.black38,
+                              ),
                             ),
                           ),
                         ],

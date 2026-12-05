@@ -692,15 +692,25 @@ class TransactionRepository {
 
       final existingLocalId = existingNotionIds[tx.notionId!];
       if (existingLocalId != null) {
-        final updated = tx.copyWith(
-          id: existingLocalId,
-          syncStatus: SyncStatus.synced,
-        );
+        // 僅局部更新遠端同步欄位，嚴格保留本地專屬欄位（merchantName/TaxId/Address、createdAt、syncVersion）
+        // 且僅於 syncStatus == synced 時更新，防止覆蓋尚未推送的本地異動。
+        final remoteMergedFields = <String, Object?>{
+          'title': tx.title,
+          'type': tx.type.name,
+          'currencyCode': tx.money.currencyCode,
+          'amountMinor': tx.money.minorUnits,
+          'counterCurrencyCode': tx.exchangeDetail?.received.currencyCode,
+          'counterAmountMinor': tx.exchangeDetail?.received.minorUnits,
+          'categoryId': tx.categoryId,
+          'date': tx.date.toIso8601String(),
+          'note': tx.note,
+          'syncStatus': SyncStatus.synced.name,
+        };
         batch.update(
           'transactions',
-          updated.toMap(),
-          where: 'id = ?',
-          whereArgs: [existingLocalId],
+          remoteMergedFields,
+          where: 'id = ? AND syncStatus = ?',
+          whereArgs: [existingLocalId, SyncStatus.synced.name],
         );
       } else {
         final toInsert = tx.copyWith(syncStatus: SyncStatus.synced);

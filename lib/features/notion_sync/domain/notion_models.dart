@@ -3,6 +3,7 @@ import 'package:equity_tracker/core/currency/money_input_parser.dart';
 import 'package:equity_tracker/core/enums/transaction_type.dart';
 import 'package:equity_tracker/features/category/data/category_model.dart';
 import 'package:equity_tracker/features/notion_sync/data/notion_date_codec.dart';
+import 'package:equity_tracker/features/notion_sync/domain/notion_schema.dart';
 import 'package:equity_tracker/features/transaction/data/transaction_model.dart';
 
 class NotionPageDto {
@@ -20,7 +21,60 @@ class NotionPageDto {
 }
 
 class NotionTransactionMapper {
-  /// Maps a NotionPageDto to a TransactionModel using the multi-currency Notion schema.
+  /// 將 [TransactionModel] 序列化為 Notion Page `properties` 負載。
+  static Map<String, dynamic> toNotionProperties(
+    TransactionModel transaction,
+    String? categoryName,
+  ) {
+    final trimmedNote = transaction.note?.trim() ?? '';
+    final properties = <String, dynamic>{
+      NotionSchema.title: {
+        'title': [
+          {
+            'text': {'content': transaction.title ?? 'Transaction'},
+          },
+        ],
+      },
+      NotionSchema.type: {
+        'select': {'name': transaction.type.name},
+      },
+      NotionSchema.currency: {
+        'select': {'name': transaction.money.currencyCode},
+      },
+      NotionSchema.amount: {'number': transaction.money.majorUnits},
+      NotionSchema.date: {
+        'date': {'start': NotionDateCodec.formatLocalDateTime(transaction.date)},
+      },
+      NotionSchema.note: {
+        'rich_text': trimmedNote.isEmpty
+            ? <Map<String, dynamic>>[]
+            : [
+                {
+                  'text': {'content': trimmedNote},
+                },
+              ],
+      },
+    };
+
+    if (transaction.isExchange) {
+      final received = transaction.exchangeDetail!.received;
+      properties[NotionSchema.counterCurrency] = {
+        'select': {'name': received.currencyCode},
+      };
+      properties[NotionSchema.counterAmount] = {'number': received.majorUnits};
+      properties[NotionSchema.category] = {'select': null};
+    } else if (categoryName != null && categoryName.isNotEmpty) {
+      properties[NotionSchema.category] = {
+        'select': {'name': categoryName},
+      };
+      properties[NotionSchema.counterCurrency] = {'select': null};
+      properties[NotionSchema.counterAmount] = {'number': null};
+    }
+
+    return properties;
+  }
+
+  /// 將遠端 [NotionPageDto] 解析為 [TransactionModel]。
   static TransactionModel toTransactionModel(
     NotionPageDto dto,
     List<CategoryModel> availableCategories,
@@ -29,34 +83,38 @@ class NotionTransactionMapper {
 
     // 1. Title
     var title = 'Notion Import';
-    final nameProp = props['名稱']?['title'];
+    final nameProp = props[NotionSchema.title]?['title'];
     if (nameProp != null && (nameProp as List).isNotEmpty) {
       title = nameProp[0]['plain_text'] as String? ?? 'Notion Import';
     }
 
     // 2. Date
-    final dateProp = props['時間']?['date']?['start'];
+    final dateProp = props[NotionSchema.date]?['date']?['start'];
     if (dateProp == null) {
-      throw const FormatException('Missing date field (時間)');
+      throw const FormatException('Missing date field (${NotionSchema.date})');
     }
     final date = NotionDateCodec.parseNotionDateToLocal(dateProp.toString());
 
     // 3. Currency & Amount
-    final rawCurrency = props['幣別']?['select']?['name']?.toString();
+    final rawCurrency = props[NotionSchema.currency]?['select']?['name']?.toString();
     final currencyCode =
         CurrencyRegistry.tryOf(rawCurrency)?.code ?? CurrencyRegistry.defaultPrimaryCode;
 
-    final amountProp = props['金額']?['number'] as num?;
+    final amountProp = props[NotionSchema.amount]?['number'] as num?;
     if (amountProp == null || amountProp <= 0) {
-      throw const FormatException('Missing or invalid amount field (金額)');
+      throw const FormatException('Missing or invalid amount field (${NotionSchema.amount})');
     }
     final money = MoneyInputParser.fromMajorNum(amountProp, currencyCode);
 
-    // 4. Explicit type or exchange detection
-    final rawType = props['交易類型']?['select']?['name']?.toString();
+    // 4. Note
+    final note = _extractPlainText(props[NotionSchema.note]?['rich_text']);
+
+    // 5. Explicit type or exchange detection
+    final rawType = props[NotionSchema.type]?['select']?['name']?.toString();
     if (rawType == TransactionType.exchange.name) {
-      final rawCounterCurrency = props['換入幣別']?['select']?['name']?.toString();
-      final counterAmountProp = props['換入金額']?['number'] as num?;
+      final rawCounterCurrency =
+          props[NotionSchema.counterCurrency]?['select']?['name']?.toString();
+      final counterAmountProp = props[NotionSchema.counterAmount]?['number'] as num?;
       final counterCode = CurrencyRegistry.tryOf(rawCounterCurrency)?.code;
       if (counterCode == null ||
           counterAmountProp == null ||
@@ -72,17 +130,13 @@ class NotionTransactionMapper {
         spent: money,
         received: received,
         date: date,
+        note: note,
       );
     }
 
-    // 5. Category
-    String? catName = props['類別']?['select']?['name']?.toString();
-    if (catName == null) {
-      final richText = props['類別']?['rich_text'];
-      if (richText != null && (richText as List).isNotEmpty) {
-        catName = richText[0]['plain_text']?.toString();
-      }
-    }
+    // 6. Category
+    String? catName = props[NotionSchema.category]?['select']?['name']?.toString();
+    catName ??= _extractPlainText(props[NotionSchema.category]?['rich_text']);
 
     if (availableCategories.isEmpty) {
       throw const FormatException('No categories available in the system');
@@ -117,6 +171,7 @@ class NotionTransactionMapper {
             money: money,
             categoryId: matched.id,
             date: date,
+            note: note,
           )
         : TransactionModel.expense(
             notionId: dto.id,
@@ -124,6 +179,22 @@ class NotionTransactionMapper {
             money: money,
             categoryId: matched.id,
             date: date,
+            note: note,
           );
+  }
+
+  static String? _extractPlainText(dynamic richTextList) {
+    if (richTextList is! List || richTextList.isEmpty) return null;
+    final buffer = StringBuffer();
+    for (final span in richTextList) {
+      if (span is Map) {
+        final text = span['plain_text']?.toString();
+        if (text != null) {
+          buffer.write(text);
+        }
+      }
+    }
+    final result = buffer.toString().trim();
+    return result.isEmpty ? null : result;
   }
 }
