@@ -3,19 +3,17 @@ import 'package:equity_tracker/features/notion_sync/domain/sync_progress_calcula
 
 void main() {
   group('SyncProgressCalculator', () {
-    test('backfillOnly maps push progress across 0.0 to 1.0 accurately', () {
-      const calc = SyncProgressCalculator(
-        mode: SyncProgressMode.backfillOnly,
-        hasPendingPush: true,
-      );
+    test('reconcileAll allocates 0-15% to fetch and 15-100% to apply', () {
+      const calc = SyncProgressCalculator(mode: SyncProgressMode.reconcileAll);
 
-      expect(calc.forPush(completed: 532, total: 647), closeTo(0.8222, 0.001));
-      expect(calc.forPush(completed: 647, total: 647), 1.0);
+      expect(calc.forReconcileFetch(1000), closeTo(0.075, 0.001));
+      expect(calc.forReconcileApply(completed: 5, total: 10), closeTo(0.575, 0.001));
+      expect(calc.forReconcileApply(completed: 10, total: 10), 1.0);
     });
 
-    test('fullSync with pending push is monotonically non-decreasing across phases', () {
+    test('incrementalSync with pending push is monotonically non-decreasing across phases', () {
       const calc = SyncProgressCalculator(
-        mode: SyncProgressMode.fullSync,
+        mode: SyncProgressMode.incrementalSync,
         hasPendingPush: true,
       );
 
@@ -25,8 +23,8 @@ void main() {
       final write = calc.forLocalWrite();
       final finalize = calc.forFinalizing();
 
-      expect(pushMid, closeTo(0.40, 0.001));
-      expect(pushDone, closeTo(0.80, 0.001));
+      expect(pushMid, closeTo(0.30, 0.001));
+      expect(pushDone, closeTo(0.60, 0.001));
       expect(pullMid, greaterThan(pushDone));
       expect(write, greaterThan(pullMid));
       expect(finalize, greaterThan(write));

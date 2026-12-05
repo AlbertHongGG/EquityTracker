@@ -8,16 +8,36 @@ import 'package:equity_tracker/features/transaction/data/transaction_model.dart'
 
 class NotionPageDto {
   final String id;
+  final DateTime? lastEditedTime;
   final Map<String, dynamic> properties;
 
-  NotionPageDto({required this.id, required this.properties});
+  NotionPageDto({
+    required this.id,
+    this.lastEditedTime,
+    required this.properties,
+  });
 
   factory NotionPageDto.fromJson(Map<String, dynamic> json) {
+    final rawEdited = json['last_edited_time'] as String?;
     return NotionPageDto(
       id: json['id'] as String,
+      lastEditedTime: rawEdited != null ? DateTime.tryParse(rawEdited) : null,
       properties: json['properties'] as Map<String, dynamic>? ?? {},
     );
   }
+}
+
+/// 遠端 Notion 交易紀錄快照，附帶最後編輯時間與 Schema 欄位缺漏標記。
+class NotionRemoteRecord {
+  final TransactionModel transaction;
+  final DateTime? lastEditedTime;
+  final bool hasSchemaGaps;
+
+  const NotionRemoteRecord({
+    required this.transaction,
+    this.lastEditedTime,
+    this.hasSchemaGaps = false,
+  });
 }
 
 class NotionTransactionMapper {
@@ -76,12 +96,13 @@ class NotionTransactionMapper {
     return properties;
   }
 
-  /// 將遠端 [NotionPageDto] 解析為 [TransactionModel]。
-  static TransactionModel toTransactionModel(
+  /// 將遠端 [NotionPageDto] 解析為 [NotionRemoteRecord]（含缺欄偵測）。
+  static NotionRemoteRecord toRemoteRecord(
     NotionPageDto dto,
     List<CategoryModel> availableCategories,
   ) {
     final props = dto.properties;
+    var hasSchemaGaps = false;
 
     // 1. Title
     var title = 'Notion Import';
@@ -98,13 +119,19 @@ class NotionTransactionMapper {
     final date = NotionDateCodec.parseNotionDateToLocal(dateProp.toString());
 
     // 3. Currency & Amount
-    final rawCurrency = props[NotionSchema.currency]?['select']?['name']?.toString();
-    final currencyCode =
-        CurrencyRegistry.tryOf(rawCurrency)?.code ?? CurrencyRegistry.defaultPrimaryCode;
+    final rawCurrency =
+        props[NotionSchema.currency]?['select']?['name']?.toString();
+    if (rawCurrency == null || CurrencyRegistry.tryOf(rawCurrency) == null) {
+      hasSchemaGaps = true;
+    }
+    final currencyCode = CurrencyRegistry.tryOf(rawCurrency)?.code ??
+        CurrencyRegistry.defaultPrimaryCode;
 
     final amountProp = props[NotionSchema.amount]?['number'] as num?;
     if (amountProp == null || amountProp <= 0) {
-      throw const FormatException('Missing or invalid amount field (${NotionSchema.amount})');
+      throw const FormatException(
+        'Missing or invalid amount field (${NotionSchema.amount})',
+      );
     }
     final money = MoneyInputParser.fromMajorNum(amountProp, currencyCode);
 
@@ -113,10 +140,19 @@ class NotionTransactionMapper {
 
     // 5. Explicit type or exchange detection
     final rawType = props[NotionSchema.type]?['select']?['name']?.toString();
+    if (rawType == null || rawType.isEmpty) {
+      hasSchemaGaps = true;
+    }
+
+    final rawCategory =
+        props[NotionSchema.category]?['select']?['name']?.toString() ??
+            _extractPlainText(props[NotionSchema.category]?['rich_text']);
+
     if (rawType == TransactionType.exchange.name) {
       final rawCounterCurrency =
           props[NotionSchema.counterCurrency]?['select']?['name']?.toString();
-      final counterAmountProp = props[NotionSchema.counterAmount]?['number'] as num?;
+      final counterAmountProp =
+          props[NotionSchema.counterAmount]?['number'] as num?;
       final counterCode = CurrencyRegistry.tryOf(rawCounterCurrency)?.code;
       if (counterCode == null ||
           counterAmountProp == null ||
@@ -124,36 +160,41 @@ class NotionTransactionMapper {
           counterCode == currencyCode) {
         throw const FormatException('Invalid exchange fields in Notion page');
       }
+      if (rawCategory != NotionSchema.exchangeCategoryName) {
+        hasSchemaGaps = true;
+      }
       final received =
           MoneyInputParser.fromMajorNum(counterAmountProp, counterCode);
-      return TransactionModel.exchange(
-        notionId: dto.id,
-        title: title,
-        spent: money,
-        received: received,
-        date: date,
-        note: note,
+      return NotionRemoteRecord(
+        transaction: TransactionModel.exchange(
+          notionId: dto.id,
+          title: title,
+          spent: money,
+          received: received,
+          date: date,
+          note: note,
+        ),
+        lastEditedTime: dto.lastEditedTime,
+        hasSchemaGaps: hasSchemaGaps,
       );
     }
 
     // 6. Category
-    String? catName = props[NotionSchema.category]?['select']?['name']?.toString();
-    catName ??= _extractPlainText(props[NotionSchema.category]?['rich_text']);
-
     if (availableCategories.isEmpty) {
       throw const FormatException('No categories available in the system');
     }
 
     CategoryModel matched;
-    if (catName != null) {
+    if (rawCategory != null) {
       matched = availableCategories.firstWhere(
-        (c) => c.name.toLowerCase() == catName!.toLowerCase(),
+        (c) => c.name.toLowerCase() == rawCategory.toLowerCase(),
         orElse: () => availableCategories.firstWhere(
           (c) => c.name == '其他',
           orElse: () => availableCategories.first,
         ),
       );
     } else {
+      hasSchemaGaps = true;
       matched = availableCategories.firstWhere(
         (c) => c.name == '其他',
         orElse: () => availableCategories.first,
@@ -166,7 +207,7 @@ class NotionTransactionMapper {
             ? TransactionType.expense
             : matched.type);
 
-    return resolvedType == TransactionType.income
+    final tx = resolvedType == TransactionType.income
         ? TransactionModel.income(
             notionId: dto.id,
             title: title,
@@ -183,6 +224,20 @@ class NotionTransactionMapper {
             date: date,
             note: note,
           );
+
+    return NotionRemoteRecord(
+      transaction: tx,
+      lastEditedTime: dto.lastEditedTime,
+      hasSchemaGaps: hasSchemaGaps,
+    );
+  }
+
+  /// 便捷方法：直接解析為 [TransactionModel]。
+  static TransactionModel toTransactionModel(
+    NotionPageDto dto,
+    List<CategoryModel> availableCategories,
+  ) {
+    return toRemoteRecord(dto, availableCategories).transaction;
   }
 
   static String? _extractPlainText(dynamic richTextList) {

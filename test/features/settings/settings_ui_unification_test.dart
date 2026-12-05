@@ -22,11 +22,7 @@ class _StubSyncStateRepository implements ISyncStateRepository {
   @override
   Future<String?> getLastSyncTime() async => null;
   @override
-  Future<int> getMarkedSchemaVersion() async => 0;
-  @override
   Future<String?> getPrevSyncTime() async => null;
-  @override
-  Future<int> getSyncedSchemaVersion() async => 0;
   @override
   Future<String> getToken() async => '';
   @override
@@ -42,11 +38,7 @@ class _StubSyncStateRepository implements ISyncStateRepository {
   @override
   Future<void> setLastSyncTime(String isoTime) async {}
   @override
-  Future<void> setMarkedSchemaVersion(int version) async {}
-  @override
   Future<void> setPrevSyncTime(String isoTime) async {}
-  @override
-  Future<void> setSyncedSchemaVersion(int version) async {}
   @override
   Future<void> setToken(String token) async {}
 }

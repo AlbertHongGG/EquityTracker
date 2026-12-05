@@ -96,7 +96,7 @@ class NotionApiClient {
     return send();
   }
 
-  Future<List<TransactionModel>> fetchTransactions(
+  Future<List<NotionRemoteRecord>> fetchRemoteRecords(
     String token,
     String dbId,
     List<CategoryModel> categories, {
@@ -107,7 +107,7 @@ class NotionApiClient {
 
     try {
       final url = Uri.parse('https://api.notion.com/v1/databases/$dbId/query');
-      final List<TransactionModel> allTransactions = [];
+      final List<NotionRemoteRecord> records = [];
 
       var hasMore = true;
       String? nextCursor;
@@ -117,8 +117,8 @@ class NotionApiClient {
 
         if (since != null) {
           body['filter'] = {
-            'timestamp': 'created_time',
-            'created_time': {'after': NotionDateCodec.formatUtcCursor(since)},
+            'timestamp': 'last_edited_time',
+            'last_edited_time': {'after': NotionDateCodec.formatUtcCursor(since)},
           };
         }
 
@@ -166,9 +166,9 @@ class NotionApiClient {
           for (final page in results) {
             try {
               final dto = NotionPageDto.fromJson(page);
-              final transaction =
-                  NotionTransactionMapper.toTransactionModel(dto, categories);
-              allTransactions.add(transaction);
+              records.add(
+                NotionTransactionMapper.toRemoteRecord(dto, categories),
+              );
             } on FormatException catch (e) {
               debugPrint(
                 'NotionAPI: Skipped transaction ID ${page["id"]}. Reason: ${e.message}',
@@ -182,15 +182,15 @@ class NotionApiClient {
             }
           }
 
-          onProgress?.call(allTransactions.length);
+          onProgress?.call(records.length);
         } else {
           hasMore = false;
           debugPrint(
-            'NotionAPI: fetchTransactions failed with status ${response.statusCode}, body: ${response.body}',
+            'NotionAPI: fetchRemoteRecords failed with status ${response.statusCode}, body: ${response.body}',
           );
         }
       }
-      return allTransactions;
+      return records;
     } catch (e) {
       return [];
     }

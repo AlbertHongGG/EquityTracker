@@ -16,12 +16,6 @@ abstract class ISyncStateRepository {
   
   Future<List<String>?> getLastPullIds();
   Future<void> setLastPullIds(List<String> ids);
-
-  Future<int> getSyncedSchemaVersion();
-  Future<void> setSyncedSchemaVersion(int version);
-
-  Future<int> getMarkedSchemaVersion();
-  Future<void> setMarkedSchemaVersion(int version);
   
   /// Wipes all sync state cursors, effectively unlinking the local DB from Notion's timeline.
   Future<void> resetCursors();

@@ -7,7 +7,7 @@ import 'package:equity_tracker/features/category/data/category_model.dart';
 import 'package:equity_tracker/features/category/data/category_repository.dart';
 import 'package:equity_tracker/features/notion_sync/controllers/notion_config_controller.dart';
 import 'package:equity_tracker/features/notion_sync/data/notion_api_client.dart';
-import 'package:equity_tracker/features/notion_sync/domain/notion_schema.dart';
+import 'package:equity_tracker/features/notion_sync/domain/notion_models.dart';
 import 'package:equity_tracker/features/notion_sync/domain/sync_state_repository.dart';
 import 'package:equity_tracker/features/notion_sync/services/notion_sync_service.dart';
 import 'package:equity_tracker/features/transaction/data/transaction_model.dart';
@@ -20,19 +20,6 @@ class _InMemorySyncStateRepository implements ISyncStateRepository {
   String? lastSyncTime;
   String? prevSyncTime;
   List<String>? lastPullIds;
-  int syncedSchemaVersion = NotionSchema.currentVersion;
-  int markedSchemaVersion = NotionSchema.currentVersion;
-
-  @override
-  Future<int> getSyncedSchemaVersion() async => syncedSchemaVersion;
-  @override
-  Future<void> setSyncedSchemaVersion(int version) async =>
-      syncedSchemaVersion = version;
-  @override
-  Future<int> getMarkedSchemaVersion() async => markedSchemaVersion;
-  @override
-  Future<void> setMarkedSchemaVersion(int version) async =>
-      markedSchemaVersion = version;
 
   @override
   Future<String> getToken() async => token;
@@ -64,8 +51,6 @@ class _InMemorySyncStateRepository implements ISyncStateRepository {
     lastSyncTime = null;
     prevSyncTime = null;
     lastPullIds = null;
-    syncedSchemaVersion = 0;
-    markedSchemaVersion = 0;
   }
 
   @override
@@ -94,21 +79,10 @@ class _InMemoryTransactionRepository extends TransactionRepository {
   }
 
   @override
-  Future<int> markAllSyncedForRemoteBackfill() async {
-    var count = 0;
-    for (final entry in store.entries.toList()) {
-      final tx = entry.value;
-      if (tx.notionId != null &&
-          tx.notionId!.isNotEmpty &&
-          tx.syncStatus == SyncStatus.synced) {
-        store[entry.key] = tx.copyWith(
-          syncStatus: SyncStatus.pendingUpdate,
-          syncVersion: tx.syncVersion + 1,
-        );
-        count++;
-      }
-    }
-    return count;
+  Future<List<TransactionModel>> getAllTransactionsIncludingDeleted() async {
+    final list = store.values.toList()
+      ..sort((a, b) => (a.id ?? 0).compareTo(b.id ?? 0));
+    return list;
   }
 
   @override
@@ -176,7 +150,7 @@ class _FakeNotionApiClient extends NotionApiClient {
   final List<(String pageId, TransactionModel tx, String categoryName)>
       updatedPayloads = [];
   final List<String> deletedPageIds = [];
-  List<TransactionModel> fetchResults = [];
+  List<NotionRemoteRecord> fetchResults = [];
 
   Future<String?> Function(TransactionModel tx, String categoryName)? onCreate;
   Future<bool> Function(String pageId, TransactionModel tx, String categoryName)?
@@ -221,7 +195,7 @@ class _FakeNotionApiClient extends NotionApiClient {
   }
 
   @override
-  Future<List<TransactionModel>> fetchTransactions(
+  Future<List<NotionRemoteRecord>> fetchRemoteRecords(
     String token,
     String dbId,
     List<CategoryModel> categories, {
@@ -472,14 +446,16 @@ void main() {
     test('syncFromNotion 寫入的 lastSyncTime 游標為標準 UTC ISO-8601（結尾含 Z）',
         () async {
       apiClient.fetchResults = [
-        TransactionModel(
-          notionId: 'remote_page_1',
-          title: '遠端帳目',
-          type: TransactionType.expense,
-          money: Money(minorUnits: 88, currencyCode: 'TWD'),
-          categoryId: 'cat_food',
-          date: now,
-          createdAt: now,
+        NotionRemoteRecord(
+          transaction: TransactionModel(
+            notionId: 'remote_page_1',
+            title: '遠端帳目',
+            type: TransactionType.expense,
+            money: Money(minorUnits: 88, currencyCode: 'TWD'),
+            categoryId: 'cat_food',
+            date: now,
+            createdAt: now,
+          ),
         ),
       ];
 
@@ -489,57 +465,53 @@ void main() {
       expect(syncStateRepo.lastSyncTime!.endsWith('Z'), isTrue);
     });
 
-    test('Schema 版本落後時自動補齊所有已同步紀錄，全數成功才推進版本號（部分失敗可斷點續傳）',
+    test('reconcileAll 只推送有差異或遠端缺欄的紀錄，完全一致項目 0 次 PATCH 跳過',
         () async {
-      syncStateRepo.syncedSchemaVersion = 1;
-      syncStateRepo.markedSchemaVersion = 1;
-      final tx1 = txRepo.seed(
+      for (var i = 1; i <= 5; i++) {
+        final tx = txRepo.seed(
+          TransactionModel(
+            notionId: 'page_same_$i',
+            title: '相同交易 $i',
+            type: TransactionType.expense,
+            money: Money(minorUnits: 100 * i, currencyCode: 'TWD'),
+            categoryId: 'cat_food',
+            date: now,
+            createdAt: now,
+            syncStatus: SyncStatus.synced,
+          ),
+        );
+        apiClient.fetchResults.add(
+          NotionRemoteRecord(transaction: tx, hasSchemaGaps: false),
+        );
+      }
+
+      final gapTx = txRepo.seed(
         TransactionModel(
-          notionId: 'page_old_1',
-          title: '舊交易 1',
+          notionId: 'page_gap',
+          title: '缺欄舊交易',
           type: TransactionType.expense,
-          money: Money(minorUnits: 40, currencyCode: 'TWD'),
+          money: Money(minorUnits: 675, currencyCode: 'TWD'),
           categoryId: 'cat_food',
           date: now,
           createdAt: now,
+          note: '補回備註',
           syncStatus: SyncStatus.synced,
         ),
       );
-      final tx2 = txRepo.seed(
-        TransactionModel(
-          notionId: 'page_old_2',
-          title: '舊交易 2',
-          type: TransactionType.expense,
-          money: Money(minorUnits: 540, currencyCode: 'TWD'),
-          categoryId: 'cat_food',
-          date: now,
-          createdAt: now,
-          syncStatus: SyncStatus.synced,
+      apiClient.fetchResults.add(
+        NotionRemoteRecord(
+          transaction: gapTx.copyWith(note: null),
+          hasSchemaGaps: true,
         ),
       );
 
-      // 第一輪：page_old_2 模擬暫時失敗
-      apiClient.onUpdate = (pageId, _, _) async => pageId == 'page_old_1';
-
-      await service.syncFromNotion(silent: true);
-
-      expect(txRepo.store[tx1.id!]!.syncStatus, SyncStatus.synced);
-      expect(txRepo.store[tx2.id!]!.syncStatus, SyncStatus.pendingUpdate);
-      expect(syncStateRepo.syncedSchemaVersion, 1);
-
-      // 第二輪：網路恢復，僅補推尚未完成的 page_old_2，完成後版本推進至 currentVersion
-      apiClient.updatedPayloads.clear();
-      apiClient.onUpdate = null;
-
-      await service.syncFromNotion(silent: true);
+      await service.reconcileAll();
 
       expect(apiClient.updatedPayloads.length, 1);
-      expect(apiClient.updatedPayloads.first.$1, 'page_old_2');
-      expect(txRepo.store[tx2.id!]!.syncStatus, SyncStatus.synced);
-      expect(syncStateRepo.syncedSchemaVersion, NotionSchema.currentVersion);
+      expect(apiClient.updatedPayloads.first.$1, 'page_gap');
     });
 
-    test('backfillAllToNotion 使用受控併發池並以 0% ~ 100% 回報真實進度', () async {
+    test('reconcileAll 使用受控併發池並以 15% ~ 100% 回報進度', () async {
       final progressEvents = <double>[];
       var inFlight = 0;
       var maxInFlight = 0;
@@ -561,7 +533,7 @@ void main() {
       );
 
       for (var i = 1; i <= 6; i++) {
-        txRepo.seed(
+        final tx = txRepo.seed(
           TransactionModel(
             notionId: 'page_$i',
             title: 'Tx $i',
@@ -571,6 +543,12 @@ void main() {
             date: now,
             createdAt: now,
             syncStatus: SyncStatus.synced,
+          ),
+        );
+        apiClient.fetchResults.add(
+          NotionRemoteRecord(
+            transaction: tx.copyWith(note: '舊內容'),
+            hasSchemaGaps: true,
           ),
         );
       }
@@ -583,10 +561,9 @@ void main() {
         return true;
       };
 
-      await trackedService.backfillAllToNotion();
+      await trackedService.reconcileAll();
 
       expect(maxInFlight, inInclusiveRange(2, 3));
-      expect(progressEvents.length, 6);
       expect(progressEvents.last, 1.0);
     });
   });

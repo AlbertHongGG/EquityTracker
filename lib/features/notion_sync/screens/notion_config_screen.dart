@@ -86,7 +86,7 @@ class _NotionConfigScreenState extends ConsumerState<NotionConfigScreen> {
                       : () {
                           ref
                               .read(notionSyncServiceProvider)
-                              .backfillAllToNotion();
+                              .reconcileAll();
                         },
                 ),
             ],
