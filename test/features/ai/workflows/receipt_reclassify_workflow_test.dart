@@ -166,7 +166,7 @@ void main() {
 
       expect(result, isA<WorkflowCompleted>());
       final completed = result as WorkflowCompleted;
-      expect(completed.message, contains('成功矯正 1 筆發票記帳項目的類別'));
+      expect(completed.message, contains('已更新 **1 筆**發票類別'));
       expect(completed.payload, isA<CategoryCorrectionAttachment>());
 
       final attachment = completed.payload as CategoryCorrectionAttachment;

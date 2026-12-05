@@ -2,9 +2,13 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:equity_tracker/core/currency/money.dart';
 import 'package:equity_tracker/features/ai/domain/entities/ai_transaction_summary.dart';
+import 'package:equity_tracker/features/ai/domain/entities/ai_transaction_view_item.dart';
+import 'package:equity_tracker/features/ai/domain/entities/category_correction_item.dart';
 import 'package:equity_tracker/features/ai/domain/entities/ledger_report_card_data.dart';
+import 'package:equity_tracker/features/ai/domain/entities/title_correction_item.dart';
 import 'package:equity_tracker/features/ai/domain/models/chat_message.dart';
 import 'package:equity_tracker/features/ai/presentation/widgets/ai_markdown_text.dart';
+import 'package:equity_tracker/features/ai/presentation/widgets/attachment_result_cards.dart';
 import 'package:equity_tracker/features/ai/presentation/widgets/ledger_report_card.dart';
 
 void main() {
@@ -89,6 +93,92 @@ void main() {
       expect(find.text('關鍵紀錄'), findsOneWidget);
       expect(find.text('首次 · 最近'), findsOneWidget);
       expect(find.textContaining('81 天前'), findsOneWidget);
+    });
+  });
+
+  group('TransactionActionCards & ExpandableList Tests', () {
+    testWidgets('批次類別矯正卡預設顯示 5 筆並支援展開其餘項目', (tester) async {
+      final items = [
+        for (var i = 1; i <= 7; i++)
+          CategoryCorrectionItem(
+            transactionId: i,
+            title: '發票商家 $i',
+            money: Money(minorUnits: 100, currencyCode: 'TWD'),
+            oldCategoryId: 'invoice',
+            oldCategoryName: '發票',
+            newCategoryId: 'food',
+            newCategoryName: '餐飲',
+            date: DateTime(2026, 12, 1),
+          ),
+      ];
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: SingleChildScrollView(
+              child: AttachmentResultCards(
+                payload: CategoryCorrectionAttachment(items),
+                isDark: false,
+              ),
+            ),
+          ),
+        ),
+      );
+
+      expect(find.text('類別矯正明細'), findsOneWidget);
+      expect(find.text('共 7 筆'), findsOneWidget);
+      expect(find.text('發票商家 5'), findsOneWidget);
+      expect(find.text('發票商家 6'), findsNothing);
+      expect(find.text('展開其餘 2 筆'), findsOneWidget);
+
+      await tester.tap(find.text('展開其餘 2 筆'));
+      await tester.pump();
+
+      expect(find.text('發票商家 7'), findsOneWidget);
+      expect(find.text('收合明細'), findsOneWidget);
+    });
+
+    testWidgets('新增記帳與店名修正卡顯示統一標頭與筆數徽章', (tester) async {
+      final created = CreatedTransactionsAttachment([
+        AITransactionViewItem(
+          id: 1,
+          title: '50嵐',
+          note: '珍珠奶茶',
+          money: Money(minorUnits: 60, currencyCode: 'TWD'),
+          categoryId: 'drink',
+          date: DateTime(2026, 12, 5),
+        ),
+      ]);
+      final titled = TitleCorrectionAttachment([
+        TitleCorrectionItem(
+          transactionId: 2,
+          oldTitle: '統一超商股份有限公司',
+          newTitle: '7-ELEVEN',
+          money: Money(minorUnits: 39, currencyCode: 'TWD'),
+          categoryId: 'food',
+          date: DateTime(2026, 12, 5),
+        ),
+      ]);
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: SingleChildScrollView(
+              child: Column(
+                children: [
+                  AttachmentResultCards(payload: created, isDark: false),
+                  AttachmentResultCards(payload: titled, isDark: false),
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
+
+      expect(find.text('新增帳務明細'), findsOneWidget);
+      expect(find.text('店名修正明細'), findsOneWidget);
+      expect(find.text('共 1 筆'), findsNWidgets(2));
+      expect(find.text('7-ELEVEN'), findsOneWidget);
     });
   });
 }

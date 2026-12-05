@@ -204,7 +204,7 @@ class BookkeepingWorkflow implements IAIWorkflow {
     final createdItems = await ledgerGateway.createTransactions(drafts);
 
     return WorkflowCompleted(
-      message: '成功新增 ${createdItems.length} 筆帳務！',
+      message: '已新增 **${createdItems.length} 筆**記帳紀錄。',
       payload: CreatedTransactionsAttachment(createdItems),
     );
   }

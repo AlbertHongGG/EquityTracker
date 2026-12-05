@@ -1,18 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:equity_tracker/core/currency/currency_formatter.dart';
 import 'package:equity_tracker/core/router/app_router.dart';
-import 'package:equity_tracker/core/theme/app_colors.dart';
 import 'package:equity_tracker/features/ai/domain/entities/ledger_report_card_data.dart';
 import 'package:equity_tracker/features/ai/domain/models/chat_message.dart';
+import 'package:equity_tracker/features/ai/presentation/widgets/ai_result_card_shell.dart';
 import 'package:equity_tracker/features/transaction/data/transaction_model.dart';
 
-/// 帳本問答統一消費檔案卡（抽離文字氣泡外、共用單一 AI 回合頭像）
-///
-/// 固定結構且零內部重複：
-/// 1. 標頭：主題名稱 + 頻率等級徽章
-/// 2. 2x2 等寬高密度摘要列（累計次數、近 30 天、累計金額、平均單筆）
-/// 3. 近 3 個月趨勢條
-/// 4. 關鍵紀錄錨點（[首次] / [最近]，附日期與距今天數，點擊查證）
+/// 帳本問答統一消費檔案卡（套用 AiResultCardShell）
 class LedgerReportCard extends StatelessWidget {
   final LedgerQueryResultAttachment data;
   final bool isDark;
@@ -26,93 +20,26 @@ class LedgerReportCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final primaryColor = Theme.of(context).primaryColor;
-    final cardBg = isDark ? AppColors.surfaceDark : Colors.white;
     final borderColor = isDark ? Colors.white12 : Colors.black12;
 
-    return Container(
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: cardBg,
-        borderRadius: const BorderRadius.only(
-          topLeft: Radius.circular(20),
-          topRight: Radius.circular(20),
-          bottomRight: Radius.circular(20),
-          bottomLeft: Radius.circular(4),
-        ),
-        border: Border.all(color: borderColor),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.05),
-            blurRadius: 10,
-            offset: const Offset(0, 2),
-          ),
-        ],
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          _buildHeader(primaryColor),
-          if (data.summaryStats.isNotEmpty) ...[
-            const SizedBox(height: 12),
-            _buildSummaryGrid(borderColor),
-          ],
-          if (data.monthlyTrend.isNotEmpty) ...[
-            const SizedBox(height: 12),
-            _buildMonthlyTrendSection(primaryColor, borderColor),
-          ],
-          if (data.anchorRecords.isNotEmpty) ...[
-            const SizedBox(height: 12),
-            _buildAnchorRecordsSection(context, primaryColor, borderColor),
-          ],
-        ],
-      ),
-    );
-  }
-
-  Widget _buildHeader(Color primaryColor) {
-    return Row(
+    return AiResultCardShell(
+      icon: Icons.insights_rounded,
+      title: data.subjectLabel,
+      badgeText: data.badgeText,
+      isDark: isDark,
       children: [
-        Container(
-          padding: const EdgeInsets.all(6),
-          decoration: BoxDecoration(
-            color: primaryColor.withValues(alpha: 0.1),
-            borderRadius: BorderRadius.circular(8),
-          ),
-          child: Icon(
-            Icons.insights_rounded,
-            size: 15,
-            color: primaryColor,
-          ),
-        ),
-        const SizedBox(width: 8),
-        Expanded(
-          child: Text(
-            data.subjectLabel,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(
-              fontSize: 14.5,
-              fontWeight: FontWeight.w700,
-              color: isDark ? Colors.white : Colors.black87,
-            ),
-          ),
-        ),
-        if (data.badgeText.isNotEmpty)
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
-            decoration: BoxDecoration(
-              color: primaryColor.withValues(alpha: 0.1),
-              borderRadius: BorderRadius.circular(12),
-            ),
-            child: Text(
-              data.badgeText,
-              style: TextStyle(
-                fontSize: 11,
-                fontWeight: FontWeight.w600,
-                color: primaryColor,
-              ),
-            ),
-          ),
+        if (data.summaryStats.isNotEmpty) ...[
+          const SizedBox(height: 12),
+          _buildSummaryGrid(borderColor),
+        ],
+        if (data.monthlyTrend.isNotEmpty) ...[
+          const SizedBox(height: 12),
+          _buildMonthlyTrendSection(primaryColor, borderColor),
+        ],
+        if (data.anchorRecords.isNotEmpty) ...[
+          const SizedBox(height: 12),
+          _buildAnchorRecordsSection(context, primaryColor, borderColor),
+        ],
       ],
     );
   }

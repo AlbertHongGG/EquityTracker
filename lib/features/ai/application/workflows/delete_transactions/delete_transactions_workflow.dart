@@ -78,7 +78,7 @@ class DeleteTransactionsWorkflow implements IAIWorkflow {
           );
 
           return WorkflowCompleted(
-            message: '已刪除 ${suspendedState.matchedTransactions.length} 筆項目',
+            message: '已刪除 **${suspendedState.matchedTransactions.length} 筆**記帳項目。',
             payload: DeletedTransactionsAttachment(
               items: suspendedState.matchedTransactions,
               totalAmountSummary: suspendedState.totalAmountSummary,

@@ -134,7 +134,7 @@ class ReceiptReclassifyWorkflow implements IAIWorkflow {
     await ledgerGateway.batchUpdateCategories(txIdToNewCategoryId);
 
     return WorkflowCompleted(
-      message: '成功矯正 ${correctionItems.length} 筆發票記帳項目的類別！',
+      message: '已更新 **${correctionItems.length} 筆**發票類別。',
       payload: CategoryCorrectionAttachment(correctionItems),
     );
   }

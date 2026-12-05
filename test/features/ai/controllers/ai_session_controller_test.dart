@@ -141,7 +141,7 @@ void main() {
       expect(state.messages.last.text, contains('已取消'));
     });
 
-    test('detachFromBubble 為 true 時維持單一 AI 回合訊息並保留附件', () async {
+    test('攜帶結果附件時維持單一 AI 回合訊息並保留附件', () async {
       final orchestrator = _ControllableOrchestrator();
       orchestrator.nextResult = const WorkflowCompleted(
         message: '第一次喝春宅是在 **2025/11/30**。',
@@ -173,7 +173,7 @@ void main() {
           .toList();
       expect(aiMessages.length, 1);
       expect(aiMessages.single.text, contains('2025/11/30'));
-      expect(aiMessages.single.payload?.detachFromBubble, isTrue);
+      expect(aiMessages.single.payload, isA<LedgerQueryResultAttachment>());
     });
   });
 }

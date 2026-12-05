@@ -226,7 +226,7 @@ void main() {
 
       expect(result, isA<WorkflowCompleted>());
       final completed = result as WorkflowCompleted;
-      expect(completed.message, contains('成功將 2 筆發票項目修正為真實店名'));
+      expect(completed.message, contains('已修正 **2 筆**發票店家名稱'));
       expect(completed.payload, isA<TitleCorrectionAttachment>());
 
       final attachment = completed.payload as TitleCorrectionAttachment;

@@ -179,7 +179,7 @@ class ReceiptTitleNormalizeWorkflow implements IAIWorkflow {
     await ledgerGateway.batchUpdateTitles(txIdToNewTitle);
 
     return WorkflowCompleted(
-      message: '成功將 ${correctionItems.length} 筆發票項目修正為真實店名！',
+      message: '已修正 **${correctionItems.length} 筆**發票店家名稱。',
       payload: TitleCorrectionAttachment(correctionItems),
     );
   }

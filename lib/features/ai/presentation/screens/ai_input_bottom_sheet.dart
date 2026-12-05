@@ -403,7 +403,6 @@ class _AiInputBottomSheetState extends ConsumerState<AiInputBottomSheet> {
     required bool isDark,
   }) {
     final payload = message.payload;
-    final detachCard = payload != null && payload.detachFromBubble;
 
     final bubble = Container(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
@@ -429,32 +428,21 @@ class _AiInputBottomSheetState extends ConsumerState<AiInputBottomSheet> {
                 ),
               ],
       ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          if (!isUser && !isError)
-            AiMarkdownText(
+      child: !isUser && !isError
+          ? AiMarkdownText(
               content: message.text,
               isDark: isDark,
             )
-          else
-            Text(
+          : Text(
               message.text,
               style: TextStyle(
                 fontSize: 15,
                 color: isUser ? Colors.white : Colors.red,
               ),
             ),
-          if (payload != null && !detachCard)
-            AttachmentResultCards(
-              payload: payload,
-              isDark: isDark,
-            ),
-        ],
-      ),
     );
 
-    if (!detachCard) return bubble;
+    if (payload == null) return bubble;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,

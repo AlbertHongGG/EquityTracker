@@ -9,9 +9,6 @@ enum ChatMessageType { user, ai, system, error }
 /// 結構化訊息附件 (Sealed class)
 sealed class ChatAttachmentPayload {
   const ChatAttachmentPayload();
-
-  /// 是否於單一 AI 回合內抽離文字氣泡外、作為獨立卡片表面呈現（避免雙層框線）
-  bool get detachFromBubble => false;
 }
 
 /// 新增交易成功附件 (可點擊檢視/編輯交易)
@@ -43,7 +40,7 @@ final class DeletedTransactionsAttachment extends ChatAttachmentPayload {
   });
 }
 
-/// 帳本問答統一消費檔案卡附件（固定結構、零內部重複、抽離氣泡外獨立呈現）
+/// 帳本問答統一消費檔案卡附件（固定結構、零內部重複）
 final class LedgerQueryResultAttachment extends ChatAttachmentPayload {
   final String subjectLabel;
   final String badgeText;
@@ -58,9 +55,6 @@ final class LedgerQueryResultAttachment extends ChatAttachmentPayload {
     required this.monthlyTrend,
     required this.anchorRecords,
   });
-
-  @override
-  bool get detachFromBubble => true;
 }
 
 class ChatMessage {

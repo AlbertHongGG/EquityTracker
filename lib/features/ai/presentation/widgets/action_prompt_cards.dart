@@ -62,7 +62,18 @@ class ActionPromptCards extends StatelessWidget {
         children: [
           Row(
             children: [
-              Icon(iconData, color: Theme.of(context).primaryColor),
+              Container(
+                padding: const EdgeInsets.all(6),
+                decoration: BoxDecoration(
+                  color: Theme.of(context).primaryColor.withValues(alpha: 0.1),
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: Icon(
+                  iconData,
+                  size: 16,
+                  color: Theme.of(context).primaryColor,
+                ),
+              ),
               const SizedBox(width: 8),
               Expanded(
                 child: Text(
@@ -121,7 +132,7 @@ class ActionPromptCards extends StatelessWidget {
 
   Widget _buildTextClarificationCard(BuildContext context, String question) {
     return Container(
-      margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+      margin: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
         color: isDark ? AppColors.surfaceDark : Colors.white,
@@ -130,8 +141,19 @@ class ActionPromptCards extends StatelessWidget {
       ),
       child: Row(
         children: [
-          const Icon(Icons.help_outline_rounded, color: Colors.orange),
-          const SizedBox(width: 12),
+          Container(
+            padding: const EdgeInsets.all(6),
+            decoration: BoxDecoration(
+              color: Colors.orange.withValues(alpha: 0.12),
+              borderRadius: BorderRadius.circular(8),
+            ),
+            child: const Icon(
+              Icons.help_outline_rounded,
+              size: 16,
+              color: Colors.orange,
+            ),
+          ),
+          const SizedBox(width: 10),
           Expanded(
             child: Text(
               question,
@@ -187,15 +209,15 @@ class ActionPromptCards extends StatelessWidget {
           Row(
             children: [
               Container(
-                padding: const EdgeInsets.all(8),
+                padding: const EdgeInsets.all(6),
                 decoration: BoxDecoration(
                   color: dangerColor.withValues(alpha: 0.12),
-                  shape: BoxShape.circle,
+                  borderRadius: BorderRadius.circular(8),
                 ),
                 child: const Icon(
                   Icons.delete_sweep_rounded,
                   color: dangerColor,
-                  size: 18,
+                  size: 16,
                 ),
               ),
               const SizedBox(width: 10),

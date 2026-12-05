@@ -38,7 +38,6 @@ void main() {
       );
 
       final card = builder.build(report);
-      expect(card.detachFromBubble, isTrue);
       expect(card.subjectLabel, '健身');
       expect(card.summaryStats.map((s) => s.label).toList(), [
         '累計次數',
