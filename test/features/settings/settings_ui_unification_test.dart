@@ -70,8 +70,10 @@ void main() {
       expect(find.byType(AppBar), findsNothing);
       expect(find.text('GOOGLE MAPS'), findsOneWidget);
       expect(find.text('AI ENGINE'), findsOneWidget);
-      expect(find.text('Google Map Place API'), findsOneWidget);
+      expect(find.text('Place API'), findsOneWidget);
+      expect(find.text('Enrich merchant names & locations'), findsNothing);
       expect(find.text('AI Agent'), findsOneWidget);
+      expect(find.text('Smart categorization & insights'), findsNothing);
     });
 
     testWidgets(
@@ -93,6 +95,8 @@ void main() {
       expect(find.text('GENERAL'), findsOneWidget);
       expect(find.text('CREDENTIALS'), findsOneWidget);
       expect(find.text('Notion Sync'), findsOneWidget);
+      expect(find.text('Auto-sync transactions to Notion'), findsNothing);
+      expect(find.byType(OutlinedButton), findsNothing);
 
       // Header must not contain any AppSwitch.
       expect(

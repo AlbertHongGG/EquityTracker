@@ -67,7 +67,6 @@ class _NotionConfigScreenState extends ConsumerState<NotionConfigScreen> {
                 icon: Icons.sync_rounded,
                 iconColor: primaryColor,
                 title: 'Notion Sync',
-                subtitle: 'Auto-sync transactions to Notion',
                 trailing: AppSwitch(
                   value: state.isEnabled,
                   onChanged: (val) {
@@ -77,6 +76,19 @@ class _NotionConfigScreenState extends ConsumerState<NotionConfigScreen> {
                   activeColor: primaryColor,
                 ),
               ),
+              if (state.connectionSuccess && state.isEnabled)
+                SettingsTile(
+                  icon: Icons.cloud_sync_rounded,
+                  iconColor: primaryColor,
+                  title: 'Re-sync All',
+                  onTap: ref.watch(syncProgressProvider).isSyncing
+                      ? null
+                      : () {
+                          ref
+                              .read(notionSyncServiceProvider)
+                              .backfillAllToNotion();
+                        },
+                ),
             ],
           ),
           AnimatedOpacity(
@@ -201,42 +213,6 @@ class _NotionConfigScreenState extends ConsumerState<NotionConfigScreen> {
                                   ),
                           ),
                         ),
-                        if (state.connectionSuccess) ...[
-                          const SizedBox(height: 12),
-                          SizedBox(
-                            height: 48,
-                            child: OutlinedButton.icon(
-                              onPressed:
-                                  ref.watch(syncProgressProvider).isSyncing
-                                      ? null
-                                      : () {
-                                          ref
-                                              .read(notionSyncServiceProvider)
-                                              .backfillAllToNotion();
-                                        },
-                              icon: const Icon(Icons.sync_rounded, size: 18),
-                              label: const Text(
-                                'Re-sync All to Notion',
-                                style: TextStyle(
-                                  fontFamily: 'Outfit',
-                                  fontSize: 14,
-                                  fontWeight: FontWeight.w600,
-                                ),
-                              ),
-                              style: OutlinedButton.styleFrom(
-                                foregroundColor:
-                                    isDark ? Colors.white70 : Colors.black87,
-                                side: BorderSide(
-                                  color:
-                                      isDark ? Colors.white24 : Colors.black12,
-                                ),
-                                shape: RoundedRectangleBorder(
-                                  borderRadius: BorderRadius.circular(16),
-                                ),
-                              ),
-                            ),
-                          ),
-                        ],
                       ],
                     ),
                   ),

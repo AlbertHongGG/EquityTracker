@@ -370,7 +370,6 @@ class _AiSettingsScreenState extends ConsumerState<AiSettingsScreen> {
         icon: Icons.smart_toy_rounded,
         iconColor: primaryColor,
         title: 'AI Agent',
-        subtitle: 'Smart categorization & insights',
         trailing: AppSwitch(
           value: isEnabled,
           onChanged: (val) {
@@ -535,8 +534,7 @@ class _AiSettingsScreenState extends ConsumerState<AiSettingsScreen> {
                 child: SettingsTile(
                   icon: Icons.place_rounded,
                   iconColor: primaryColor,
-                  title: 'Google Map Place API',
-                  subtitle: 'Enrich merchant names & locations',
+                  title: 'Place API',
                   trailing: AppSwitch(
                     value: state.isGoogleMapEnabled,
                     onChanged: isAgentEnabled
