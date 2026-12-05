@@ -23,7 +23,7 @@ final transactionRepositoryProvider = Provider<TransactionRepository>((ref) {
 });
 
 final settingsRepositoryProvider = Provider<SettingsRepository>((ref) {
-  return SettingsRepository();
+  return SettingsRepository(ref.watch(sharedPreferencesProvider));
 });
 
 final syncStateRepositoryProvider = Provider<ISyncStateRepository>((ref) {

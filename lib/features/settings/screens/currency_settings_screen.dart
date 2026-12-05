@@ -1,181 +1,117 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:equity_tracker/core/currency/currency.dart';
+import 'package:equity_tracker/core/currency/currency_preferences.dart';
 import 'package:equity_tracker/core/currency/currency_registry.dart';
 import 'package:equity_tracker/core/notifications/providers/notification_providers.dart';
-import 'package:equity_tracker/core/theme/app_colors.dart';
+import 'package:equity_tracker/core/widgets/currency_picker_sheet.dart';
+import 'package:equity_tracker/core/widgets/immersive_scaffold.dart';
+import 'package:equity_tracker/core/widgets/premium_config_header.dart';
 import 'package:equity_tracker/features/settings/providers/settings_notifier.dart';
+import 'package:equity_tracker/features/settings/widgets/common/settings_section.dart';
+import 'package:equity_tracker/features/settings/widgets/common/settings_tile.dart';
+import 'package:equity_tracker/features/settings/widgets/currency/currency_toggle_tile.dart';
 
 class CurrencySettingsScreen extends ConsumerWidget {
   const CurrencySettingsScreen({super.key});
 
+  List<Currency> _orderedCurrencies(CurrencyPreferences prefs) {
+    final primary = prefs.primaryCurrency;
+    return [
+      primary,
+      ...CurrencyRegistry.supported.where((c) => c.code != primary.code),
+    ];
+  }
+
+  Future<void> _pickPrimaryCurrency(
+    BuildContext context,
+    WidgetRef ref,
+    CurrencyPreferences prefs,
+  ) async {
+    final picked = await CurrencyPickerSheet.show(
+      context,
+      selectedCode: prefs.primaryCode,
+      prioritizedCodes: prefs.enabledCodes,
+      title: 'PRIMARY CURRENCY',
+    );
+    if (picked == null || picked.code == prefs.primaryCode) return;
+
+    await ref
+        .read(settingsNotifierProvider.notifier)
+        .selectPrimaryCurrency(picked.code);
+    ref
+        .read(inAppNotificationServiceProvider)
+        .showSuccess('Primary currency set to ${picked.code}');
+  }
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final settingsAsync = ref.watch(settingsNotifierProvider);
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final primaryColor = Theme.of(context).primaryColor;
+    final theme = Theme.of(context);
 
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text(
-          'Currencies',
-          style: TextStyle(fontFamily: 'Outfit', fontWeight: FontWeight.w700),
-        ),
-        centerTitle: true,
-        backgroundColor: Colors.transparent,
-        elevation: 0,
-      ),
+    return ImmersiveScaffold(
       body: settingsAsync.when(
         loading: () => const Center(child: CircularProgressIndicator()),
-        error: (e, _) => Center(child: Text('Error: $e')),
+        error: (e, _) => Center(child: Text('Failed to load: $e')),
         data: (settings) {
-          final primaryCode = settings.primaryCurrencyCode;
-          final enabledCodes = settings.enabledCurrencyCodes;
+          final prefs = settings.currencyPreferences;
+          final currencies = _orderedCurrencies(prefs);
 
           return ListView(
-            padding: const EdgeInsets.fromLTRB(16, 8, 16, 40),
+            padding: const EdgeInsets.only(bottom: 32),
             children: [
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
-                child: Text(
-                  '選擇「主幣別」作為預設顯示幣別，並勾選常用幣別以顯示於首頁與統計頁的快速切換列。',
-                  style: TextStyle(
-                    fontSize: 13,
-                    color: isDark ? Colors.white60 : Colors.black54,
-                  ),
-                ),
+              const PremiumConfigHeader(
+                title: 'Currencies',
+                subtitle: 'MULTI-CURRENCY',
               ),
-              const SizedBox(height: 8),
-              ...CurrencyRegistry.supported.map((currency) {
-                final isPrimary = currency.code == primaryCode;
-                final isEnabled = enabledCodes.contains(currency.code);
-
-                return Container(
-                  margin: const EdgeInsets.only(bottom: 10),
-                  decoration: BoxDecoration(
-                    color: isDark ? AppColors.surfaceDark : Colors.white,
-                    borderRadius: BorderRadius.circular(18),
-                    border: isPrimary
-                        ? Border.all(color: primaryColor, width: 1.5)
-                        : null,
-                    boxShadow: [
-                      BoxShadow(
-                        color: Colors.black.withValues(alpha: 0.04),
-                        blurRadius: 8,
-                        offset: const Offset(0, 3),
-                      ),
-                    ],
-                  ),
-                  child: ListTile(
-                    contentPadding: const EdgeInsets.symmetric(
-                      horizontal: 16,
-                      vertical: 4,
-                    ),
-                    leading: Container(
-                      width: 44,
-                      height: 38,
-                      alignment: Alignment.center,
-                      decoration: BoxDecoration(
-                        color: isPrimary
-                            ? primaryColor.withValues(alpha: 0.14)
-                            : (isDark
-                                ? Colors.white.withValues(alpha: 0.07)
-                                : Colors.black.withValues(alpha: 0.04)),
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                      child: Text(
-                        currency.symbol,
-                        style: TextStyle(
-                          fontFamily: 'Outfit',
-                          fontSize: 15,
-                          fontWeight: FontWeight.w700,
-                          color: isPrimary
-                              ? primaryColor
-                              : (isDark ? Colors.white : Colors.black87),
-                        ),
-                      ),
-                    ),
-                    title: Row(
-                      children: [
-                        Text(
-                          currency.code,
-                          style: const TextStyle(
-                            fontFamily: 'Outfit',
-                            fontWeight: FontWeight.w700,
-                            fontSize: 16,
-                          ),
-                        ),
-                        if (isPrimary) ...[
-                          const SizedBox(width: 8),
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 8,
-                              vertical: 2,
-                            ),
-                            decoration: BoxDecoration(
-                              color: primaryColor.withValues(alpha: 0.15),
-                              borderRadius: BorderRadius.circular(8),
-                            ),
-                            child: Text(
-                              '主幣別',
-                              style: TextStyle(
-                                fontSize: 11,
-                                fontWeight: FontWeight.w700,
-                                color: primaryColor,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ],
-                    ),
-                    subtitle: Text(
-                      '${currency.displayName} · ${currency.minorUnitDigits} 位小數',
-                      style: TextStyle(
-                        fontSize: 12,
-                        color: isDark ? Colors.white54 : Colors.black54,
-                      ),
-                    ),
+              SettingsSection(
+                title: 'DEFAULT',
+                children: [
+                  SettingsTile(
+                    icon: Icons.account_balance_wallet_rounded,
+                    iconColor: theme.colorScheme.primary,
+                    title: 'Primary Currency',
                     trailing: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        if (!isPrimary)
-                          TextButton(
-                            onPressed: () {
-                              HapticFeedback.selectionClick();
-                              ref
-                                  .read(settingsNotifierProvider.notifier)
-                                  .setPrimaryCurrencyCode(currency.code);
-                              ref
-                                  .read(inAppNotificationServiceProvider)
-                                  .showSuccess('主幣別已設為 ${currency.code}');
-                            },
-                            child: const Text('設為主幣別'),
+                        Text(
+                          prefs.primaryCode,
+                          style: TextStyle(
+                            fontFamily: 'Outfit',
+                            fontWeight: FontWeight.w600,
+                            color: theme.colorScheme.primary,
+                            fontSize: 14,
                           ),
-                        Checkbox(
-                          value: isEnabled,
-                          activeColor: primaryColor,
-                          onChanged: isPrimary
-                              ? null
-                              : (checked) {
-                                  HapticFeedback.selectionClick();
-                                  final next = List<String>.from(enabledCodes);
-                                  if (checked == true) {
-                                    if (!next.contains(currency.code)) {
-                                      next.add(currency.code);
-                                    }
-                                  } else {
-                                    next.remove(currency.code);
-                                  }
-                                  ref
-                                      .read(settingsNotifierProvider.notifier)
-                                      .setEnabledCurrencyCodes(next);
-                                },
+                        ),
+                        const SizedBox(width: 4),
+                        const Icon(
+                          Icons.chevron_right_rounded,
+                          color: Colors.grey,
+                          size: 20,
                         ),
                       ],
                     ),
+                    onTap: () => _pickPrimaryCurrency(context, ref, prefs),
                   ),
-                );
-              }),
+                ],
+              ),
+              SettingsSection(
+                title: 'ACTIVE CURRENCIES',
+                children: currencies.map((currency) {
+                  return CurrencyToggleTile(
+                    currency: currency,
+                    isPrimary: prefs.isPrimary(currency.code),
+                    isEnabled: prefs.isEnabled(currency.code),
+                    onToggle: (enabled) {
+                      HapticFeedback.selectionClick();
+                      ref
+                          .read(settingsNotifierProvider.notifier)
+                          .toggleCurrencyEnabled(currency.code, enabled);
+                    },
+                  );
+                }).toList(),
+              ),
             ],
           );
         },

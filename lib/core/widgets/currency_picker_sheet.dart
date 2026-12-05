@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:equity_tracker/core/currency/currency.dart';
 import 'package:equity_tracker/core/currency/currency_registry.dart';
 import 'package:equity_tracker/core/theme/app_colors.dart';
+import 'package:equity_tracker/core/widgets/sheet/lens_wise_sheet_handle.dart';
 
 /// 統一的 ISO 4217 幣別選擇器底部抽屜。
 class CurrencyPickerSheet extends StatelessWidget {
@@ -88,7 +89,7 @@ class CurrencyPickerSheet extends StatelessWidget {
       ),
       decoration: BoxDecoration(
         color: isDark ? AppColors.surfaceDark : Colors.white,
-        borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(32)),
       ),
       padding: EdgeInsets.only(
         bottom: MediaQuery.paddingOf(context).bottom + 16,
@@ -96,17 +97,9 @@ class CurrencyPickerSheet extends StatelessWidget {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          const SizedBox(height: 12),
-          Container(
-            width: 40,
-            height: 4,
-            decoration: BoxDecoration(
-              color: isDark ? Colors.white24 : Colors.black12,
-              borderRadius: BorderRadius.circular(2),
-            ),
-          ),
+          LensWiseSheetHandle(isDark: isDark),
           Padding(
-            padding: const EdgeInsets.symmetric(vertical: 16),
+            padding: const EdgeInsets.only(bottom: 16),
             child: Text(
               title,
               style: TextStyle(
@@ -114,7 +107,7 @@ class CurrencyPickerSheet extends StatelessWidget {
                 fontSize: 13,
                 fontWeight: FontWeight.w700,
                 color: isDark ? Colors.white54 : Colors.black54,
-                letterSpacing: 1.5,
+                letterSpacing: 2.0,
               ),
             ),
           ),

@@ -2,7 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'package:path_provider/path_provider.dart';
 
-import 'package:equity_tracker/core/currency/currency_registry.dart';
+import 'package:equity_tracker/core/currency/currency_preferences.dart';
 import 'package:equity_tracker/features/payment_capture/data/payment_capture_repository.dart';
 import 'package:equity_tracker/features/category/data/category_model.dart';
 import 'package:equity_tracker/features/category/data/category_repository.dart';
@@ -52,17 +52,15 @@ class NativeBackupService {
 
     final notionConfig = await _syncStateRepo.exportState();
     final paymentCaptureConfig = await _paymentCaptureRepo?.exportState();
-    final primaryCurrency = await _settingsRepo?.getPrimaryCurrencyCode() ??
-        CurrencyRegistry.defaultPrimaryCode;
-    final enabledCurrencies = await _settingsRepo?.getEnabledCurrencyCodes() ??
-        CurrencyRegistry.defaultEnabledCodes;
+    final currencyPrefs = await _settingsRepo?.getCurrencyPreferences() ??
+        CurrencyPreferences.defaults();
 
     final backupData = {
       'version': currentBackupVersion,
       'timestamp': DateTime.now().toIso8601String(),
       'currency_settings': {
-        'primary_currency': primaryCurrency,
-        'enabled_currencies': enabledCurrencies,
+        'primary_currency': currencyPrefs.primaryCode,
+        'enabled_currencies': currencyPrefs.enabledCodes,
       },
       'categories': categories.map((c) => c.toMap()).toList(),
       'transactions': transactions.map((t) => t.toMap()).toList(),
@@ -167,20 +165,12 @@ class NativeBackupService {
     // 還原幣別偏好（v3 以上）
     if (json['currency_settings'] is Map<String, dynamic>) {
       final cs = json['currency_settings'] as Map<String, dynamic>;
-      final primary = cs['primary_currency'] as String?;
-      final enabled = cs['enabled_currencies'] as List<dynamic>?;
-      if (primary != null && CurrencyRegistry.isSupported(primary)) {
-        await _settingsRepo?.setPrimaryCurrencyCode(primary);
-      }
-      if (enabled != null) {
-        final validEnabled = enabled
-            .whereType<String>()
-            .where(CurrencyRegistry.isSupported)
-            .toList();
-        if (validEnabled.isNotEmpty) {
-          await _settingsRepo?.setEnabledCurrencyCodes(validEnabled);
-        }
-      }
+      final restoredPrefs = CurrencyPreferences.create(
+        primaryCode: cs['primary_currency'] as String?,
+        enabledCodes: (cs['enabled_currencies'] as List<dynamic>?)
+            ?.whereType<String>(),
+      );
+      await _settingsRepo?.saveCurrencyPreferences(restoredPrefs);
     }
 
     if (json.containsKey('notion_config') &&

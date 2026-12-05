@@ -62,8 +62,7 @@ class PreferencesSection extends ConsumerWidget {
           icon: Icons.currency_exchange,
           title: 'Currencies',
           subtitle: settingsAsync.when(
-            data: (settings) =>
-                '${settings.primaryCurrencyCode} · ${settings.enabledCurrencyCodes.join(', ')}',
+            data: (settings) => settings.currencyPreferences.summaryLabel,
             loading: () => '...',
             error: (e, s) => 'Error',
           ),
