@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import 'package:equity_tracker/core/widgets/currency_tag_bar.dart';
+import 'package:equity_tracker/core/widgets/currency_sheet_icon_button.dart';
 import 'package:equity_tracker/core/widgets/month_selector_title.dart';
 import 'package:equity_tracker/core/widgets/pickers/date_time_wheel_picker.dart';
 import 'package:equity_tracker/core/widgets/search_dialog.dart';
@@ -38,23 +38,17 @@ class _StatsScreenState extends ConsumerState<StatsScreen> {
         automaticallyImplyLeading: false,
         backgroundColor: Colors.transparent,
         elevation: 0,
+        titleSpacing: 0,
         leadingWidth: 56,
         leading: Padding(
           padding: const EdgeInsets.only(left: 12),
           child: Center(
-            child: IconButton(
-              onPressed: () {
-                ref.read(statsTabProvider.notifier).toggle();
+            child: CurrencySheetIconButton(
+              currencyCodes: availableCurrencies,
+              selectedCurrencyCode: selectedCurrency,
+              onSelected: (code) {
+                ref.read(selectedCurrencyProvider.notifier).select(code);
               },
-              constraints: const BoxConstraints(minWidth: 36, minHeight: 36),
-              padding: EdgeInsets.zero,
-              icon: Icon(
-                currentTab == StatsTab.trend
-                    ? Icons.pie_chart_outline_rounded
-                    : Icons.show_chart_rounded,
-                color: isDark ? Colors.white70 : Colors.black54,
-                size: 24,
-              ),
             ),
           ),
         ),
@@ -84,6 +78,20 @@ class _StatsScreenState extends ConsumerState<StatsScreen> {
           Row(
             mainAxisSize: MainAxisSize.min,
             children: [
+              IconButton(
+                onPressed: () {
+                  ref.read(statsTabProvider.notifier).toggle();
+                },
+                constraints: const BoxConstraints(minWidth: 36, minHeight: 36),
+                padding: EdgeInsets.zero,
+                icon: Icon(
+                  currentTab == StatsTab.trend
+                      ? Icons.pie_chart_outline_rounded
+                      : Icons.show_chart_rounded,
+                  color: isDark ? Colors.white70 : Colors.black54,
+                  size: 22,
+                ),
+              ),
               IconButton(
                 onPressed: () {
                   showDialog(
@@ -127,13 +135,6 @@ class _StatsScreenState extends ConsumerState<StatsScreen> {
       ),
       body: Column(
         children: [
-          CurrencyTagBar(
-            currencyCodes: availableCurrencies,
-            selectedCurrencyCode: selectedCurrency,
-            onSelected: (code) {
-              ref.read(selectedCurrencyProvider.notifier).select(code);
-            },
-          ),
           Expanded(
             child: AnimatedSwitcher(
               duration: const Duration(milliseconds: 300),

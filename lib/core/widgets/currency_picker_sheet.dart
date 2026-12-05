@@ -9,6 +9,7 @@ class CurrencyPickerSheet extends StatelessWidget {
   final String selectedCode;
   final Set<String> disabledCodes;
   final List<String> prioritizedCodes;
+  final List<String>? allowedCodes;
   final ValueChanged<Currency> onSelected;
   final String title;
 
@@ -18,6 +19,7 @@ class CurrencyPickerSheet extends StatelessWidget {
     required this.onSelected,
     this.disabledCodes = const {},
     this.prioritizedCodes = const [],
+    this.allowedCodes,
     this.title = 'SELECT CURRENCY',
   });
 
@@ -26,6 +28,7 @@ class CurrencyPickerSheet extends StatelessWidget {
     required String selectedCode,
     Set<String> disabledCodes = const {},
     List<String> prioritizedCodes = const [],
+    List<String>? allowedCodes,
     String title = 'SELECT CURRENCY',
   }) {
     return showModalBottomSheet<Currency>(
@@ -36,6 +39,7 @@ class CurrencyPickerSheet extends StatelessWidget {
         selectedCode: selectedCode,
         disabledCodes: disabledCodes,
         prioritizedCodes: prioritizedCodes,
+        allowedCodes: allowedCodes,
         title: title,
         onSelected: (currency) => Navigator.pop(ctx, currency),
       ),
@@ -45,12 +49,24 @@ class CurrencyPickerSheet extends StatelessWidget {
   List<Currency> _orderedCurrencies() {
     final ordered = <Currency>[];
     final added = <String>{};
+    final allowedSet = allowedCodes?.toSet();
 
     for (final code in prioritizedCodes) {
       final c = CurrencyRegistry.tryOf(code);
-      if (c != null && added.add(c.code)) {
+      if (c != null &&
+          (allowedSet == null || allowedSet.contains(c.code)) &&
+          added.add(c.code)) {
         ordered.add(c);
       }
+    }
+    if (allowedCodes != null) {
+      for (final code in allowedCodes!) {
+        final c = CurrencyRegistry.tryOf(code);
+        if (c != null && added.add(c.code)) {
+          ordered.add(c);
+        }
+      }
+      return ordered;
     }
     for (final c in CurrencyRegistry.supported) {
       if (added.add(c.code)) {

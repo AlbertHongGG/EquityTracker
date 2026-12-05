@@ -3,7 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:equity_tracker/core/currency/money.dart';
 import 'package:equity_tracker/core/widgets/calculator_pad.dart';
-import 'package:equity_tracker/core/widgets/currency_tag_bar.dart';
+import 'package:equity_tracker/core/widgets/currency_sheet_icon_button.dart';
 import 'package:equity_tracker/features/app/domain/creation_mode.dart';
 import 'package:equity_tracker/features/app/widgets/center_action_dial_button.dart';
 import 'package:equity_tracker/features/transaction/data/transaction_model.dart';
@@ -64,27 +64,44 @@ void main() {
       expect(find.text('換匯'), findsNothing);
     });
 
-    testWidgets('CurrencyTagBar renders pure codes without amounts and emits selection',
+    testWidgets('CurrencySheetIconButton opens CurrencyPickerSheet with only allowed ledger currencies',
         (tester) async {
       String? selected;
       await tester.pumpWidget(
         MaterialApp(
           home: Scaffold(
-            body: CurrencyTagBar(
-              currencyCodes: const ['TWD', 'JPY', 'USD'],
-              selectedCurrencyCode: 'TWD',
-              onSelected: (code) => selected = code,
+            appBar: AppBar(
+              titleSpacing: 0,
+              leadingWidth: 56,
+              leading: Padding(
+                padding: const EdgeInsets.only(left: 12),
+                child: Center(
+                  child: CurrencySheetIconButton(
+                    currencyCodes: const ['TWD', 'JPY'],
+                    selectedCurrencyCode: 'TWD',
+                    onSelected: (code) => selected = code,
+                  ),
+                ),
+              ),
+              centerTitle: true,
+              title: const Text('2026/12'),
             ),
           ),
         ),
       );
 
+      expect(find.byIcon(Icons.paid_outlined), findsOneWidget);
+      await tester.tap(find.byIcon(Icons.paid_outlined));
+      await tester.pumpAndSettle();
+
+      // 嚴格只顯示帳本擁有的 TWD、JPY，不應出現未持有的 USD
+      expect(find.text('切換檢視幣別'), findsOneWidget);
       expect(find.text('TWD'), findsOneWidget);
       expect(find.text('JPY'), findsOneWidget);
-      expect(find.text('USD'), findsOneWidget);
+      expect(find.text('USD'), findsNothing);
 
       await tester.tap(find.text('JPY'));
-      await tester.pump();
+      await tester.pumpAndSettle();
       expect(selected, 'JPY');
     });
 

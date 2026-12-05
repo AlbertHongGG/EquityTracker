@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:equity_tracker/core/currency/currency_registry.dart';
-import 'package:equity_tracker/core/widgets/currency_tag_bar.dart';
+import 'package:equity_tracker/core/widgets/currency_sheet_icon_button.dart';
 import 'package:equity_tracker/core/widgets/month_selector_title.dart';
 import 'package:equity_tracker/core/widgets/pickers/date_time_wheel_picker.dart';
 import 'package:equity_tracker/core/widgets/search_dialog.dart';
@@ -51,6 +51,20 @@ class _TransactionListScreenState extends ConsumerState<TransactionListScreen> {
             floating: false,
             pinned: false,
             automaticallyImplyLeading: false,
+            titleSpacing: 0,
+            leadingWidth: 56,
+            leading: Padding(
+              padding: const EdgeInsets.only(left: 12),
+              child: Center(
+                child: CurrencySheetIconButton(
+                  currencyCodes: currencyCodes,
+                  selectedCurrencyCode: selectedCurrency,
+                  onSelected: (code) {
+                    ref.read(selectedCurrencyProvider.notifier).select(code);
+                  },
+                ),
+              ),
+            ),
             backgroundColor: Theme.of(context).scaffoldBackgroundColor,
             elevation: 0,
             scrolledUnderElevation: 0,
@@ -146,18 +160,7 @@ class _TransactionListScreenState extends ConsumerState<TransactionListScreen> {
             ],
           ),
 
-          // 2. 純幣別代碼 Tag 列（同步聯動總覽卡片與下方明細）
-          SliverToBoxAdapter(
-            child: CurrencyTagBar(
-              currencyCodes: currencyCodes,
-              selectedCurrencyCode: selectedCurrency,
-              onSelected: (code) {
-                ref.read(selectedCurrencyProvider.notifier).select(code);
-              },
-            ),
-          ),
-
-          // 3. Pinned Dashboard Card（100% 保留現有版面）
+          // 2. Pinned Dashboard Card（100% 保留現有版面）
           SliverPersistentHeader(
             pinned: true,
             delegate: PremiumHeaderDelegate(

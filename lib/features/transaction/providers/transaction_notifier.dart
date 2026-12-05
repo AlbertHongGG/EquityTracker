@@ -62,24 +62,35 @@ final selectedCurrencyProvider =
   SelectedCurrencyNotifier.new,
 );
 
-/// 供 Tag 列顯示的幣別清單：主幣別置頂 → 常用幣別 → 資料庫中實際存在紀錄的其他幣別。
+/// 帳本實際持有的幣別清單（主幣別若存在則置頂，其餘僅列資料庫實際有紀錄之幣別；若帳本為空則保底主幣別）。
 final activeCurrencyCodesProvider = FutureProvider<List<String>>((ref) async {
-  // 監聽交易清單異動，有新外幣寫入時即時刷新 Tag 列
+  // 監聽交易清單異動，有新外幣寫入時即時刷新
   ref.watch(transactionListProvider);
   final settings = ref.watch(settingsNotifierProvider).value;
   final primary =
       settings?.primaryCurrencyCode ?? CurrencyRegistry.defaultPrimaryCode;
-  final enabled =
-      settings?.enabledCurrencyCodes ?? CurrencyRegistry.defaultEnabledCodes;
   final dbCodes =
       await ref.watch(transactionRepositoryProvider).getActiveCurrencyCodes();
 
-  final ordered = <String>[primary];
-  for (final code in enabled) {
-    if (!ordered.contains(code)) ordered.add(code);
+  if (dbCodes.isEmpty) {
+    return [primary];
   }
-  final extra = dbCodes.where((c) => !ordered.contains(c)).toList()..sort();
-  ordered.addAll(extra);
+
+  final dbSet = dbCodes.toSet();
+  final ordered = <String>[];
+  if (dbSet.contains(primary)) {
+    ordered.add(primary);
+  }
+  for (final currency in CurrencyRegistry.supported) {
+    if (dbSet.contains(currency.code) && !ordered.contains(currency.code)) {
+      ordered.add(currency.code);
+    }
+  }
+  for (final code in dbCodes) {
+    if (!ordered.contains(code)) {
+      ordered.add(code);
+    }
+  }
   return ordered;
 });
 
