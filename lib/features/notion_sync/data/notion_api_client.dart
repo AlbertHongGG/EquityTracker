@@ -5,6 +5,7 @@ import 'package:equity_tracker/core/logging/data/api_call_recorder.dart';
 import 'package:equity_tracker/core/logging/domain/api_log_category.dart';
 import 'package:equity_tracker/features/category/data/category_model.dart';
 import 'package:equity_tracker/features/notion_sync/data/notion_date_codec.dart';
+import 'package:equity_tracker/features/notion_sync/data/request_rate_limiter.dart';
 import 'package:equity_tracker/features/notion_sync/domain/notion_models.dart';
 import 'package:equity_tracker/features/notion_sync/domain/notion_schema_validator.dart';
 import 'package:equity_tracker/features/transaction/data/transaction_model.dart';
@@ -14,8 +15,17 @@ class NotionApiClient {
   static const String _kNotionVersion = '2022-06-28';
 
   final ApiCallRecorder? callRecorder;
+  final http.Client _httpClient;
+  final RequestRateLimiter _rateLimiter;
 
-  NotionApiClient([this.callRecorder]);
+  NotionApiClient([
+    this.callRecorder,
+    http.Client? httpClient,
+    RequestRateLimiter? rateLimiter,
+  ])  : _httpClient = httpClient ?? http.Client(),
+        _rateLimiter = rateLimiter ?? RequestRateLimiter();
+
+  void close() => _httpClient.close();
 
   Future<NotionVerificationResult> verifyDatabase(
     String token,
@@ -40,9 +50,9 @@ class NotionApiClient {
               method: 'GET',
               url: url,
               headers: headers,
-              action: () => http.get(url, headers: headers),
+              action: () => _httpClient.get(url, headers: headers),
             )
-          : await http.get(url, headers: headers);
+          : await _httpClient.get(url, headers: headers);
 
       if (response.statusCode != 200) {
         return NotionVerificationResult.unreachable();
@@ -68,19 +78,21 @@ class NotionApiClient {
     }
   }
 
-  Future<http.Response> _sendWithRateLimitRetry(
+  Future<http.Response> _sendRateLimited(
     Future<http.Response> Function() send,
   ) async {
     const maxRetries = 2;
     for (var attempt = 0; attempt <= maxRetries; attempt++) {
+      await _rateLimiter.acquire();
       final response = await send();
       if (response.statusCode != 429 || attempt == maxRetries) {
         return response;
       }
       final retryAfterSec =
           int.tryParse(response.headers['retry-after'] ?? '') ?? 1;
-      await Future.delayed(Duration(seconds: retryAfterSec.clamp(1, 5)));
+      _rateLimiter.penalize(Duration(seconds: retryAfterSec.clamp(1, 5)));
     }
+    await _rateLimiter.acquire();
     return send();
   }
 
@@ -128,16 +140,20 @@ class NotionApiClient {
                 url: url,
                 headers: headers,
                 body: body,
-                action: () => http.post(
+                action: () => _sendRateLimited(
+                  () => _httpClient.post(
+                    url,
+                    headers: headers,
+                    body: jsonEncode(body),
+                  ),
+                ),
+              )
+            : await _sendRateLimited(
+                () => _httpClient.post(
                   url,
                   headers: headers,
                   body: jsonEncode(body),
                 ),
-              )
-            : await http.post(
-                url,
-                headers: headers,
-                body: jsonEncode(body),
               );
 
         if (response.statusCode == 200) {
@@ -210,12 +226,20 @@ class NotionApiClient {
               url: url,
               headers: headers,
               body: body,
-              action: () => _sendWithRateLimitRetry(
-                () => http.post(url, headers: headers, body: jsonEncode(body)),
+              action: () => _sendRateLimited(
+                () => _httpClient.post(
+                  url,
+                  headers: headers,
+                  body: jsonEncode(body),
+                ),
               ),
             )
-          : await _sendWithRateLimitRetry(
-              () => http.post(url, headers: headers, body: jsonEncode(body)),
+          : await _sendRateLimited(
+              () => _httpClient.post(
+                url,
+                headers: headers,
+                body: jsonEncode(body),
+              ),
             );
 
       if (response.statusCode == 200) {
@@ -255,12 +279,20 @@ class NotionApiClient {
               url: url,
               headers: headers,
               body: body,
-              action: () => _sendWithRateLimitRetry(
-                () => http.patch(url, headers: headers, body: jsonEncode(body)),
+              action: () => _sendRateLimited(
+                () => _httpClient.patch(
+                  url,
+                  headers: headers,
+                  body: jsonEncode(body),
+                ),
               ),
             )
-          : await _sendWithRateLimitRetry(
-              () => http.patch(url, headers: headers, body: jsonEncode(body)),
+          : await _sendRateLimited(
+              () => _httpClient.patch(
+                url,
+                headers: headers,
+                body: jsonEncode(body),
+              ),
             );
 
       return response.statusCode == 200;
@@ -288,16 +320,20 @@ class NotionApiClient {
               url: url,
               headers: headers,
               body: body,
-              action: () => http.patch(
+              action: () => _sendRateLimited(
+                () => _httpClient.patch(
+                  url,
+                  headers: headers,
+                  body: jsonEncode(body),
+                ),
+              ),
+            )
+          : await _sendRateLimited(
+              () => _httpClient.patch(
                 url,
                 headers: headers,
                 body: jsonEncode(body),
               ),
-            )
-          : await http.patch(
-              url,
-              headers: headers,
-              body: jsonEncode(body),
             );
 
       return response.statusCode == 200;

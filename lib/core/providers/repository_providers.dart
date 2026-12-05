@@ -11,7 +11,9 @@ import 'package:equity_tracker/features/payment_capture/data/payment_capture_rep
 import 'package:equity_tracker/core/logging/providers/logging_providers.dart';
 
 final notionApiClientProvider = Provider<NotionApiClient>((ref) {
-  return NotionApiClient(ref.watch(apiCallRecorderProvider));
+  final client = NotionApiClient(ref.watch(apiCallRecorderProvider));
+  ref.onDispose(client.close);
+  return client;
 });
 
 final categoryRepositoryProvider = Provider<CategoryRepository>((ref) {

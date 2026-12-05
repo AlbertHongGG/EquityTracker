@@ -538,5 +538,56 @@ void main() {
       expect(txRepo.store[tx2.id!]!.syncStatus, SyncStatus.synced);
       expect(syncStateRepo.syncedSchemaVersion, NotionSchema.currentVersion);
     });
+
+    test('backfillAllToNotion 使用受控併發池並以 0% ~ 100% 回報真實進度', () async {
+      final progressEvents = <double>[];
+      var inFlight = 0;
+      var maxInFlight = 0;
+
+      final trackedService = NotionSyncService(
+        syncStateRepository: syncStateRepo,
+        apiClient: apiClient,
+        transactionRepository: txRepo,
+        categoryRepository: catRepo,
+        readConfig: () => NotionConfigState(
+          token: 'test-token',
+          dbId: 'test-db',
+          isEnabled: true,
+          connectionSuccess: true,
+        ),
+        onSyncProgress: (_, p) => progressEvents.add(p),
+        onTransactionsSynced: () async {},
+        pushConcurrency: 3,
+      );
+
+      for (var i = 1; i <= 6; i++) {
+        txRepo.seed(
+          TransactionModel(
+            notionId: 'page_$i',
+            title: 'Tx $i',
+            type: TransactionType.expense,
+            money: Money(minorUnits: 100 * i, currencyCode: 'TWD'),
+            categoryId: 'cat_food',
+            date: now,
+            createdAt: now,
+            syncStatus: SyncStatus.synced,
+          ),
+        );
+      }
+
+      apiClient.onUpdate = (_, _, _) async {
+        inFlight++;
+        if (inFlight > maxInFlight) maxInFlight = inFlight;
+        await Future<void>.delayed(const Duration(milliseconds: 20));
+        inFlight--;
+        return true;
+      };
+
+      await trackedService.backfillAllToNotion();
+
+      expect(maxInFlight, inInclusiveRange(2, 3));
+      expect(progressEvents.length, 6);
+      expect(progressEvents.last, 1.0);
+    });
   });
 }
