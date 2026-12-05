@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:equity_tracker/core/currency/currency_formatter.dart';
 import 'package:equity_tracker/core/theme/app_colors.dart';
+import 'package:equity_tracker/features/ai/domain/entities/ai_transaction_summary.dart';
 import 'package:equity_tracker/features/ai/domain/models/workflow_interaction_spec.dart';
 import 'package:equity_tracker/features/ai/domain/models/workflow_step_result.dart';
+import 'package:equity_tracker/features/ai/presentation/widgets/ai_result_card_shell.dart';
 
 class ActionPromptCards extends StatelessWidget {
   final WorkflowSuspendedState suspendedState;
@@ -183,9 +185,6 @@ class ActionPromptCards extends StatelessWidget {
     BuildContext context,
     DestructiveConfirmationSpec spec,
   ) {
-    const maxPreview = 5;
-    final visibleItems = spec.previewItems.take(maxPreview).toList();
-    final remainingCount = spec.affectedCount - visibleItems.length;
     const dangerColor = Colors.redAccent;
 
     return Container(
@@ -269,70 +268,60 @@ class ActionPromptCards extends StatelessWidget {
               ),
             ),
           ],
-          if (visibleItems.isNotEmpty) ...[
+          if (spec.previewItems.isNotEmpty) ...[
             const SizedBox(height: 12),
             Container(
-              padding: const EdgeInsets.all(10),
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
               decoration: BoxDecoration(
                 color: isDark
                     ? Colors.white.withValues(alpha: 0.04)
                     : Colors.black.withValues(alpha: 0.03),
                 borderRadius: BorderRadius.circular(12),
               ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  ...visibleItems.map((item) {
-                    final dateStr =
-                        '${item.date.month}/${item.date.day.toString().padLeft(2, '0')}';
-                    return Padding(
-                      padding: const EdgeInsets.symmetric(vertical: 4),
-                      child: Row(
-                        children: [
-                          Text(
-                            dateStr,
-                            style: TextStyle(
-                              fontSize: 12,
-                              color: isDark ? Colors.white54 : Colors.black45,
-                            ),
+              child: AiExpandableList<AITransactionSummary>(
+                items: spec.previewItems,
+                isDark: isDark,
+                accentColor: dangerColor,
+                itemBuilder: (context, item) {
+                  final dateStr =
+                      '${item.date.month}/${item.date.day.toString().padLeft(2, '0')}';
+                  return Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 7),
+                    child: Row(
+                      children: [
+                        Text(
+                          dateStr,
+                          style: TextStyle(
+                            fontSize: 12,
+                            color: isDark ? Colors.white54 : Colors.black45,
                           ),
-                          const SizedBox(width: 8),
-                          Expanded(
-                            child: Text(
-                              item.title.isNotEmpty ? item.title : '未命名',
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: TextStyle(
-                                fontSize: 13,
-                                color: isDark ? Colors.white : Colors.black87,
-                              ),
-                            ),
-                          ),
-                          const SizedBox(width: 8),
-                          Text(
-                            CurrencyFormatter.format(item.money),
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            item.title.isNotEmpty ? item.title : '未命名',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
                             style: TextStyle(
                               fontSize: 13,
-                              fontWeight: FontWeight.w600,
-                              fontFamily: 'Outfit',
-                              color: isDark ? Colors.white70 : Colors.black87,
+                              color: isDark ? Colors.white : Colors.black87,
                             ),
                           ),
-                        ],
-                      ),
-                    );
-                  }),
-                  if (remainingCount > 0) ...[
-                    const SizedBox(height: 4),
-                    Text(
-                      '…及其他 $remainingCount 筆項目',
-                      style: TextStyle(
-                        fontSize: 12,
-                        color: isDark ? Colors.white54 : Colors.black45,
-                      ),
+                        ),
+                        const SizedBox(width: 8),
+                        Text(
+                          CurrencyFormatter.format(item.money),
+                          style: TextStyle(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w600,
+                            fontFamily: 'Outfit',
+                            color: isDark ? Colors.white70 : Colors.black87,
+                          ),
+                        ),
+                      ],
                     ),
-                  ],
-                ],
+                  );
+                },
               ),
             ),
           ],

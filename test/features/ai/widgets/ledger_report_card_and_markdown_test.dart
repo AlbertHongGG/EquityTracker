@@ -157,6 +157,7 @@ void main() {
           money: Money(minorUnits: 39, currencyCode: 'TWD'),
           categoryId: 'food',
           date: DateTime(2026, 12, 5),
+          reason: '依統一超商營業人與地址實證',
         ),
       ]);
 
@@ -179,6 +180,8 @@ void main() {
       expect(find.text('店名修正明細'), findsOneWidget);
       expect(find.text('共 1 筆'), findsNWidgets(2));
       expect(find.text('7-ELEVEN'), findsOneWidget);
+      expect(find.text('統一超商股份有限公司'), findsOneWidget);
+      expect(find.text('依統一超商營業人與地址實證'), findsNothing);
     });
   });
 }

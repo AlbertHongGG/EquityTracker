@@ -67,7 +67,7 @@ class CreatedTransactionsCard extends StatelessWidget {
                 },
                 child: Padding(
                   padding: const EdgeInsets.symmetric(
-                    vertical: 6,
+                    vertical: 9,
                     horizontal: 2,
                   ),
                   child: Row(
@@ -171,7 +171,7 @@ class CategoryCorrectionCard extends StatelessWidget {
                 },
                 child: Padding(
                   padding: const EdgeInsets.symmetric(
-                    vertical: 6,
+                    vertical: 9,
                     horizontal: 2,
                   ),
                   child: Row(
@@ -303,7 +303,7 @@ class TitleCorrectionCard extends StatelessWidget {
                 },
                 child: Padding(
                   padding: const EdgeInsets.symmetric(
-                    vertical: 6,
+                    vertical: 9,
                     horizontal: 2,
                   ),
                   child: Row(
@@ -312,17 +312,6 @@ class TitleCorrectionCard extends StatelessWidget {
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Text(
-                              item.oldTitle.isNotEmpty ? item.oldTitle : '未命名',
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: TextStyle(
-                                fontSize: 11.5,
-                                color: isDark ? Colors.white38 : Colors.black38,
-                                decoration: TextDecoration.lineThrough,
-                              ),
-                            ),
-                            const SizedBox(height: 2),
                             Text(
                               item.newTitle,
                               maxLines: 1,
@@ -333,18 +322,17 @@ class TitleCorrectionCard extends StatelessWidget {
                                 color: isDark ? Colors.white : Colors.black87,
                               ),
                             ),
-                            if (item.reason != null &&
-                                item.reason!.trim().isNotEmpty)
-                              Text(
-                                item.reason!.trim(),
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: TextStyle(
-                                  fontSize: 11,
-                                  color:
-                                      isDark ? Colors.white54 : Colors.black45,
-                                ),
+                            const SizedBox(height: 3),
+                            Text(
+                              item.oldTitle.isNotEmpty ? item.oldTitle : '未命名',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontSize: 11.5,
+                                color: isDark ? Colors.white38 : Colors.black38,
+                                decoration: TextDecoration.lineThrough,
                               ),
+                            ),
                           ],
                         ),
                       ),
@@ -403,11 +391,12 @@ class DeletedTransactionsCard extends StatelessWidget {
           child: AiExpandableList<AITransactionSummary>(
             items: items,
             isDark: isDark,
+            accentColor: Colors.redAccent,
             itemBuilder: (context, item) {
               final dateStr =
                   '${item.date.month}/${item.date.day.toString().padLeft(2, '0')}';
               return Padding(
-                padding: const EdgeInsets.symmetric(vertical: 4, horizontal: 2),
+                padding: const EdgeInsets.symmetric(vertical: 7, horizontal: 2),
                 child: Row(
                   children: [
                     Text(

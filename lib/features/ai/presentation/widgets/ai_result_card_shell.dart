@@ -113,6 +113,8 @@ class AiExpandableList<T> extends StatefulWidget {
   final List<T> items;
   final int initialVisibleCount;
   final bool isDark;
+  final bool showDividers;
+  final Color? accentColor;
   final Widget Function(BuildContext context, T item) itemBuilder;
 
   const AiExpandableList({
@@ -120,6 +122,8 @@ class AiExpandableList<T> extends StatefulWidget {
     required this.items,
     this.initialVisibleCount = 5,
     required this.isDark,
+    this.showDividers = true,
+    this.accentColor,
     required this.itemBuilder,
   });
 
@@ -138,11 +142,20 @@ class _AiExpandableListState<T> extends State<AiExpandableList<T>> {
         ? widget.items
         : widget.items.take(widget.initialVisibleCount).toList(growable: false);
     final hiddenCount = total - widget.initialVisibleCount;
+    final effectiveAccent =
+        widget.accentColor ?? Theme.of(context).primaryColor;
+    final dividerColor = widget.isDark
+        ? Colors.white.withValues(alpha: 0.08)
+        : Colors.black.withValues(alpha: 0.06);
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        ...visibleItems.map((item) => widget.itemBuilder(context, item)),
+        for (var i = 0; i < visibleItems.length; i++) ...[
+          if (widget.showDividers && i > 0)
+            Divider(height: 1, thickness: 1, color: dividerColor),
+          widget.itemBuilder(context, visibleItems[i]),
+        ],
         if (hasOverflow)
           Padding(
             padding: const EdgeInsets.only(top: 6),
@@ -159,7 +172,7 @@ class _AiExpandableListState<T> extends State<AiExpandableList<T>> {
                           ? Icons.expand_less_rounded
                           : Icons.expand_more_rounded,
                       size: 16,
-                      color: Theme.of(context).primaryColor,
+                      color: effectiveAccent,
                     ),
                     const SizedBox(width: 4),
                     Text(
@@ -167,7 +180,7 @@ class _AiExpandableListState<T> extends State<AiExpandableList<T>> {
                       style: TextStyle(
                         fontSize: 12,
                         fontWeight: FontWeight.w600,
-                        color: Theme.of(context).primaryColor,
+                        color: effectiveAccent,
                       ),
                     ),
                   ],

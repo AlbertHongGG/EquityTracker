@@ -205,97 +205,112 @@ class LedgerReportCard extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 6),
-          ...data.anchorRecords.map((record) {
-            final tx = record.transaction;
-            final dateStr =
-                '${tx.date.year}/${tx.date.month.toString().padLeft(2, '0')}/${tx.date.day.toString().padLeft(2, '0')}';
-            final parts = <String>[
-              dateStr,
-              if (record.relativeTimeLabel != null) record.relativeTimeLabel!,
-              if (tx.note != null && tx.note!.trim().isNotEmpty)
-                tx.note!.trim(),
-            ];
-            return InkWell(
-              borderRadius: BorderRadius.circular(8),
-              onTap: () {
-                final model = TransactionModel.expense(
-                  id: tx.id,
-                  title: tx.title,
-                  money: tx.money,
-                  categoryId: tx.categoryId,
-                  date: tx.date,
-                  note: tx.note,
-                );
-                Navigator.of(context).pop();
-                openTransactionEditor(context, model);
-              },
-              child: Padding(
-                padding: const EdgeInsets.symmetric(vertical: 5, horizontal: 2),
-                child: Row(
-                  children: [
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 7,
-                        vertical: 3,
-                      ),
-                      decoration: BoxDecoration(
-                        color: primaryColor.withValues(alpha: 0.1),
-                        borderRadius: BorderRadius.circular(6),
-                      ),
-                      child: Text(
-                        record.combinedTagLabel,
-                        style: TextStyle(
-                          fontSize: 10,
-                          fontWeight: FontWeight.w600,
-                          color: primaryColor,
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            tx.title.isNotEmpty ? tx.title : '未命名',
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                              fontSize: 13,
-                              fontWeight: FontWeight.w500,
-                              color: isDark
-                                  ? Colors.white.withValues(alpha: 0.92)
-                                  : Colors.black87,
-                            ),
-                          ),
-                          Text(
-                            parts.join(' · '),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                              fontSize: 11,
-                              color: isDark ? Colors.white54 : Colors.black45,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    Text(
-                      CurrencyFormatter.format(tx.money),
-                      style: TextStyle(
-                        fontFamily: 'Outfit',
-                        fontSize: 13,
-                        fontWeight: FontWeight.w600,
-                        color: primaryColor,
-                      ),
-                    ),
-                  ],
+          for (var i = 0; i < data.anchorRecords.length; i++) ...[
+            if (i > 0)
+              Divider(
+                height: 1,
+                thickness: 1,
+                color: isDark
+                    ? Colors.white.withValues(alpha: 0.08)
+                    : Colors.black.withValues(alpha: 0.06),
+              ),
+            _buildAnchorRecordRow(context, data.anchorRecords[i], primaryColor),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _buildAnchorRecordRow(
+    BuildContext context,
+    LedgerTaggedRecord record,
+    Color primaryColor,
+  ) {
+    final tx = record.transaction;
+    final dateStr =
+        '${tx.date.year}/${tx.date.month.toString().padLeft(2, '0')}/${tx.date.day.toString().padLeft(2, '0')}';
+    final parts = <String>[
+      dateStr,
+      if (record.relativeTimeLabel != null) record.relativeTimeLabel!,
+      if (tx.note != null && tx.note!.trim().isNotEmpty) tx.note!.trim(),
+    ];
+    return InkWell(
+      borderRadius: BorderRadius.circular(8),
+      onTap: () {
+        final model = TransactionModel.expense(
+          id: tx.id,
+          title: tx.title,
+          money: tx.money,
+          categoryId: tx.categoryId,
+          date: tx.date,
+          note: tx.note,
+        );
+        Navigator.of(context).pop();
+        openTransactionEditor(context, model);
+      },
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 7, horizontal: 2),
+        child: Row(
+          children: [
+            Container(
+              padding: const EdgeInsets.symmetric(
+                horizontal: 7,
+                vertical: 3,
+              ),
+              decoration: BoxDecoration(
+                color: primaryColor.withValues(alpha: 0.1),
+                borderRadius: BorderRadius.circular(6),
+              ),
+              child: Text(
+                record.combinedTagLabel,
+                style: TextStyle(
+                  fontSize: 10,
+                  fontWeight: FontWeight.w600,
+                  color: primaryColor,
                 ),
               ),
-            );
-          }),
-        ],
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    tx.title.isNotEmpty ? tx.title : '未命名',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w500,
+                      color: isDark
+                          ? Colors.white.withValues(alpha: 0.92)
+                          : Colors.black87,
+                    ),
+                  ),
+                  Text(
+                    parts.join(' · '),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 11,
+                      color: isDark ? Colors.white54 : Colors.black45,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(width: 8),
+            Text(
+              CurrencyFormatter.format(tx.money),
+              style: TextStyle(
+                fontFamily: 'Outfit',
+                fontSize: 13,
+                fontWeight: FontWeight.w600,
+                color: primaryColor,
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }

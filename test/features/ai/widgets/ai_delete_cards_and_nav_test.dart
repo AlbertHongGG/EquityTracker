@@ -161,5 +161,57 @@ void main() {
       expect(find.text('總計 NT\$12'), findsOneWidget);
       expect(find.text('統一超商'), findsNWidgets(2));
     });
+
+    testWidgets(
+        'ActionPromptCards 確認刪除超過 5 筆時支援展開全部項目與收合',
+        (tester) async {
+      final txs = [
+        for (var i = 1; i <= 7; i++)
+          AITransactionSummary(
+            id: i,
+            title: '待刪消費 $i',
+            money: Money(minorUnits: 50, currencyCode: 'TWD'),
+            categoryId: 'cat_food',
+            date: DateTime(2026, 11, i),
+          ),
+      ];
+      final suspended = DeleteConfirmationState(
+        criteria: TransactionQueryCriteria(
+          startDate: DateTime(2026, 11, 1),
+          endDate: DateTime(2026, 11, 7),
+        ),
+        rangeLabel: '2026/11/01 - 2026/11/07',
+        matchedTransactions: txs,
+      );
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: SingleChildScrollView(
+              child: ActionPromptCards(
+                suspendedState: suspended,
+                isDark: false,
+                onOptionSelected: (_) {},
+              ),
+            ),
+          ),
+        ),
+      );
+
+      expect(find.text('待刪消費 5'), findsOneWidget);
+      expect(find.text('待刪消費 6'), findsNothing);
+      expect(find.text('展開其餘 2 筆'), findsOneWidget);
+
+      await tester.tap(find.text('展開其餘 2 筆'));
+      await tester.pump();
+
+      expect(find.text('待刪消費 7'), findsOneWidget);
+      expect(find.text('收合明細'), findsOneWidget);
+
+      await tester.tap(find.text('收合明細'));
+      await tester.pump();
+
+      expect(find.text('待刪消費 6'), findsNothing);
+    });
   });
 }
