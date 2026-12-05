@@ -1,13 +1,15 @@
 import 'package:flutter/material.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:equity_tracker/core/widgets/app_switch.dart';
+import 'package:equity_tracker/core/widgets/immersive_scaffold.dart';
+import 'package:equity_tracker/core/widgets/premium_config_header.dart';
 import 'package:equity_tracker/features/notion_sync/controllers/notion_config_controller.dart';
 import 'package:equity_tracker/features/notion_sync/controllers/sync_progress_controller.dart';
 import 'package:equity_tracker/features/notion_sync/services/notion_sync_service.dart';
-import 'package:equity_tracker/core/widgets/app_switch.dart';
-import 'package:equity_tracker/core/widgets/premium_config_card.dart';
-import 'package:equity_tracker/core/widgets/premium_config_header.dart';
-import 'package:equity_tracker/core/widgets/immersive_scaffold.dart';
+import 'package:equity_tracker/features/settings/widgets/common/settings_section.dart';
+import 'package:equity_tracker/features/settings/widgets/common/settings_text_field_tile.dart';
+import 'package:equity_tracker/features/settings/widgets/common/settings_tile.dart';
 
 class NotionConfigScreen extends ConsumerStatefulWidget {
   const NotionConfigScreen({super.key});
@@ -16,27 +18,21 @@ class NotionConfigScreen extends ConsumerStatefulWidget {
   ConsumerState<NotionConfigScreen> createState() => _NotionConfigScreenState();
 }
 
-class _NotionConfigScreenState extends ConsumerState<NotionConfigScreen> with SingleTickerProviderStateMixin {
-  late TextEditingController _tokenController;
-  late TextEditingController _dbIdController;
-  late AnimationController _glowController;
+class _NotionConfigScreenState extends ConsumerState<NotionConfigScreen> {
+  late final TextEditingController _tokenController;
+  late final TextEditingController _dbIdController;
 
   @override
   void initState() {
     super.initState();
     _tokenController = TextEditingController();
     _dbIdController = TextEditingController();
-    _glowController = AnimationController(
-      vsync: this,
-      duration: const Duration(seconds: 2),
-    )..repeat(reverse: true);
   }
 
   @override
   void dispose() {
     _tokenController.dispose();
     _dbIdController.dispose();
-    _glowController.dispose();
     super.dispose();
   }
 
@@ -52,227 +48,210 @@ class _NotionConfigScreenState extends ConsumerState<NotionConfigScreen> with Si
       _dbIdController.text = state.dbId;
     }
 
-    // Transient UI state handling (like notifications) is now directly managed by the UseCase/Controller methods instead of state listening
-
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
-    
+    final primaryColor = theme.colorScheme.primary;
+
     return ImmersiveScaffold(
-      body: SingleChildScrollView(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            PremiumConfigHeader(
-              title: 'Notion\nIntegration',
-              subtitle: 'AI Cross-Referencing Engine'.toUpperCase(),
-              trailing: AppSwitch(
-                value: state.isEnabled,
-                onChanged: (val) {
-                  ref.read(notionConfigControllerProvider.notifier).toggleEnabled(val);
-                  HapticFeedback.lightImpact();
-                },
-                activeColor: theme.primaryColor,
+      body: ListView(
+        padding: const EdgeInsets.only(bottom: 32),
+        children: [
+          const PremiumConfigHeader(
+            title: 'Notion\nIntegration',
+            subtitle: 'CLOUD SYNC',
+          ),
+          SettingsSection(
+            title: 'GENERAL',
+            children: [
+              SettingsTile(
+                icon: Icons.sync_rounded,
+                iconColor: primaryColor,
+                title: 'Notion Sync',
+                subtitle: 'Auto-sync transactions to Notion',
+                trailing: AppSwitch(
+                  value: state.isEnabled,
+                  onChanged: (val) {
+                    controller.toggleEnabled(val);
+                    HapticFeedback.lightImpact();
+                  },
+                  activeColor: primaryColor,
+                ),
               ),
-            ),
-            
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 24),
+            ],
+          ),
+          AnimatedOpacity(
+            duration: const Duration(milliseconds: 250),
+            opacity: state.isEnabled ? 1.0 : 0.4,
+            child: IgnorePointer(
+              ignoring: !state.isEnabled,
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  const SizedBox(height: 16),
-                  AnimatedOpacity(
-                    duration: const Duration(milliseconds: 300),
-                    opacity: state.isEnabled ? 1.0 : 0.4,
-                    child: IgnorePointer(
-                      ignoring: !state.isEnabled,
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                    PremiumConfigCard(
-                      child: Column(
-                        children: [
-                          _buildGlassTextField(
-                            controller: _tokenController,
-                            hint: 'Integration Token',
-                            icon: Icons.key_rounded,
-                            isDark: isDark,
-                            obscureText: true,
-                          ),
-                          Divider(height: 1, thickness: 1, color: isDark ? Colors.white.withValues(alpha: 0.05) : Colors.black.withValues(alpha: 0.05), indent: 56),
-                          _buildGlassTextField(
-                            controller: _dbIdController,
-                            hint: 'Database ID',
-                            icon: Icons.table_chart_rounded,
-                            isDark: isDark,
-                          ),
-                        ],
+                  SettingsSection(
+                    title: 'CREDENTIALS',
+                    children: [
+                      SettingsTextFieldTile(
+                        icon: Icons.key_rounded,
+                        iconColor: primaryColor,
+                        hint: 'Integration Token',
+                        controller: _tokenController,
+                        obscureText: true,
+                        isEnabled: state.isEnabled,
                       ),
+                      SettingsTextFieldTile(
+                        icon: Icons.table_chart_rounded,
+                        iconColor: primaryColor,
+                        hint: 'Database ID',
+                        controller: _dbIdController,
+                        isEnabled: state.isEnabled,
+                      ),
+                    ],
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(20, 12, 20, 0),
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Padding(
+                          padding: const EdgeInsets.only(top: 2),
+                          child: Icon(
+                            Icons.info_outline_rounded,
+                            size: 14,
+                            color: isDark ? Colors.white38 : Colors.black38,
+                          ),
+                        ),
+                        const SizedBox(width: 6),
+                        Expanded(
+                          child: Text(
+                            'Columns: 名稱, 交易類型, 幣別, 金額, 類別, 時間, 換入幣別, 換入金額, 備註',
+                            style: TextStyle(
+                              fontFamily: 'Outfit',
+                              fontSize: 12,
+                              color: isDark ? Colors.white38 : Colors.black38,
+                            ),
+                          ),
+                        ),
+                      ],
                     ),
-                    
-                    Padding(
-                      padding: const EdgeInsets.only(left: 4, top: 12),
-                      child: Row(
-                        children: [
-                          Icon(Icons.info_outline_rounded, size: 14, color: isDark ? Colors.white38 : Colors.black38),
-                          const SizedBox(width: 6),
-                          Expanded(
-                            child: Text(
-                              'Columns: 名稱, 交易類型, 幣別, 金額, 類別, 時間, 換入幣別, 換入金額, 備註',
-                              style: TextStyle(
-                                fontFamily: 'Outfit',
-                                fontSize: 12,
-                                color: isDark ? Colors.white38 : Colors.black38,
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 16),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        const SizedBox(height: 16),
+                        _buildSyncProgress(ref, isDark),
+                        const SizedBox(height: 20),
+                        SizedBox(
+                          height: 52,
+                          child: ElevatedButton(
+                            onPressed: state.isVerifying || state.isLoading
+                                ? null
+                                : () {
+                                    controller.saveAndVerify(
+                                      _tokenController.text,
+                                      _dbIdController.text,
+                                    );
+                                  },
+                            style: ElevatedButton.styleFrom(
+                              backgroundColor: state.connectionSuccess
+                                  ? (isDark
+                                        ? Colors.white.withValues(alpha: 0.1)
+                                        : Colors.black.withValues(alpha: 0.05))
+                                  : (isDark ? Colors.white : Colors.black),
+                              foregroundColor: state.connectionSuccess
+                                  ? (isDark ? Colors.white54 : Colors.black54)
+                                  : (isDark ? Colors.black : Colors.white),
+                              elevation: 0,
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(16),
+                              ),
+                            ),
+                            child: state.isVerifying
+                                ? SizedBox(
+                                    width: 22,
+                                    height: 22,
+                                    child: CircularProgressIndicator(
+                                      strokeWidth: 2,
+                                      color: isDark ? Colors.black : Colors.white,
+                                    ),
+                                  )
+                                : Row(
+                                    mainAxisAlignment: MainAxisAlignment.center,
+                                    children: [
+                                      if (state.connectionSuccess) ...[
+                                        const Icon(
+                                          Icons.check_circle_outline_rounded,
+                                          size: 20,
+                                        ),
+                                        const SizedBox(width: 8),
+                                      ],
+                                      Text(
+                                        state.connectionSuccess
+                                            ? 'Verified & Linked'
+                                            : 'Verify & Save',
+                                        style: const TextStyle(
+                                          fontFamily: 'Outfit',
+                                          fontSize: 15,
+                                          fontWeight: FontWeight.bold,
+                                          letterSpacing: 1.0,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                          ),
+                        ),
+                        if (state.connectionSuccess) ...[
+                          const SizedBox(height: 12),
+                          SizedBox(
+                            height: 48,
+                            child: OutlinedButton.icon(
+                              onPressed:
+                                  ref.watch(syncProgressProvider).isSyncing
+                                      ? null
+                                      : () {
+                                          ref
+                                              .read(notionSyncServiceProvider)
+                                              .backfillAllToNotion();
+                                        },
+                              icon: const Icon(Icons.sync_rounded, size: 18),
+                              label: const Text(
+                                'Re-sync All to Notion',
+                                style: TextStyle(
+                                  fontFamily: 'Outfit',
+                                  fontSize: 14,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                              style: OutlinedButton.styleFrom(
+                                foregroundColor:
+                                    isDark ? Colors.white70 : Colors.black87,
+                                side: BorderSide(
+                                  color:
+                                      isDark ? Colors.white24 : Colors.black12,
+                                ),
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(16),
+                                ),
                               ),
                             ),
                           ),
                         ],
-                      ),
-                    ),
-
-                    const SizedBox(height: 16),
-                    _buildSyncProgress(ref, isDark),
-                    const SizedBox(height: 24),
-
-                    // Save & Verify Button
-                    SizedBox(
-                      width: double.infinity,
-                      height: 56,
-                      child: AnimatedContainer(
-                        duration: const Duration(milliseconds: 300),
-                        child: ElevatedButton(
-                          onPressed: state.isVerifying || state.isLoading
-                              ? null
-                              : () {
-                                  controller.saveAndVerify(_tokenController.text, _dbIdController.text);
-                                },
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: state.connectionSuccess 
-                                ? (isDark ? Colors.white.withValues(alpha: 0.1) : Colors.black.withValues(alpha: 0.05))
-                                : (isDark ? Colors.white : Colors.black),
-                            foregroundColor: state.connectionSuccess
-                                ? (isDark ? Colors.white54 : Colors.black54)
-                                : (isDark ? Colors.black : Colors.white),
-                            elevation: 0,
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(24),
-                            ),
-                          ),
-                          child: state.isVerifying
-                              ? SizedBox(
-                                  width: 24,
-                                  height: 24,
-                                  child: CircularProgressIndicator(
-                                    strokeWidth: 2,
-                                    color: isDark ? Colors.black : Colors.white,
-                                  ),
-                                )
-                              : Row(
-                                  mainAxisAlignment: MainAxisAlignment.center,
-                                  children: [
-                                    if (state.connectionSuccess) ...[
-                                      const Icon(Icons.check_circle_outline_rounded, size: 20),
-                                      const SizedBox(width: 8),
-                                    ],
-                                    Text(
-                                      state.connectionSuccess ? 'Verified & Linked' : 'Verify & Save',
-                                      style: const TextStyle(
-                                        fontFamily: 'Outfit',
-                                        fontSize: 16,
-                                        fontWeight: FontWeight.bold,
-                                        letterSpacing: 1.1,
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                        ),
-                      ),
-                    ),
-                    if (state.connectionSuccess) ...[
-                      const SizedBox(height: 12),
-                      SizedBox(
-                        width: double.infinity,
-                        height: 48,
-                        child: OutlinedButton.icon(
-                          onPressed: ref.watch(syncProgressProvider).isSyncing
-                              ? null
-                              : () {
-                                  ref
-                                      .read(notionSyncServiceProvider)
-                                      .backfillAllToNotion();
-                                },
-                          icon: const Icon(Icons.sync_rounded, size: 18),
-                          label: const Text(
-                            'Re-sync All to Notion',
-                            style: TextStyle(
-                              fontFamily: 'Outfit',
-                              fontSize: 14,
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                          style: OutlinedButton.styleFrom(
-                            foregroundColor:
-                                isDark ? Colors.white70 : Colors.black87,
-                            side: BorderSide(
-                              color: isDark ? Colors.white24 : Colors.black12,
-                            ),
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(24),
-                            ),
-                          ),
-                        ),
-                      ),
-                    ],
-                        ],
-                      ),
+                      ],
                     ),
                   ),
                 ],
               ),
             ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _buildGlassTextField({
-    required TextEditingController controller,
-    required String hint,
-    required IconData icon,
-    required bool isDark,
-    bool obscureText = false,
-  }) {
-    return TextFormField(
-      controller: controller,
-      obscureText: obscureText,
-      style: TextStyle(
-        fontFamily: 'Outfit',
-        color: isDark ? Colors.white : Colors.black,
-        fontSize: 16,
-      ),
-      decoration: InputDecoration(
-        hintText: hint,
-        hintStyle: TextStyle(
-          color: isDark ? Colors.white30 : Colors.black38,
-          fontFamily: 'Outfit',
-        ),
-        prefixIcon: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16),
-          child: Icon(icon, color: isDark ? Colors.white54 : Colors.black54, size: 22),
-        ),
-        prefixIconConstraints: const BoxConstraints(minWidth: 50, minHeight: 50),
-        border: InputBorder.none,
-        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
-        filled: true,
-        fillColor: Colors.transparent,
+          ),
+        ],
       ),
     );
   }
 
   Widget _buildSyncProgress(WidgetRef ref, bool isDark) {
     final syncState = ref.watch(syncProgressProvider);
-    
+
     return AnimatedSize(
       duration: const Duration(milliseconds: 300),
       curve: Curves.easeInOut,
@@ -280,7 +259,9 @@ class _NotionConfigScreenState extends ConsumerState<NotionConfigScreen> with Si
           ? Container(
               padding: const EdgeInsets.all(16),
               decoration: BoxDecoration(
-                color: isDark ? Colors.white.withValues(alpha: 0.05) : Colors.black.withValues(alpha: 0.03),
+                color: isDark
+                    ? Colors.white.withValues(alpha: 0.05)
+                    : Colors.black.withValues(alpha: 0.03),
                 borderRadius: BorderRadius.circular(16),
                 border: Border.all(
                   color: isDark ? Colors.white12 : Colors.black12,

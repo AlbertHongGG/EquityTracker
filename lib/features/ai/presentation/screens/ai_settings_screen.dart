@@ -1,12 +1,14 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:equity_tracker/features/ai/presentation/controllers/ai_config_controller.dart';
 import 'package:equity_tracker/core/widgets/app_switch.dart';
-import 'package:equity_tracker/core/widgets/premium_config_card.dart';
-import 'package:equity_tracker/core/widgets/premium_config_header.dart';
 import 'package:equity_tracker/core/widgets/immersive_scaffold.dart';
+import 'package:equity_tracker/core/widgets/premium_config_header.dart';
 import 'package:equity_tracker/core/widgets/sheet/lens_wise_sheet_handle.dart';
+import 'package:equity_tracker/features/ai/presentation/controllers/ai_config_controller.dart';
+import 'package:equity_tracker/features/settings/widgets/common/settings_section.dart';
+import 'package:equity_tracker/features/settings/widgets/common/settings_text_field_tile.dart';
+import 'package:equity_tracker/features/settings/widgets/common/settings_tile.dart';
 
 class AiSettingsScreen extends ConsumerStatefulWidget {
   const AiSettingsScreen({super.key});
@@ -16,14 +18,14 @@ class AiSettingsScreen extends ConsumerStatefulWidget {
 }
 
 class _AiSettingsScreenState extends ConsumerState<AiSettingsScreen> {
-  late TextEditingController _modelNameController;
-  late TextEditingController _baseUrlController;
-  late TextEditingController _projectIdController;
-  late TextEditingController _regionController;
-  late TextEditingController _accessTokenController;
-  late TextEditingController _apiKeyController;
-  late TextEditingController _googleMapApiController;
-  
+  late final TextEditingController _modelNameController;
+  late final TextEditingController _baseUrlController;
+  late final TextEditingController _projectIdController;
+  late final TextEditingController _regionController;
+  late final TextEditingController _accessTokenController;
+  late final TextEditingController _apiKeyController;
+  late final TextEditingController _googleMapApiController;
+
   AIProviderType? _lastProviderType;
   Timer? _debounceTimer;
 
@@ -55,27 +57,39 @@ class _AiSettingsScreenState extends ConsumerState<AiSettingsScreen> {
   void _syncControllers(AIConfigState state) {
     if (_lastProviderType == state.providerType) return;
     _lastProviderType = state.providerType;
-    
+
     final config = state.activeConfig;
-    
+
     if (_modelNameController.text != config.modelName) {
       _modelNameController.text = config.modelName;
     }
-    
+
     if (_googleMapApiController.text != state.googleMapApiKey) {
       _googleMapApiController.text = state.googleMapApiKey;
     }
 
     if (config is GoogleAiStudioConfig) {
-      if (_apiKeyController.text != config.apiKey) _apiKeyController.text = config.apiKey;
+      if (_apiKeyController.text != config.apiKey) {
+        _apiKeyController.text = config.apiKey;
+      }
     } else if (config is GeminiFlowConfig) {
-      if (_baseUrlController.text != config.baseUrl) _baseUrlController.text = config.baseUrl;
+      if (_baseUrlController.text != config.baseUrl) {
+        _baseUrlController.text = config.baseUrl;
+      }
     } else if (config is OllamaConfig) {
-      if (_baseUrlController.text != config.baseUrl) _baseUrlController.text = config.baseUrl;
+      if (_baseUrlController.text != config.baseUrl) {
+        _baseUrlController.text = config.baseUrl;
+      }
     } else if (config is VertexAIConfig) {
-      if (_projectIdController.text != config.projectId) _projectIdController.text = config.projectId;
-      if (_regionController.text != config.region) _regionController.text = config.region;
-      if (_accessTokenController.text != config.accessToken) _accessTokenController.text = config.accessToken;
+      if (_projectIdController.text != config.projectId) {
+        _projectIdController.text = config.projectId;
+      }
+      if (_regionController.text != config.region) {
+        _regionController.text = config.region;
+      }
+      if (_accessTokenController.text != config.accessToken) {
+        _accessTokenController.text = config.accessToken;
+      }
     }
   }
 
@@ -84,7 +98,7 @@ class _AiSettingsScreenState extends ConsumerState<AiSettingsScreen> {
     _debounceTimer = Timer(const Duration(milliseconds: 300), () {
       final state = ref.read(aiConfigControllerProvider);
       final config = state.activeConfig;
-      
+
       ProviderConfig newConfig = config;
       if (config is GoogleAiStudioConfig) {
         newConfig = config.copyWith(
@@ -111,18 +125,10 @@ class _AiSettingsScreenState extends ConsumerState<AiSettingsScreen> {
       }
 
       ref.read(aiConfigControllerProvider.notifier).saveConfig(
-        activeProviderConfig: newConfig,
-        googleMapApiKey: _googleMapApiController.text,
-      );
+            activeProviderConfig: newConfig,
+            googleMapApiKey: _googleMapApiController.text,
+          );
     });
-  }
-
-  void _onAIAgentToggle(bool value) {
-    ref.read(aiConfigControllerProvider.notifier).saveConfig(isAIAgentEnabled: value);
-  }
-
-  void _onGoogleMapToggle(bool value) {
-    ref.read(aiConfigControllerProvider.notifier).saveConfig(isGoogleMapEnabled: value);
   }
 
   IconData _getProviderIcon(AIProviderType type) {
@@ -151,22 +157,6 @@ class _AiSettingsScreenState extends ConsumerState<AiSettingsScreen> {
     }
   }
 
-  Widget _buildSectionHeader(String title, bool isDark) {
-    return Padding(
-      padding: const EdgeInsets.only(left: 16, bottom: 10, top: 24),
-      child: Text(
-        title.toUpperCase(),
-        style: TextStyle(
-          fontFamily: 'Outfit',
-          fontSize: 13,
-          fontWeight: FontWeight.w600,
-          letterSpacing: 1.2,
-          color: isDark ? Colors.white54 : Colors.black54,
-        ),
-      ),
-    );
-  }
-
   void _showProviderSelectorBottomSheet(AIConfigState state, bool isDark) {
     final titleColor = isDark
         ? Colors.white.withValues(alpha: 0.54)
@@ -189,13 +179,10 @@ class _AiSettingsScreenState extends ConsumerState<AiSettingsScreen> {
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  // 1. LensWise 頂部把手 (32dp 置中)
                   LensWiseSheetHandle(isDark: isDark),
-
-                  // 2. LensWise Header 導航列 (1:1 左右對稱 + 13sp 字距 2.0 粗體置中標題)
                   Row(
                     children: [
-                      const SizedBox(width: 48), // 左側 Spacer 平衡
+                      const SizedBox(width: 48),
                       Expanded(
                         child: Text(
                           'AI ENGINE',
@@ -209,33 +196,47 @@ class _AiSettingsScreenState extends ConsumerState<AiSettingsScreen> {
                           ),
                         ),
                       ),
-                      const SizedBox(width: 48), // 右側 Spacer 平衡
+                      const SizedBox(width: 48),
                     ],
                   ),
                   const SizedBox(height: 16),
                   ...AIProviderType.values.map((type) {
                     final isSelected = state.providerType == type;
                     return ListTile(
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-                      tileColor: isSelected ? Theme.of(context).primaryColor.withValues(alpha: 0.1) : null,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(16),
+                      ),
+                      tileColor: isSelected
+                          ? Theme.of(context).primaryColor.withValues(alpha: 0.1)
+                          : null,
                       leading: Icon(
                         _getProviderIcon(type),
-                        color: isSelected ? Theme.of(context).primaryColor : (isDark ? Colors.white54 : Colors.black54),
+                        color: isSelected
+                            ? Theme.of(context).primaryColor
+                            : (isDark ? Colors.white54 : Colors.black54),
                       ),
                       title: Text(
                         _getProviderDisplayName(type),
                         style: TextStyle(
                           fontFamily: 'Outfit',
-                          fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
-                          color: isSelected ? Theme.of(context).primaryColor : (isDark ? Colors.white : Colors.black),
+                          fontWeight:
+                              isSelected ? FontWeight.bold : FontWeight.w500,
+                          color: isSelected
+                              ? Theme.of(context).primaryColor
+                              : (isDark ? Colors.white : Colors.black),
                         ),
                       ),
-                      trailing: isSelected 
-                        ? Icon(Icons.check_circle_rounded, color: Theme.of(context).primaryColor)
-                        : null,
+                      trailing: isSelected
+                          ? Icon(
+                              Icons.check_circle_rounded,
+                              color: Theme.of(context).primaryColor,
+                            )
+                          : null,
                       onTap: () {
                         _lastProviderType = null;
-                        ref.read(aiConfigControllerProvider.notifier).saveConfig(providerType: type);
+                        ref
+                            .read(aiConfigControllerProvider.notifier)
+                            .saveConfig(providerType: type);
                         Navigator.pop(context);
                       },
                     );
@@ -246,7 +247,7 @@ class _AiSettingsScreenState extends ConsumerState<AiSettingsScreen> {
             ),
           ),
         );
-      }
+      },
     );
   }
 
@@ -275,13 +276,10 @@ class _AiSettingsScreenState extends ConsumerState<AiSettingsScreen> {
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  // 1. LensWise 頂部把手 (32dp 置中)
                   LensWiseSheetHandle(isDark: isDark),
-
-                  // 2. LensWise Header 導航列 (1:1 左右對稱 + 13sp 字距 2.0 粗體置中標題)
                   Row(
                     children: [
-                      const SizedBox(width: 48), // 左側 Spacer 平衡
+                      const SizedBox(width: 48),
                       Expanded(
                         child: Text(
                           'THINKING LEVEL',
@@ -295,26 +293,35 @@ class _AiSettingsScreenState extends ConsumerState<AiSettingsScreen> {
                           ),
                         ),
                       ),
-                      const SizedBox(width: 48), // 右側 Spacer 平衡
+                      const SizedBox(width: 48),
                     ],
                   ),
                   const SizedBox(height: 16),
                   ...GeminiThinkingLevel.values.map((level) {
                     final isSelected = currentLevel == level;
                     return ListTile(
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-                      tileColor: isSelected ? Theme.of(context).primaryColor.withValues(alpha: 0.1) : null,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(16),
+                      ),
+                      tileColor: isSelected
+                          ? Theme.of(context).primaryColor.withValues(alpha: 0.1)
+                          : null,
                       leading: Icon(
                         Icons.tune_rounded,
-                        color: isSelected ? Theme.of(context).primaryColor : (isDark ? Colors.white54 : Colors.black54),
+                        color: isSelected
+                            ? Theme.of(context).primaryColor
+                            : (isDark ? Colors.white54 : Colors.black54),
                       ),
                       title: Text(
                         level.label,
                         style: TextStyle(
                           fontFamily: 'Outfit',
                           fontSize: 16,
-                          fontWeight: isSelected ? FontWeight.bold : FontWeight.w600,
-                          color: isSelected ? Theme.of(context).primaryColor : (isDark ? Colors.white : Colors.black),
+                          fontWeight:
+                              isSelected ? FontWeight.bold : FontWeight.w600,
+                          color: isSelected
+                              ? Theme.of(context).primaryColor
+                              : (isDark ? Colors.white : Colors.black),
                         ),
                       ),
                       subtitle: Text(
@@ -325,14 +332,18 @@ class _AiSettingsScreenState extends ConsumerState<AiSettingsScreen> {
                           color: isDark ? Colors.white54 : Colors.black54,
                         ),
                       ),
-                      trailing: isSelected 
-                        ? Icon(Icons.check_circle_rounded, color: Theme.of(context).primaryColor)
-                        : null,
+                      trailing: isSelected
+                          ? Icon(
+                              Icons.check_circle_rounded,
+                              color: Theme.of(context).primaryColor,
+                            )
+                          : null,
                       onTap: () {
-                        final updated = studioConfig.copyWith(thinkingLevel: level);
-                        ref.read(aiConfigControllerProvider.notifier).saveConfig(
-                          activeProviderConfig: updated,
-                        );
+                        final updated =
+                            studioConfig.copyWith(thinkingLevel: level);
+                        ref
+                            .read(aiConfigControllerProvider.notifier)
+                            .saveConfig(activeProviderConfig: updated);
                         Navigator.pop(context);
                       },
                     );
@@ -343,258 +354,159 @@ class _AiSettingsScreenState extends ConsumerState<AiSettingsScreen> {
             ),
           ),
         );
-      }
+      },
     );
   }
 
-  Widget _buildSmartSelectorCard(AIConfigState state, bool isDark) {
-    final type = state.providerType;
+  List<Widget> _buildEngineChildren(
+    AIConfigState state,
+    ThemeData theme,
+    bool isDark,
+  ) {
     final isEnabled = state.isAIAgentEnabled;
-    return GestureDetector(
-      onTap: isEnabled ? () => _showProviderSelectorBottomSheet(state, isDark) : null,
-      child: Container(
-        padding: const EdgeInsets.symmetric(vertical: 16),
-        color: Colors.transparent,
-        child: Opacity(
-          opacity: isEnabled ? 1.0 : 0.4,
-          child: Row(
+    final primaryColor = theme.colorScheme.primary;
+    final children = <Widget>[
+      SettingsTile(
+        icon: Icons.smart_toy_rounded,
+        iconColor: primaryColor,
+        title: 'AI Agent',
+        subtitle: 'Smart categorization & insights',
+        trailing: AppSwitch(
+          value: isEnabled,
+          onChanged: (val) {
+            ref
+                .read(aiConfigControllerProvider.notifier)
+                .saveConfig(isAIAgentEnabled: val);
+          },
+        ),
+      ),
+      Opacity(
+        opacity: isEnabled ? 1.0 : 0.4,
+        child: SettingsTile(
+          icon: _getProviderIcon(state.providerType),
+          iconColor: primaryColor,
+          title: 'Provider',
+          trailing: Row(
+            mainAxisSize: MainAxisSize.min,
             children: [
-              Container(
-                constraints: const BoxConstraints(minWidth: 50),
-                padding: const EdgeInsets.symmetric(horizontal: 16),
-                child: Icon(
-                  _getProviderIcon(type),
-                  color: Theme.of(context).primaryColor,
-                  size: 22,
+              Text(
+                _getProviderDisplayName(state.providerType),
+                style: TextStyle(
+                  fontFamily: 'Outfit',
+                  fontWeight: FontWeight.w600,
+                  color: primaryColor,
+                  fontSize: 13,
                 ),
               ),
-              Expanded(
-                child: Text(
-                  _getProviderDisplayName(type),
-                  style: TextStyle(
-                    fontFamily: 'Outfit',
-                    fontSize: 16,
-                    fontWeight: FontWeight.w600,
-                    color: isDark ? Colors.white : Colors.black87,
-                    letterSpacing: 0.5,
-                  ),
-                ),
-              ),
-              Padding(
-                padding: const EdgeInsets.only(right: 16),
-                child: Icon(
-                  Icons.keyboard_arrow_down_rounded,
-                  color: isDark ? Colors.white38 : Colors.black38,
-                ),
+              const SizedBox(width: 4),
+              const Icon(
+                Icons.keyboard_arrow_down_rounded,
+                color: Colors.grey,
+                size: 20,
               ),
             ],
           ),
+          onTap: isEnabled
+              ? () => _showProviderSelectorBottomSheet(state, isDark)
+              : null,
         ),
       ),
-    );
-  }
-
-  Widget _buildSettingsTile(String hint, IconData icon, TextEditingController controller, bool isDark, {bool obscureText = false, bool isEnabled = true}) {
-    return Opacity(
-      opacity: isEnabled ? 1.0 : 0.4,
-      child: TextFormField(
-        controller: controller,
+      SettingsTextFieldTile(
+        icon: Icons.memory_rounded,
+        iconColor: primaryColor,
+        hint: 'Model Name',
+        controller: _modelNameController,
         onChanged: (_) => _onFieldChanged(),
-        obscureText: obscureText,
-        enabled: isEnabled,
-        style: TextStyle(
-          fontFamily: 'Outfit',
-          fontSize: 16,
-          color: isDark ? Colors.white : Colors.black87,
-        ),
-        decoration: InputDecoration(
-          hintText: hint,
-          hintStyle: TextStyle(
-            fontFamily: 'Outfit',
-            color: isDark ? Colors.white30 : Colors.black38,
-          ),
-          prefixIcon: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16),
-            child: Icon(
-              icon,
-              color: Theme.of(context).primaryColor,
-              size: 22,
-            ),
-          ),
-          prefixIconConstraints: const BoxConstraints(minWidth: 50, minHeight: 50),
-          filled: true,
-          fillColor: Colors.transparent,
-          contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
-          border: InputBorder.none,
-          enabledBorder: InputBorder.none,
-          focusedBorder: InputBorder.none,
-        ),
+        isEnabled: isEnabled,
       ),
-    );
-  }
+    ];
 
-  Widget _buildThinkingLevelTile(AIConfigState state, bool isDark, {bool isEnabled = true}) {
-    final studioConfig = state.activeConfig as GoogleAiStudioConfig;
-    final currentLevel = studioConfig.thinkingLevel;
-
-    return GestureDetector(
-      onTap: isEnabled ? () => _showThinkingLevelBottomSheet(state, isDark) : null,
-      child: Container(
-        padding: const EdgeInsets.symmetric(vertical: 16),
-        color: Colors.transparent,
-        child: Opacity(
+    final activeConfig = state.activeConfig;
+    if (activeConfig is GoogleAiStudioConfig) {
+      children.addAll([
+        SettingsTextFieldTile(
+          icon: Icons.key_rounded,
+          iconColor: primaryColor,
+          hint: 'API Key',
+          controller: _apiKeyController,
+          onChanged: (_) => _onFieldChanged(),
+          obscureText: true,
+          isEnabled: isEnabled,
+        ),
+        Opacity(
           opacity: isEnabled ? 1.0 : 0.4,
-          child: Row(
-            children: [
-              Container(
-                constraints: const BoxConstraints(minWidth: 50),
-                padding: const EdgeInsets.symmetric(horizontal: 16),
-                child: Icon(
-                  Icons.tune_rounded,
-                  color: Theme.of(context).primaryColor,
-                  size: 22,
-                ),
-              ),
-              Expanded(
-                child: Text(
-                  currentLevel.label,
-                  style: TextStyle(
-                    fontFamily: 'Outfit',
-                    fontSize: 16,
-                    fontWeight: FontWeight.w600,
-                    color: isDark ? Colors.white : Colors.black87,
-                    letterSpacing: 0.5,
-                  ),
-                ),
-              ),
-              Padding(
-                padding: const EdgeInsets.only(right: 16),
-                child: Icon(
-                  Icons.keyboard_arrow_down_rounded,
-                  color: isDark ? Colors.white38 : Colors.black38,
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildDivider(bool isDark) {
-    return Padding(
-      padding: const EdgeInsets.only(left: 60),
-      child: Divider(
-        height: 1,
-        thickness: 0.5,
-        color: isDark ? Colors.white12 : Colors.black.withValues(alpha: 0.05),
-      ),
-    );
-  }
-
-  List<Widget> _buildParameterFields(AIConfigState state, bool isDark) {
-    final List<Widget> fields = [];
-    final isEnabled = state.isAIAgentEnabled;
-    
-    fields.add(_buildDivider(isDark));
-    fields.add(_buildSettingsTile('Model Name', Icons.smart_toy_rounded, _modelNameController, isDark, isEnabled: isEnabled));
-    
-    if (state.activeConfig is GoogleAiStudioConfig) {
-      fields.add(_buildDivider(isDark));
-      fields.add(_buildSettingsTile('API Key', Icons.key_rounded, _apiKeyController, isDark, obscureText: true, isEnabled: isEnabled));
-      fields.add(_buildDivider(isDark));
-      fields.add(_buildThinkingLevelTile(state, isDark, isEnabled: isEnabled));
-    } else if (state.activeConfig is VertexAIConfig) {
-      fields.add(_buildDivider(isDark));
-      fields.add(_buildSettingsTile('Project ID', Icons.business_rounded, _projectIdController, isDark, isEnabled: isEnabled));
-      fields.add(_buildDivider(isDark));
-      fields.add(_buildSettingsTile('Region', Icons.public_rounded, _regionController, isDark, isEnabled: isEnabled));
-      fields.add(_buildDivider(isDark));
-      fields.add(_buildSettingsTile('Access Token', Icons.key_rounded, _accessTokenController, isDark, obscureText: true, isEnabled: isEnabled));
-    } else {
-      fields.add(_buildDivider(isDark));
-      fields.add(_buildSettingsTile('Base URL', Icons.dns_rounded, _baseUrlController, isDark, isEnabled: isEnabled));
-    }
-    
-    return fields;
-  }
-
-  Widget _buildAnimatedParametersGroup(AIConfigState state, bool isDark) {
-    return AnimatedSize(
-      duration: const Duration(milliseconds: 400),
-      curve: Curves.easeOutQuart,
-      alignment: Alignment.topCenter,
-      child: AnimatedSwitcher(
-        duration: const Duration(milliseconds: 300),
-        transitionBuilder: (Widget child, Animation<double> animation) {
-          return FadeTransition(
-            opacity: animation,
-            child: SlideTransition(
-              position: Tween<Offset>(
-                begin: const Offset(0.0, 0.05),
-                end: Offset.zero,
-              ).animate(animation),
-              child: child,
-            ),
-          );
-        },
-        child: Column(
-          key: ValueKey(state.providerType),
-          children: _buildParameterFields(state, isDark),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildGlobalSettingsGroup(AIConfigState state, bool isDark) {
-    final isEnabled = state.isAIAgentEnabled;
-    return PremiumConfigCard(
-      child: Column(
-        children: [
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          child: SettingsTile(
+            icon: Icons.tune_rounded,
+            iconColor: primaryColor,
+            title: 'Thinking Level',
+            trailing: Row(
+              mainAxisSize: MainAxisSize.min,
               children: [
                 Text(
-                  'Google Map Place API',
+                  activeConfig.thinkingLevel.label,
                   style: TextStyle(
                     fontFamily: 'Outfit',
-                    fontSize: 16,
                     fontWeight: FontWeight.w600,
-                    color: isDark ? Colors.white : Colors.black87,
+                    color: primaryColor,
+                    fontSize: 14,
                   ),
                 ),
-                AppSwitch(
-                  value: state.isGoogleMapEnabled,
-                  onChanged: isEnabled ? _onGoogleMapToggle : null,
+                const SizedBox(width: 4),
+                const Icon(
+                  Icons.keyboard_arrow_down_rounded,
+                  color: Colors.grey,
+                  size: 20,
                 ),
               ],
             ),
+            onTap: isEnabled
+                ? () => _showThinkingLevelBottomSheet(state, isDark)
+                : null,
           ),
-          AnimatedCrossFade(
-            firstChild: const SizedBox(width: double.infinity),
-            secondChild: Column(
-              children: [
-                _buildDivider(isDark),
-                _buildSettingsTile(
-                  'Google Map API Key',
-                  Icons.map_rounded,
-                  _googleMapApiController,
-                  isDark,
-                  obscureText: true,
-                  isEnabled: isEnabled,
-                ),
-              ],
-            ),
-            crossFadeState: (state.isGoogleMapEnabled && isEnabled)
-                ? CrossFadeState.showSecond
-                : CrossFadeState.showFirst,
-            duration: const Duration(milliseconds: 300),
-          ),
-        ],
-      ),
-    );
+        ),
+      ]);
+    } else if (activeConfig is VertexAIConfig) {
+      children.addAll([
+        SettingsTextFieldTile(
+          icon: Icons.business_rounded,
+          iconColor: primaryColor,
+          hint: 'Project ID',
+          controller: _projectIdController,
+          onChanged: (_) => _onFieldChanged(),
+          isEnabled: isEnabled,
+        ),
+        SettingsTextFieldTile(
+          icon: Icons.public_rounded,
+          iconColor: primaryColor,
+          hint: 'Region',
+          controller: _regionController,
+          onChanged: (_) => _onFieldChanged(),
+          isEnabled: isEnabled,
+        ),
+        SettingsTextFieldTile(
+          icon: Icons.key_rounded,
+          iconColor: primaryColor,
+          hint: 'Access Token',
+          controller: _accessTokenController,
+          onChanged: (_) => _onFieldChanged(),
+          obscureText: true,
+          isEnabled: isEnabled,
+        ),
+      ]);
+    } else {
+      children.add(
+        SettingsTextFieldTile(
+          icon: Icons.dns_rounded,
+          iconColor: primaryColor,
+          hint: 'Base URL',
+          controller: _baseUrlController,
+          onChanged: (_) => _onFieldChanged(),
+          isEnabled: isEnabled,
+        ),
+      );
+    }
+
+    return children;
   }
 
   @override
@@ -602,64 +514,55 @@ class _AiSettingsScreenState extends ConsumerState<AiSettingsScreen> {
     final state = ref.watch(aiConfigControllerProvider);
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
+    final primaryColor = theme.colorScheme.primary;
+    final isAgentEnabled = state.isAIAgentEnabled;
 
     _syncControllers(state);
 
     return ImmersiveScaffold(
-      body: CustomScrollView(
-        slivers: [
-          SliverToBoxAdapter(
-            child: Column(
-              children: [
-                PremiumConfigHeader(
-                  title: 'AI Engine\nConfiguration',
-                  subtitle: 'SMART CATEGORIZATION & INSIGHTS',
-                ),
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 8),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      _buildGlobalSettingsGroup(state, isDark),
-                      const SizedBox(height: 24),
-                      
-                      _buildSectionHeader('AI Engine', isDark),
-                      PremiumConfigCard(
-                        child: Column(
-                          children: [
-                            Padding(
-                              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-                              child: Row(
-                                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                                children: [
-                                  Text(
-                                    'AI Agent',
-                                    style: TextStyle(
-                                      fontFamily: 'Outfit',
-                                      fontSize: 16,
-                                      fontWeight: FontWeight.w600,
-                                      color: isDark ? Colors.white : Colors.black87,
-                                    ),
-                                  ),
-                                  AppSwitch(
-                                    value: state.isAIAgentEnabled,
-                                    onChanged: _onAIAgentToggle,
-                                  ),
-                                ],
-                              ),
-                            ),
-                            _buildDivider(isDark),
-                            _buildSmartSelectorCard(state, isDark),
-                            _buildAnimatedParametersGroup(state, isDark),
-                          ],
-                        ),
-                      ),
-                      const SizedBox(height: 32),
-                    ],
+      body: ListView(
+        padding: const EdgeInsets.only(bottom: 32),
+        children: [
+          const PremiumConfigHeader(
+            title: 'AI Engine\nConfiguration',
+            subtitle: 'SMART CATEGORIZATION & INSIGHTS',
+          ),
+          SettingsSection(
+            title: 'GOOGLE MAPS',
+            children: [
+              Opacity(
+                opacity: isAgentEnabled ? 1.0 : 0.4,
+                child: SettingsTile(
+                  icon: Icons.place_rounded,
+                  iconColor: primaryColor,
+                  title: 'Google Map Place API',
+                  subtitle: 'Enrich merchant names & locations',
+                  trailing: AppSwitch(
+                    value: state.isGoogleMapEnabled,
+                    onChanged: isAgentEnabled
+                        ? (val) {
+                            ref
+                                .read(aiConfigControllerProvider.notifier)
+                                .saveConfig(isGoogleMapEnabled: val);
+                          }
+                        : null,
                   ),
                 ),
-              ],
-            ),
+              ),
+              if (state.isGoogleMapEnabled && isAgentEnabled)
+                SettingsTextFieldTile(
+                  icon: Icons.map_rounded,
+                  iconColor: primaryColor,
+                  hint: 'Google Map API Key',
+                  controller: _googleMapApiController,
+                  onChanged: (_) => _onFieldChanged(),
+                  obscureText: true,
+                ),
+            ],
+          ),
+          SettingsSection(
+            title: 'AI ENGINE',
+            children: _buildEngineChildren(state, theme, isDark),
           ),
         ],
       ),

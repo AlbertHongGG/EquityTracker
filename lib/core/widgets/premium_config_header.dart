@@ -4,13 +4,11 @@ import 'package:equity_tracker/features/ai/presentation/widgets/thinking_orb.dar
 class PremiumConfigHeader extends StatelessWidget {
   final String title;
   final String subtitle;
-  final Widget? trailing;
 
   const PremiumConfigHeader({
     super.key,
     required this.title,
     required this.subtitle,
-    this.trailing,
   });
 
   @override
@@ -74,10 +72,6 @@ class PremiumConfigHeader extends StatelessWidget {
                         ],
                       ),
                     ),
-                    if (trailing != null) ...[
-                      const SizedBox(width: 16),
-                      trailing!,
-                    ],
                   ],
                 ),
               ],

@@ -1,13 +1,13 @@
 import 'package:flutter/material.dart';
 
 class SettingsSection extends StatelessWidget {
-  final String? title;
+  final String title;
   final Widget? trailing;
   final List<Widget> children;
 
   const SettingsSection({
     super.key,
-    this.title,
+    required this.title,
     this.trailing,
     required this.children,
   });
@@ -19,26 +19,25 @@ class SettingsSection extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        if (title != null)
-          Padding(
-            padding: const EdgeInsets.only(left: 16, right: 16, bottom: 8, top: 24),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Text(
-                  title!,
-                  style: TextStyle(
-                    fontFamily: 'Outfit',
-                    fontSize: 14,
-                    fontWeight: FontWeight.w600,
-                    color: isDark ? Colors.white54 : Colors.grey.shade600,
-                    letterSpacing: 1.2,
-                  ),
+        Padding(
+          padding: const EdgeInsets.only(left: 16, right: 16, bottom: 8, top: 24),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Text(
+                title.toUpperCase(),
+                style: TextStyle(
+                  fontFamily: 'Outfit',
+                  fontSize: 14,
+                  fontWeight: FontWeight.w600,
+                  color: isDark ? Colors.white54 : Colors.grey.shade600,
+                  letterSpacing: 1.2,
                 ),
-                ?trailing,
-              ],
-            ),
+              ),
+              ?trailing,
+            ],
           ),
+        ),
         Container(
           margin: const EdgeInsets.symmetric(horizontal: 16),
           decoration: BoxDecoration(
