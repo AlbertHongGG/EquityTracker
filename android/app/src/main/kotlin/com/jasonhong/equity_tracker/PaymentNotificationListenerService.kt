@@ -4,8 +4,9 @@ import android.app.Notification
 import android.service.notification.NotificationListenerService
 import android.service.notification.StatusBarNotification
 import android.util.Log
-import com.jasonhong.equity_tracker.autobookkeeping.AutoBookkeepingPipeline
-import com.jasonhong.equity_tracker.autobookkeeping.RawNotificationEvent
+import com.jasonhong.equity_tracker.paymentcapture.PaymentCaptureFactory
+import com.jasonhong.equity_tracker.paymentcapture.PaymentCapturePipeline
+import com.jasonhong.equity_tracker.paymentcapture.RawNotificationEvent
 
 class PaymentNotificationListenerService : NotificationListenerService() {
 
@@ -17,11 +18,11 @@ class PaymentNotificationListenerService : NotificationListenerService() {
             private set
     }
 
-    private lateinit var pipeline: AutoBookkeepingPipeline
+    private lateinit var pipeline: PaymentCapturePipeline
 
     override fun onCreate() {
         super.onCreate()
-        pipeline = AutoBookkeepingPipeline.getInstance(applicationContext)
+        pipeline = PaymentCaptureFactory.getPipeline(applicationContext)
         Log.i(TAG, "PaymentNotificationListenerService created")
     }
 

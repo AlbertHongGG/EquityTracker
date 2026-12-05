@@ -7,7 +7,7 @@ final nativeBackupServiceProvider = Provider<NativeBackupService>((ref) {
     ref.read(categoryRepositoryProvider),
     ref.read(transactionRepositoryProvider),
     ref.read(syncStateRepositoryProvider),
-    ref.read(autoBookkeepingRepositoryProvider),
+    ref.read(paymentCaptureRepositoryProvider),
     ref.read(settingsRepositoryProvider),
   );
 });

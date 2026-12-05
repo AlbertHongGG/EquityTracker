@@ -9,8 +9,8 @@ import android.os.Build
 import androidx.core.app.NotificationCompat
 import com.jasonhong.equity_tracker.MainActivity
 import com.jasonhong.equity_tracker.R
-import com.jasonhong.equity_tracker.autobookkeeping.AutoBookkeepingNotifier
 import com.jasonhong.equity_tracker.currency.CurrencySpec
+import com.jasonhong.equity_tracker.paymentcapture.CaptureNotifier
 import java.util.concurrent.atomic.AtomicInteger
 
 class ReceiptImportNotifier {
@@ -76,7 +76,7 @@ class ReceiptImportNotifier {
         val intent = Intent(context, MainActivity::class.java).apply {
             flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
             if (firstTxId != null) {
-                putExtra(AutoBookkeepingNotifier.EXTRA_EDIT_TX_ID, firstTxId)
+                putExtra(CaptureNotifier.EXTRA_EDIT_TX_ID, firstTxId)
             }
         }
 

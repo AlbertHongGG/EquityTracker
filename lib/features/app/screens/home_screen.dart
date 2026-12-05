@@ -14,7 +14,7 @@ import 'package:equity_tracker/features/transaction/providers/transaction_notifi
 import 'package:equity_tracker/features/updater/presentation/widgets/github_updater_bottom_sheet.dart';
 
 import 'package:equity_tracker/core/notifications/providers/notification_providers.dart';
-import 'package:equity_tracker/features/auto_bookkeeping/presentation/providers/auto_bookkeeping_notifier.dart';
+import 'package:equity_tracker/features/payment_capture/presentation/providers/payment_capture_providers.dart';
 import 'package:equity_tracker/features/notion_sync/controllers/notion_config_controller.dart';
 import 'package:equity_tracker/features/notion_sync/services/notion_sync_service.dart';
 
@@ -44,8 +44,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
       ref.read(systemNotificationServiceProvider);
       ref.read(recurringTransactionListProvider.notifier).checkAndProcess();
 
-      // 初始化自動記帳監聽服務 (設定監聽 Native Channel)
-      await ref.read(notificationAutoBookkeepingServiceProvider).init();
+      // 初始化 Payment Capture 監聽服務 (設定監聽 Native Channel)
+      await ref.read(paymentCaptureCoordinatorProvider).initialize();
 
       _checkUpdate();
     });
@@ -73,7 +73,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
       ref.read(recurringTransactionListProvider.notifier).checkAndProcess();
       // App 回到前景時，自動刷新帳務列表（以反映背景原生管線寫入的新交易）
       ref.invalidate(transactionListProvider);
-      ref.read(autoBookkeepingNotifierProvider.notifier).checkPermission();
+      ref.read(paymentCaptureNotifierProvider.notifier).checkPermission();
 
       // 若啟用 Notion 同步，排程序列化檢查並推播背景寫入之帳務
       if (ref.read(notionConfigControllerProvider).isEnabled) {

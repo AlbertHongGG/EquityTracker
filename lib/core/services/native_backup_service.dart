@@ -3,7 +3,7 @@ import 'dart:io';
 import 'package:path_provider/path_provider.dart';
 
 import 'package:equity_tracker/core/currency/currency_registry.dart';
-import 'package:equity_tracker/features/auto_bookkeeping/data/auto_bookkeeping_repository.dart';
+import 'package:equity_tracker/features/payment_capture/data/payment_capture_repository.dart';
 import 'package:equity_tracker/features/category/data/category_model.dart';
 import 'package:equity_tracker/features/category/data/category_repository.dart';
 import 'package:equity_tracker/features/notion_sync/domain/sync_state_repository.dart';
@@ -34,14 +34,14 @@ class NativeBackupService {
   final CategoryRepository _categoryRepo;
   final TransactionRepository _transactionRepo;
   final ISyncStateRepository _syncStateRepo;
-  final AutoBookkeepingRepository? _autoBookkeepingRepo;
+  final PaymentCaptureRepository? _paymentCaptureRepo;
   final SettingsRepository? _settingsRepo;
 
   NativeBackupService(
     this._categoryRepo,
     this._transactionRepo,
     this._syncStateRepo, [
-    this._autoBookkeepingRepo,
+    this._paymentCaptureRepo,
     this._settingsRepo,
   ]);
 
@@ -51,7 +51,7 @@ class NativeBackupService {
     final recurring = await _transactionRepo.getAllRecurringTransactions();
 
     final notionConfig = await _syncStateRepo.exportState();
-    final autoBookkeepingConfig = await _autoBookkeepingRepo?.exportState();
+    final paymentCaptureConfig = await _paymentCaptureRepo?.exportState();
     final primaryCurrency = await _settingsRepo?.getPrimaryCurrencyCode() ??
         CurrencyRegistry.defaultPrimaryCode;
     final enabledCurrencies = await _settingsRepo?.getEnabledCurrencyCodes() ??
@@ -68,8 +68,8 @@ class NativeBackupService {
       'transactions': transactions.map((t) => t.toMap()).toList(),
       'recurring_transactions': recurring.map((r) => r.toMap()).toList(),
       'notion_config': notionConfig,
-      if (autoBookkeepingConfig != null)
-        'auto_bookkeeping_config': autoBookkeepingConfig,
+      if (paymentCaptureConfig != null)
+        'payment_capture_config': paymentCaptureConfig,
     };
 
     const encoder = JsonEncoder.withIndent('  ');
@@ -193,10 +193,10 @@ class NativeBackupService {
       await _syncStateRepo.importState({'token': null, 'database_id': null});
     }
 
-    if (json.containsKey('auto_bookkeeping_config') &&
-        json['auto_bookkeeping_config'] is Map<String, dynamic>) {
-      await _autoBookkeepingRepo?.importState(
-        json['auto_bookkeeping_config'] as Map<String, dynamic>,
+    if (json.containsKey('payment_capture_config') &&
+        json['payment_capture_config'] is Map<String, dynamic>) {
+      await _paymentCaptureRepo?.importState(
+        json['payment_capture_config'] as Map<String, dynamic>,
       );
     }
 

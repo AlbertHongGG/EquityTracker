@@ -3,7 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:equity_tracker/features/settings/widgets/common/settings_section.dart';
 import 'package:equity_tracker/features/settings/widgets/common/settings_tile.dart';
 import 'package:equity_tracker/features/notion_sync/screens/notion_config_screen.dart';
-import 'package:equity_tracker/features/auto_bookkeeping/presentation/screens/auto_bookkeeping_settings_screen.dart';
+import 'package:equity_tracker/features/payment_capture/presentation/screens/payment_capture_settings_screen.dart';
 
 class IntegrationsSection extends ConsumerWidget {
   const IntegrationsSection({super.key});
@@ -15,10 +15,12 @@ class IntegrationsSection extends ConsumerWidget {
     );
   }
 
-  void _showAutoBookkeepingConfig(BuildContext context) {
+  void _showPaymentCaptureConfig(BuildContext context) {
     Navigator.push(
       context,
-      MaterialPageRoute(builder: (ctx) => const AutoBookkeepingSettingsScreen()),
+      MaterialPageRoute(
+        builder: (ctx) => const PaymentCaptureSettingsScreen(),
+      ),
     );
   }
 
@@ -29,9 +31,9 @@ class IntegrationsSection extends ConsumerWidget {
       children: [
         SettingsTile(
           icon: Icons.notifications_active_rounded,
-          title: 'Auto Bookkeeping',
-          subtitle: '刷卡與行動支付通知自動記帳',
-          onTap: () => _showAutoBookkeepingConfig(context),
+          title: 'Payment Capture',
+          subtitle: 'Auto-log card & wallet alerts',
+          onTap: () => _showPaymentCaptureConfig(context),
         ),
         SettingsTile(
           icon: Icons.sync_rounded,

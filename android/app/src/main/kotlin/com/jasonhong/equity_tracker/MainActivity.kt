@@ -5,16 +5,16 @@ import android.content.Intent
 import android.os.Bundle
 import android.provider.Settings
 import androidx.core.app.NotificationManagerCompat
-import com.jasonhong.equity_tracker.autobookkeeping.AutoBookkeepingNotifier
-import com.jasonhong.equity_tracker.autobookkeeping.AutoBookkeepingPipeline
-import com.jasonhong.equity_tracker.autobookkeeping.RawNotificationEvent
+import com.jasonhong.equity_tracker.paymentcapture.CaptureNotifier
+import com.jasonhong.equity_tracker.paymentcapture.PaymentCaptureFactory
+import com.jasonhong.equity_tracker.paymentcapture.RawNotificationEvent
 import com.jasonhong.equity_tracker.receiptimport.ReceiptImportPipeline
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
 
 class MainActivity : FlutterActivity() {
-    private val CHANNEL = "com.jasonhong.equitytracker/notification_listener"
+    private val CHANNEL = "com.jasonhong.equitytracker/payment_capture"
     private var methodChannel: MethodChannel? = null
     private var pendingEditTxId: Long? = null
 
@@ -31,9 +31,9 @@ class MainActivity : FlutterActivity() {
 
     private fun handleIntent(intent: Intent?) {
         if (intent == null) return
-        val txId = intent.getLongExtra(AutoBookkeepingNotifier.EXTRA_EDIT_TX_ID, -1L)
+        val txId = intent.getLongExtra(CaptureNotifier.EXTRA_EDIT_TX_ID, -1L)
         if (txId != -1L) {
-            intent.removeExtra(AutoBookkeepingNotifier.EXTRA_EDIT_TX_ID)
+            intent.removeExtra(CaptureNotifier.EXTRA_EDIT_TX_ID)
             val channel = methodChannel
             if (channel != null) {
                 // 熱啟動：Channel 已就緒，直接通知 Flutter
@@ -95,8 +95,7 @@ class MainActivity : FlutterActivity() {
                             timestamp = timestamp
                         )
 
-                        // 統一透過單例管線處理
-                        val processed = AutoBookkeepingPipeline.getInstance(applicationContext).processEvent(event)
+                        val processed = PaymentCaptureFactory.getPipeline(applicationContext).processEvent(event)
                         result.success(processed)
                     } else {
                         result.error("INVALID_ARGS", "Missing notification arguments", null)
@@ -108,8 +107,8 @@ class MainActivity : FlutterActivity() {
             }
         }
 
-        // 註冊刷卡交易寫入成功回呼，向 Flutter 推播通知
-        AutoBookkeepingPipeline.getInstance(applicationContext).setTransactionListener { txId ->
+        // 註冊支付推播交易寫入成功回呼，向 Flutter 推播通知
+        PaymentCaptureFactory.getPipeline(applicationContext).setTransactionListener { txId ->
             runOnUiThread {
                 methodChannel?.invokeMethod("onTransactionAdded", mapOf("id" to txId))
             }
@@ -124,7 +123,7 @@ class MainActivity : FlutterActivity() {
     }
 
     override fun onDestroy() {
-        AutoBookkeepingPipeline.getInstance(applicationContext).setTransactionListener(null)
+        PaymentCaptureFactory.getPipeline(applicationContext).setTransactionListener(null)
         ReceiptImportPipeline.getInstance(applicationContext).setTransactionListener(null)
         methodChannel?.setMethodCallHandler(null)
         methodChannel = null
