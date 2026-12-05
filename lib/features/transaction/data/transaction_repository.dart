@@ -104,6 +104,8 @@ class TransactionRepository {
     int? maxAmountMinor,
     String? keyword,
     TransactionType? type,
+    bool excludeExchange = false,
+    int? limit,
   }) async {
     final db = await _dbHelper.database;
     final whereClauses = <String>['syncStatus != ?'];
@@ -137,12 +139,15 @@ class TransactionRepository {
     }
     if (keyword != null && keyword.trim().isNotEmpty) {
       final pattern = '%${keyword.trim()}%';
-      whereClauses.add('(title LIKE ? OR note LIKE ?)');
-      whereArgs.addAll([pattern, pattern]);
+      whereClauses.add('(title LIKE ? OR note LIKE ? OR merchantName LIKE ?)');
+      whereArgs.addAll([pattern, pattern, pattern]);
     }
     if (type != null) {
       whereClauses.add('type = ?');
       whereArgs.add(type.name);
+    } else if (excludeExchange) {
+      whereClauses.add('type != ?');
+      whereArgs.add(TransactionType.exchange.name);
     }
 
     final maps = await db.query(
@@ -150,6 +155,7 @@ class TransactionRepository {
       where: whereClauses.join(' AND '),
       whereArgs: whereArgs,
       orderBy: 'date DESC, id DESC',
+      limit: limit,
     );
     return maps.map(TransactionModel.fromMap).toList();
   }

@@ -11,6 +11,9 @@ enum AIIntent {
   /// 刪除特定範圍區塊的記帳項目
   deleteTransactions('delete_transactions'),
 
+  /// 查詢與分析帳本消費紀錄、頻率與首末次時間
+  queryLedger('query_ledger'),
+
   /// 目前尚未支援的意圖或通用閒聊
   unsupported('unsupported');
 

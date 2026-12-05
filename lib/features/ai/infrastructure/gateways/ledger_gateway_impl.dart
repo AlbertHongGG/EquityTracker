@@ -6,6 +6,7 @@ import 'package:equity_tracker/features/ai/domain/entities/ai_merchant_info.dart
 import 'package:equity_tracker/features/ai/domain/entities/ai_transaction_draft.dart';
 import 'package:equity_tracker/features/ai/domain/entities/ai_transaction_summary.dart';
 import 'package:equity_tracker/features/ai/domain/entities/ai_transaction_view_item.dart';
+import 'package:equity_tracker/features/ai/domain/entities/ledger_query_plan.dart';
 import 'package:equity_tracker/features/ai/domain/entities/transaction_query_criteria.dart';
 import 'package:equity_tracker/features/ai/domain/ports/i_ledger_gateway.dart';
 import 'package:equity_tracker/features/category/data/category_repository.dart';
@@ -112,6 +113,34 @@ class LedgerGatewayImpl implements ILedgerGateway {
       maxAmountMinor: criteria.maxAmount,
       keyword: criteria.keyword,
       type: type,
+    );
+
+    return txs.where((t) => t.id != null).map(_toSummary).toList();
+  }
+
+  @override
+  Future<List<AITransactionSummary>> queryTransactionsForAnalysis(
+    LedgerQueryPlan plan, {
+    int limit = 2000,
+  }) async {
+    if (!plan.hasSubstantiveFilter) {
+      return const [];
+    }
+
+    final TransactionType? type = plan.isExpense == null
+        ? null
+        : (plan.isExpense!
+            ? TransactionType.expense
+            : TransactionType.income);
+
+    final txs = await _transactionRepo.queryTransactions(
+      startDate: plan.startDate,
+      endDate: plan.endDate,
+      categoryIds: plan.categoryIds,
+      keyword: plan.keyword,
+      type: type,
+      excludeExchange: true,
+      limit: limit,
     );
 
     return txs.where((t) => t.id != null).map(_toSummary).toList();

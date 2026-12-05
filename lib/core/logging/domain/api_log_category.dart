@@ -39,6 +39,11 @@ enum ApiLogCategory {
     displayName: 'AI 範圍刪除',
     icon: Icons.delete_sweep_rounded,
   ),
+  aiLedgerQuery(
+    key: 'ai_ledger_query',
+    displayName: 'AI 帳本問答',
+    icon: Icons.manage_search_rounded,
+  ),
   googleMap(
     key: 'google_map',
     displayName: '地圖搜尋',
@@ -170,6 +175,15 @@ class ApiLogTabConfig {
       emptyStateTitle: '尚無刪除規劃日誌',
       emptyStateDescription: '尚未產生範圍刪除規劃紀錄',
       emptyStateIcon: Icons.delete_sweep_outlined,
+    ),
+    ApiLogTabConfig(
+      id: 'tab_ledger_query',
+      tabName: '帳本問答',
+      tabIcon: Icons.manage_search_rounded,
+      category: ApiLogCategory.aiLedgerQuery,
+      emptyStateTitle: '尚無帳本問答日誌',
+      emptyStateDescription: '尚未產生帳本問答規劃與分析紀錄',
+      emptyStateIcon: Icons.manage_search_outlined,
     ),
     ApiLogTabConfig(
       id: 'tab_google_map',

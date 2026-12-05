@@ -21,8 +21,8 @@ class ActionPromptCards extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return switch (suspendedState.interactionSpec) {
-      OptionSelectionSpec(:final message, :final options) =>
-        _buildOptionSelectionCard(context, message, options),
+      OptionSelectionSpec(:final message, :final options, :final kind) =>
+        _buildOptionSelectionCard(context, message, options, kind),
       TextClarificationSpec(:final question) =>
         _buildTextClarificationCard(context, question),
       DestructiveConfirmationSpec spec =>
@@ -34,7 +34,12 @@ class ActionPromptCards extends StatelessWidget {
     BuildContext context,
     String message,
     List<String> options,
+    OptionSelectionKind kind,
   ) {
+    final iconData = switch (kind) {
+      OptionSelectionKind.store => Icons.storefront_rounded,
+      OptionSelectionKind.queryFilter => Icons.filter_list_rounded,
+    };
     return Container(
       margin: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
       padding: const EdgeInsets.all(16),
@@ -57,7 +62,7 @@ class ActionPromptCards extends StatelessWidget {
         children: [
           Row(
             children: [
-              Icon(Icons.storefront_rounded, color: Theme.of(context).primaryColor),
+              Icon(iconData, color: Theme.of(context).primaryColor),
               const SizedBox(width: 8),
               Expanded(
                 child: Text(

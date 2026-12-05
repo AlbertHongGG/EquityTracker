@@ -48,6 +48,20 @@ abstract class BaseAgent<TInput, TOutput> {
     return extractJson<List<dynamic>>(resultText, 'array');
   }
 
+  /// 統一執行純文字回答請求的範本方法（集中管理串流收集與日誌）
+  Future<String> executeText(
+    String prompt,
+    String? systemPrompt, {
+    void Function(String)? onChunk,
+  }) async {
+    final resultText = await _collectStreamText(
+      prompt,
+      systemPrompt,
+      onChunk: onChunk,
+    );
+    return resultText.trim();
+  }
+
   Future<String> _collectStreamText(
     String prompt,
     String? systemPrompt, {

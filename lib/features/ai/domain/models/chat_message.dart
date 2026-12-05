@@ -39,6 +39,30 @@ final class DeletedTransactionsAttachment extends ChatAttachmentPayload {
   });
 }
 
+/// 帳本問答統計指標項目
+class LedgerQueryMetricItem {
+  final String label;
+  final String value;
+
+  const LedgerQueryMetricItem({
+    required this.label,
+    required this.value,
+  });
+}
+
+/// 帳本問答查詢結果附件（顯示關鍵統計指標與可點擊查證的相關交易）
+final class LedgerQueryResultAttachment extends ChatAttachmentPayload {
+  final String subjectLabel;
+  final List<LedgerQueryMetricItem> metrics;
+  final List<AITransactionSummary> sampleTransactions;
+
+  const LedgerQueryResultAttachment({
+    required this.subjectLabel,
+    required this.metrics,
+    required this.sampleTransactions,
+  });
+}
+
 class ChatMessage {
   final String id;
   final String text;

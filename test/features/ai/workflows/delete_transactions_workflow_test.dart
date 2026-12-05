@@ -6,6 +6,7 @@ import 'package:equity_tracker/features/ai/domain/entities/ai_category_ref.dart'
 import 'package:equity_tracker/features/ai/domain/entities/ai_transaction_draft.dart';
 import 'package:equity_tracker/features/ai/domain/entities/ai_transaction_summary.dart';
 import 'package:equity_tracker/features/ai/domain/entities/ai_transaction_view_item.dart';
+import 'package:equity_tracker/features/ai/domain/entities/ledger_query_plan.dart';
 import 'package:equity_tracker/features/ai/domain/entities/transaction_query_criteria.dart';
 import 'package:equity_tracker/features/ai/domain/models/chat_message.dart';
 import 'package:equity_tracker/features/ai/domain/models/workflow_interaction_spec.dart';
@@ -92,6 +93,13 @@ class FakeLedgerGateway implements ILedgerGateway {
     lastQueriedCriteria = criteria;
     return queryResult;
   }
+
+  @override
+  Future<List<AITransactionSummary>> queryTransactionsForAnalysis(
+    LedgerQueryPlan plan, {
+    int limit = 2000,
+  }) async =>
+      queryResult;
 
   @override
   Future<List<AITransactionViewItem>> createTransactions(

@@ -19,14 +19,19 @@ sealed class WorkflowInteractionSpec {
   const WorkflowInteractionSpec();
 }
 
-/// 選項單選卡片規格（例如：店家選擇）
+/// 選項單選卡片的語意類型（供 Presentation 選擇合適圖示）
+enum OptionSelectionKind { store, queryFilter }
+
+/// 選項單選卡片規格（例如：店家選擇、帳本問答消歧義）
 final class OptionSelectionSpec extends WorkflowInteractionSpec {
   final String message;
   final List<String> options;
+  final OptionSelectionKind kind;
 
   const OptionSelectionSpec({
     required this.message,
     required this.options,
+    this.kind = OptionSelectionKind.store,
   });
 }
 

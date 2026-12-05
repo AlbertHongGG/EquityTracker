@@ -2,6 +2,7 @@ import 'package:equity_tracker/features/ai/domain/entities/ai_category_ref.dart'
 import 'package:equity_tracker/features/ai/domain/entities/ai_transaction_draft.dart';
 import 'package:equity_tracker/features/ai/domain/entities/ai_transaction_summary.dart';
 import 'package:equity_tracker/features/ai/domain/entities/ai_transaction_view_item.dart';
+import 'package:equity_tracker/features/ai/domain/entities/ledger_query_plan.dart';
 import 'package:equity_tracker/features/ai/domain/entities/transaction_query_criteria.dart';
 
 /// AI 模組與外部記帳/分類系統互動的抽象手腳契約 (Port)
@@ -19,6 +20,12 @@ abstract interface class ILedgerGateway {
   Future<List<AITransactionSummary>> queryTransactions(
     TransactionQueryCriteria criteria,
   );
+
+  /// 依帳本問答查詢計畫撈取符合條件之交易摘要（自動排除換匯與套用筆數上限）
+  Future<List<AITransactionSummary>> queryTransactionsForAnalysis(
+    LedgerQueryPlan plan, {
+    int limit = 2000,
+  });
 
   /// 批次建立新交易並儲存，回傳可供 UI 渲染展示的 ViewItem
   Future<List<AITransactionViewItem>> createTransactions(List<AITransactionDraft> drafts);

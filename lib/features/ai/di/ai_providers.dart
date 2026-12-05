@@ -4,6 +4,7 @@ import 'package:equity_tracker/core/providers/repository_providers.dart';
 import 'package:equity_tracker/features/ai/application/orchestrator/ai_orchestrator.dart';
 import 'package:equity_tracker/features/ai/application/workflows/bookkeeping/bookkeeping_workflow.dart';
 import 'package:equity_tracker/features/ai/application/workflows/delete_transactions/delete_transactions_workflow.dart';
+import 'package:equity_tracker/features/ai/application/workflows/ledger_query/ledger_query_workflow.dart';
 import 'package:equity_tracker/features/ai/application/workflows/receipt_reclassify/receipt_reclassify_workflow.dart';
 import 'package:equity_tracker/features/ai/application/workflows/receipt_title_normalize/receipt_title_normalize_workflow.dart';
 import 'package:equity_tracker/features/ai/domain/entities/receipt_title_normalize_scope.dart';
@@ -13,6 +14,9 @@ import 'package:equity_tracker/features/ai/infrastructure/agents/batch_merchant_
 import 'package:equity_tracker/features/ai/infrastructure/agents/correction_agent/correction_agent.dart';
 import 'package:equity_tracker/features/ai/infrastructure/agents/extraction_agent/extraction_agent.dart';
 import 'package:equity_tracker/features/ai/infrastructure/agents/intent_router_agent/intent_router_agent.dart';
+import 'package:equity_tracker/features/ai/infrastructure/agents/ledger_answer_agent/ledger_answer_agent.dart';
+import 'package:equity_tracker/features/ai/infrastructure/agents/ledger_disambiguation_agent/ledger_disambiguation_agent.dart';
+import 'package:equity_tracker/features/ai/infrastructure/agents/ledger_query_planner_agent/ledger_query_planner_agent.dart';
 import 'package:equity_tracker/features/ai/infrastructure/agents/range_extraction_agent/range_extraction_agent.dart';
 import 'package:equity_tracker/features/ai/infrastructure/agents/range_revision_agent/range_revision_agent.dart';
 import 'package:equity_tracker/features/ai/infrastructure/agents/store_lookup_agent/store_lookup_agent.dart';
@@ -130,6 +134,29 @@ final rangeRevisionAgentProvider = Provider<RangeRevisionAgent>((ref) {
   );
 });
 
+final ledgerQueryPlannerAgentProvider =
+    Provider<LedgerQueryPlannerAgent>((ref) {
+  return LedgerQueryPlannerAgent(
+    ref.watch(aiProviderProvider),
+    ref.watch(apiLogManagerProvider.notifier),
+  );
+});
+
+final ledgerDisambiguationAgentProvider =
+    Provider<LedgerDisambiguationAgent>((ref) {
+  return LedgerDisambiguationAgent(
+    ref.watch(aiProviderProvider),
+    ref.watch(apiLogManagerProvider.notifier),
+  );
+});
+
+final ledgerAnswerAgentProvider = Provider<LedgerAnswerAgent>((ref) {
+  return LedgerAnswerAgent(
+    ref.watch(aiProviderProvider),
+    ref.watch(apiLogManagerProvider.notifier),
+  );
+});
+
 // --- Workflow Providers ---
 
 final bookkeepingWorkflowProvider = Provider<BookkeepingWorkflow>((ref) {
@@ -174,6 +201,15 @@ final deleteTransactionsWorkflowProvider =
   );
 });
 
+final ledgerQueryWorkflowProvider = Provider<LedgerQueryWorkflow>((ref) {
+  return LedgerQueryWorkflow(
+    ledgerGateway: ref.watch(ledgerGatewayProvider),
+    plannerAgent: ref.watch(ledgerQueryPlannerAgentProvider),
+    disambiguationAgent: ref.watch(ledgerDisambiguationAgentProvider),
+    answerAgent: ref.watch(ledgerAnswerAgentProvider),
+  );
+});
+
 // --- Orchestrator Provider ---
 
 final aiOrchestratorProvider = Provider<AIOrchestrator>((ref) {
@@ -184,6 +220,7 @@ final aiOrchestratorProvider = Provider<AIOrchestrator>((ref) {
       ref.watch(receiptReclassifyWorkflowProvider),
       ref.watch(receiptTitleNormalizeWorkflowProvider),
       ref.watch(deleteTransactionsWorkflowProvider),
+      ref.watch(ledgerQueryWorkflowProvider),
     ],
   );
 });

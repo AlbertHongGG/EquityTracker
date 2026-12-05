@@ -8,6 +8,7 @@ import 'package:equity_tracker/features/transaction/data/merchant_info.dart';
 import 'package:equity_tracker/features/transaction/data/transaction_model.dart';
 import 'package:equity_tracker/features/transaction/data/transaction_repository.dart';
 import 'package:equity_tracker/features/ai/domain/entities/ai_transaction_draft.dart';
+import 'package:equity_tracker/features/ai/domain/entities/ledger_query_plan.dart';
 import 'package:equity_tracker/features/ai/domain/entities/transaction_query_criteria.dart';
 import 'package:equity_tracker/features/ai/infrastructure/gateways/ledger_gateway_impl.dart';
 
@@ -43,9 +44,11 @@ class FakeTransactionRepository extends TransactionRepository {
     int? maxAmountMinor,
     String? keyword,
     TransactionType? type,
+    bool excludeExchange = false,
+    int? limit,
   }) async {
     queryTransactionsCalled = true;
-    return transactions.where((t) {
+    final filtered = transactions.where((t) {
       if (startDate != null && t.date.isBefore(startDate)) return false;
       if (endDate != null && t.date.isAfter(endDate)) return false;
       if (categoryIds.isNotEmpty && !categoryIds.contains(t.categoryId)) {
@@ -63,11 +66,16 @@ class FakeTransactionRepository extends TransactionRepository {
       if (keyword != null && keyword.isNotEmpty) {
         final matchTitle = (t.title ?? '').contains(keyword);
         final matchNote = (t.note ?? '').contains(keyword);
-        if (!matchTitle && !matchNote) return false;
+        final matchMerchant = (t.merchantInfo.name ?? '').contains(keyword);
+        if (!matchTitle && !matchNote && !matchMerchant) return false;
       }
       if (type != null && t.type != type) return false;
+      if (type == null && excludeExchange && t.type == TransactionType.exchange) {
+        return false;
+      }
       return true;
-    }).toList();
+    });
+    return limit != null ? filtered.take(limit).toList() : filtered.toList();
   }
 
   @override
@@ -347,6 +355,40 @@ void main() {
       expect(fakeTxRepo.lastTitleMarkPendingSync, isFalse);
       expect(notionPushCount, 1);
       expect(transactionsChangedCount, 2);
+    });
+
+    test('queryTransactionsForAnalysis 支援 merchantName 匹配並自動排除換匯', () async {
+      final now = DateTime(2026, 12, 5);
+      fakeTxRepo.transactions = [
+        TransactionModel.expense(
+          id: 1,
+          title: '統一超商',
+          money: Money(minorUnits: 55, currencyCode: 'TWD'),
+          categoryId: 'cat_food',
+          date: now,
+          createdAt: now,
+          merchantInfo: const MerchantInfo(name: '50嵐 台北店'),
+        ),
+        TransactionModel.exchange(
+          id: 2,
+          title: '50嵐 換匯測試',
+          spent: Money(minorUnits: 100, currencyCode: 'TWD'),
+          received: Money(minorUnits: 3, currencyCode: 'USD'),
+          date: now,
+          createdAt: now,
+        ),
+      ];
+
+      final result = await gateway.queryTransactionsForAnalysis(
+        const LedgerQueryPlan(
+          questionType: LedgerQuestionType.frequency,
+          subjectLabel: '50嵐',
+          keyword: '50嵐',
+        ),
+      );
+
+      expect(result.length, 1);
+      expect(result.single.id, 1);
     });
   });
 }

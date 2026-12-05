@@ -6,6 +6,7 @@ import 'package:equity_tracker/features/ai/domain/entities/ai_merchant_info.dart
 import 'package:equity_tracker/features/ai/domain/entities/ai_transaction_draft.dart';
 import 'package:equity_tracker/features/ai/domain/entities/ai_transaction_summary.dart';
 import 'package:equity_tracker/features/ai/domain/entities/ai_transaction_view_item.dart';
+import 'package:equity_tracker/features/ai/domain/entities/ledger_query_plan.dart';
 import 'package:equity_tracker/features/ai/domain/entities/transaction_query_criteria.dart';
 import 'package:equity_tracker/features/ai/domain/models/chat_message.dart';
 import 'package:equity_tracker/features/ai/domain/models/workflow_step_result.dart';
@@ -93,6 +94,13 @@ class _MockLedgerGateway implements ILedgerGateway {
       return true;
     }).toList();
   }
+
+  @override
+  Future<List<AITransactionSummary>> queryTransactionsForAnalysis(
+    LedgerQueryPlan plan, {
+    int limit = 2000,
+  }) async =>
+      const [];
 
   @override
   Future<List<AITransactionViewItem>> createTransactions(
