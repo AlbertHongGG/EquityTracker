@@ -26,12 +26,16 @@ class MonthSelectorTitle extends StatelessWidget {
         IconButton(
           onPressed: onPrevious,
           padding: EdgeInsets.zero,
-          constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
+          constraints: const BoxConstraints(minWidth: 30, minHeight: 30),
           visualDensity: VisualDensity.compact,
+          style: IconButton.styleFrom(
+            minimumSize: const Size(30, 30),
+            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+          ),
           icon: Icon(
             Icons.chevron_left,
             color: isDark ? Colors.white70 : Colors.black54,
-            size: 24,
+            size: 22,
           ),
         ),
         const SizedBox(width: 2),
@@ -49,12 +53,16 @@ class MonthSelectorTitle extends StatelessWidget {
         IconButton(
           onPressed: onNext,
           padding: EdgeInsets.zero,
-          constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
+          constraints: const BoxConstraints(minWidth: 30, minHeight: 30),
           visualDensity: VisualDensity.compact,
+          style: IconButton.styleFrom(
+            minimumSize: const Size(30, 30),
+            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+          ),
           icon: Icon(
             Icons.chevron_right,
             color: isDark ? Colors.white70 : Colors.black54,
-            size: 24,
+            size: 22,
           ),
         ),
       ],

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:equity_tracker/features/settings/providers/settings_notifier.dart';
 import 'package:equity_tracker/core/theme/app_theme.dart';
@@ -58,7 +59,10 @@ class MyApp extends ConsumerWidget {
       theme: AppTheme.lightTheme,
       darkTheme: AppTheme.darkTheme,
       routerConfig: goRouter,
-      builder: (context, child) => GlobalNotificationOverlay(child: child),
+      builder: (context, child) => AnnotatedRegion<SystemUiOverlayStyle>(
+        value: AppTheme.systemOverlayStyleFor(Theme.of(context).brightness),
+        child: GlobalNotificationOverlay(child: child),
+      ),
       debugShowCheckedModeBanner: false,
     );
   }
