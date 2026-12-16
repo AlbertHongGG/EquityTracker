@@ -69,12 +69,12 @@ final class OptionSelectionSpec extends WorkflowInteractionSpec {
   });
 }
 
-/// 自由文字補充詢問規格（例如：欄位修正、補充刪除範圍）
+/// 自由文字補充等待狀態規格（問題本身由單一 AI 對話氣泡呈現，此處僅作為輸入區精簡狀態條標記）
 final class TextClarificationSpec extends WorkflowInteractionSpec {
-  final String question;
+  final String hint;
 
   const TextClarificationSpec({
-    required this.question,
+    this.hint = '等待您補充說明',
   });
 }
 

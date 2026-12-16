@@ -147,7 +147,5 @@ final class CorrectionSuspendedState extends BookkeepingSuspendedState {
   });
 
   @override
-  WorkflowInteractionSpec get interactionSpec => TextClarificationSpec(
-        question: question,
-      );
+  WorkflowInteractionSpec get interactionSpec => const TextClarificationSpec();
 }

@@ -20,17 +20,11 @@ class ModificationRevisionAgent extends BaseAgent<ModificationRevisionInput,
     ModificationRevisionInput input, {
     void Function(String)? onChunk,
   }) async {
-    try {
-      final map = await executeJsonObject(
-        buildModificationRevisionUserPrompt(input),
-        buildModificationRevisionSystemPrompt(),
-        onChunk: onChunk,
-      );
-      return parseModificationRevisionJson(map);
-    } catch (_) {
-      return const RevisionClarificationDecision(
-        '無法判斷您的微調指示，請說明要調整的項目，或直接點擊下方「確認修改」／「取消」按鈕。',
-      );
-    }
+    final map = await executeJsonObject(
+      buildModificationRevisionUserPrompt(input),
+      buildModificationRevisionSystemPrompt(),
+      onChunk: onChunk,
+    );
+    return parseModificationRevisionJson(map);
   }
 }

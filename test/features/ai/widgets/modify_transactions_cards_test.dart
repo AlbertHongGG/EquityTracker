@@ -118,4 +118,29 @@ void main() {
     expect(find.text('高鐵 #1'), findsOneWidget);
     expect(find.text('交通'), findsOneWidget);
   });
+
+  testWidgets('TextClarificationSpec 不再重複渲染橘色文字卡片（僅由上方 AI 氣泡呈現）',
+      (tester) async {
+    const state = ModificationClarificationState(
+      originalRequest: '修改信用卡',
+      clarificationHistory: [],
+      question: '請說明要改成什麼內容。',
+      attemptCount: 0,
+    );
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: ActionPromptCards(
+            suspendedState: state,
+            isDark: false,
+            onActionSelected: (_) {},
+          ),
+        ),
+      ),
+    );
+
+    expect(find.text('請說明要改成什麼內容。'), findsNothing);
+    expect(find.byType(SizedBox), findsOneWidget);
+  });
 }

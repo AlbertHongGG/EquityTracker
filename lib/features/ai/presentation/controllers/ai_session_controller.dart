@@ -1,5 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:equity_tracker/features/ai/di/ai_providers.dart';
+import 'package:equity_tracker/features/ai/domain/exceptions/ai_connection_error.dart';
+import 'package:equity_tracker/features/ai/domain/exceptions/ai_parsing_error.dart';
 import 'package:equity_tracker/features/ai/domain/models/chat_message.dart';
 import 'package:equity_tracker/features/ai/domain/models/workflow_interaction_spec.dart';
 import 'package:equity_tracker/features/ai/domain/models/workflow_step_result.dart';
@@ -100,7 +102,7 @@ class AISessionController extends Notifier<AISessionState> {
 
       _handleResult(result);
     } catch (e) {
-      _addMessage('處理時發生異常: $e', ChatMessageType.error);
+      _addMessage(_formatErrorMessage(e), ChatMessageType.error);
       // 保留先前的掛起狀態，避免暫態網路錯誤導致使用者多輪進度歸零
       state = state.copyWith(
         isProcessing: false,
@@ -108,6 +110,16 @@ class AISessionController extends Notifier<AISessionState> {
         clearSuspendedState: currentSuspended == null,
       );
     }
+  }
+
+  String _formatErrorMessage(Object error) {
+    if (error is AIConnectionError) {
+      return 'AI 服務連線異常，請稍後再試。';
+    }
+    if (error is AIParsingError) {
+      return 'AI 回應格式異常，請重新傳送一次。';
+    }
+    return '處理時發生異常：$error';
   }
 
   /// 主動中止當前掛起的多輪工作流，釋放狀態以便切換其他功能

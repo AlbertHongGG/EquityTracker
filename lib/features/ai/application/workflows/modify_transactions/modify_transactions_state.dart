@@ -25,9 +25,7 @@ class ModificationClarificationState extends ModifyTransactionsState {
   });
 
   @override
-  WorkflowInteractionSpec get interactionSpec => TextClarificationSpec(
-        question: question,
-      );
+  WorkflowInteractionSpec get interactionSpec => const TextClarificationSpec();
 }
 
 /// Cycle B：Before → After 差異預覽確認與修訂等待狀態

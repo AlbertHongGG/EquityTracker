@@ -17,8 +17,7 @@ final class LedgerQueryClarificationState extends LedgerQuerySuspendedState {
   const LedgerQueryClarificationState({required this.question});
 
   @override
-  WorkflowInteractionSpec get interactionSpec =>
-      TextClarificationSpec(question: question);
+  WorkflowInteractionSpec get interactionSpec => const TextClarificationSpec();
 }
 
 /// 查後多品項歧義選項狀態（鎖定真實帳本交易快照與群組映射）

@@ -5,6 +5,8 @@ import 'package:equity_tracker/features/ai/application/orchestrator/ai_orchestra
 import 'package:equity_tracker/features/ai/di/ai_providers.dart';
 import 'package:equity_tracker/features/ai/domain/entities/ledger_report_card_data.dart';
 import 'package:equity_tracker/features/ai/domain/enums/ai_intent.dart';
+import 'package:equity_tracker/features/ai/domain/exceptions/ai_connection_error.dart';
+import 'package:equity_tracker/features/ai/domain/exceptions/ai_parsing_error.dart';
 import 'package:equity_tracker/features/ai/domain/models/workflow_interaction_spec.dart';
 import 'package:equity_tracker/features/ai/domain/models/workflow_step_result.dart';
 import 'package:equity_tracker/features/ai/infrastructure/agents/intent_router_agent/intent_router_agent.dart';
@@ -30,13 +32,14 @@ class _StubSuspendedState extends WorkflowSuspendedState {
 
   @override
   WorkflowInteractionSpec get interactionSpec =>
-      const TextClarificationSpec(question: '請補充範圍');
+      const TextClarificationSpec();
 }
 
 class _ControllableOrchestrator extends AIOrchestrator {
   int handleCallCount = 0;
   Completer<WorkflowStepResult>? pendingCompleter;
   bool shouldThrow = false;
+  Object? errorToThrow;
   WorkflowStepResult nextResult = const WorkflowCompleted(message: 'done');
 
   _ControllableOrchestrator()
@@ -52,6 +55,9 @@ class _ControllableOrchestrator extends AIOrchestrator {
     void Function(String step)? onProgress,
   }) async {
     handleCallCount++;
+    if (errorToThrow != null) {
+      throw errorToThrow!;
+    }
     if (shouldThrow) {
       throw Exception('network timeout');
     }
@@ -222,6 +228,32 @@ void main() {
           state.messages.where((m) => m.type == ChatMessageType.user).toList();
       expect(userMessages, hasLength(1));
       expect(userMessages.single.text, '50嵐');
+    });
+
+    test('發生 AIConnectionError 與 AIParsingError 時呈現精簡可讀錯誤訊息，絕不偽裝成澄清狀態', () async {
+      final orchestrator = _ControllableOrchestrator();
+      final container = ProviderContainer(
+        overrides: [
+          aiOrchestratorProvider.overrideWithValue(orchestrator),
+        ],
+      );
+      addTearDown(container.dispose);
+
+      final controller = container.read(aiSessionControllerProvider.notifier);
+
+      orchestrator.errorToThrow = AIConnectionError('GeminiFlow', '429 rate limit');
+      await controller.sendMessage('修改帳務');
+      var state = container.read(aiSessionControllerProvider);
+      expect(state.suspendedState, isNull);
+      expect(state.messages.last.type, ChatMessageType.error);
+      expect(state.messages.last.text, 'AI 服務連線異常，請稍後再試。');
+
+      orchestrator.errorToThrow = AIParsingError('ModificationPlan', 'bad json');
+      await controller.sendMessage('修改帳務');
+      state = container.read(aiSessionControllerProvider);
+      expect(state.suspendedState, isNull);
+      expect(state.messages.last.type, ChatMessageType.error);
+      expect(state.messages.last.text, 'AI 回應格式異常，請重新傳送一次。');
     });
   });
 }

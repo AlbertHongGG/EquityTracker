@@ -83,7 +83,7 @@ class StubSuspendedState extends WorkflowSuspendedState {
 
   @override
   WorkflowInteractionSpec get interactionSpec =>
-      const TextClarificationSpec(question: 'stub');
+      const TextClarificationSpec();
 }
 
 void main() {

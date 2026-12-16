@@ -21,35 +21,29 @@ class RangeExtractionAgent
     RangeExtractionInput input, {
     void Function(String)? onChunk,
   }) async {
-    try {
-      final map = await executeJsonObject(
-        buildRangeExtractionUserPrompt(input),
-        buildRangeExtractionSystemPrompt(),
-        onChunk: onChunk,
-      );
-      final status = (map['status'] as String?)?.trim().toLowerCase();
+    final map = await executeJsonObject(
+      buildRangeExtractionUserPrompt(input),
+      buildRangeExtractionSystemPrompt(),
+      onChunk: onChunk,
+    );
+    final status = (map['status'] as String?)?.trim().toLowerCase();
 
-      if (status == 'need_clarification') {
-        final question = (map['clarification_question'] as String?)?.trim();
-        return RangeExtractionNeedsClarification(
-          (question != null && question.isNotEmpty)
-              ? question
-              : '請明確指定您要刪除的範圍（例如日期區間、分類或關鍵字）。',
-        );
-      }
-
-      final rawCriteria = map['criteria'];
-      if (rawCriteria is! Map<String, dynamic>) {
-        return const RangeExtractionNeedsClarification(
-          '未能辨識出有效的刪除條件，請重新說明日期、分類或關鍵字範圍。',
-        );
-      }
-
-      return RangeExtracted(TransactionQueryCriteria.fromJson(rawCriteria));
-    } catch (_) {
-      return const RangeExtractionNeedsClarification(
-        '無法解析您想刪除的範圍，請試著說明具體日期或分類（例如：「刪除昨天的餐飲消費」）。',
+    if (status == 'need_clarification') {
+      final question = (map['clarification_question'] as String?)?.trim();
+      return RangeExtractionNeedsClarification(
+        (question != null && question.isNotEmpty)
+            ? question
+            : '請明確指定您要刪除的範圍（例如日期區間、分類或關鍵字）。',
       );
     }
+
+    final rawCriteria = map['criteria'];
+    if (rawCriteria is! Map<String, dynamic>) {
+      return const RangeExtractionNeedsClarification(
+        '未能辨識出有效的刪除條件，請重新說明日期、分類或關鍵字範圍。',
+      );
+    }
+
+    return RangeExtracted(TransactionQueryCriteria.fromJson(rawCriteria));
   }
 }

@@ -53,6 +53,7 @@ class ValidationWorker implements IBookkeepingWorker {
           originalText: context.originalText,
           question: question,
         ),
+        promptMessage: question,
       ),
     );
   }

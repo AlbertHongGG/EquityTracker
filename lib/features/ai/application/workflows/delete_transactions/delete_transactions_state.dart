@@ -26,9 +26,7 @@ final class DeleteRangeClarificationState
   });
 
   @override
-  WorkflowInteractionSpec get interactionSpec => TextClarificationSpec(
-        question: question,
-      );
+  WorkflowInteractionSpec get interactionSpec => const TextClarificationSpec();
 }
 
 final class DeleteConfirmationState extends DeleteTransactionsSuspendedState {

@@ -20,17 +20,11 @@ class ModificationProposalAgent
     ModificationProposalInput input, {
     void Function(String)? onChunk,
   }) async {
-    try {
-      final map = await executeJsonObject(
-        buildModificationProposalUserPrompt(input),
-        buildModificationProposalSystemPrompt(),
-        onChunk: onChunk,
-      );
-      return parseModificationProposalJson(map);
-    } catch (_) {
-      return const ModificationProposalNeedsClarification(
-        '規劃逐筆修改提案時發生異常，請重新描述或縮小修改範圍。',
-      );
-    }
+    final map = await executeJsonObject(
+      buildModificationProposalUserPrompt(input),
+      buildModificationProposalSystemPrompt(),
+      onChunk: onChunk,
+    );
+    return parseModificationProposalJson(map);
   }
 }

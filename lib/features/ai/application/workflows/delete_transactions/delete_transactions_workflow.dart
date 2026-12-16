@@ -121,6 +121,7 @@ class DeleteTransactionsWorkflow implements IAIWorkflow {
       case RangeExtractionNeedsClarification(:final question):
         return WorkflowRequiresInput(
           DeleteRangeClarificationState(question: question),
+          promptMessage: question,
         );
 
       case RangeExtracted(:final criteria):
@@ -209,6 +210,7 @@ class DeleteTransactionsWorkflow implements IAIWorkflow {
         }
         return WorkflowRequiresInput(
           DeleteRangeClarificationState(question: reason),
+          promptMessage: reason,
         );
 
       case CriteriaValid(:final criteria):

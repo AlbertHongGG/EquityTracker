@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:equity_tracker/features/ai/presentation/controllers/ai_session_controller.dart';
+import 'package:equity_tracker/features/ai/domain/models/workflow_interaction_spec.dart';
 import 'package:equity_tracker/features/ai/presentation/controllers/ai_config_controller.dart';
 import 'package:equity_tracker/core/theme/app_colors.dart';
 import 'package:equity_tracker/core/logging/presentation/screens/api_log_viewer_screen.dart';
@@ -574,7 +575,18 @@ class _AiInputBottomSheetState extends ConsumerState<AiInputBottomSheet> {
         ],
       ),
       child: SafeArea(
-        child: Row(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (!sessionState.isProcessing &&
+                sessionState.suspendedState?.interactionSpec
+                    is TextClarificationSpec)
+              _buildClarificationStatusBar(
+                sessionState.suspendedState!.interactionSpec
+                    as TextClarificationSpec,
+                isDark,
+              ),
+            Row(
           children: [
             Expanded(
               child: Container(
@@ -670,6 +682,48 @@ class _AiInputBottomSheetState extends ConsumerState<AiInputBottomSheet> {
             ),
           ],
         ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildClarificationStatusBar(
+    TextClarificationSpec spec,
+    bool isDark,
+  ) {
+    final accent = Theme.of(context).primaryColor;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8, left: 4, right: 4),
+      child: Row(
+        children: [
+          Icon(Icons.reply_rounded, size: 15, color: accent),
+          const SizedBox(width: 6),
+          Expanded(
+            child: Text(
+              spec.hint,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w500,
+                color: isDark ? Colors.white60 : Colors.black54,
+              ),
+            ),
+          ),
+          TextButton(
+            onPressed: () => ref
+                .read(aiSessionControllerProvider.notifier)
+                .cancelActiveWorkflow(),
+            style: TextButton.styleFrom(
+              foregroundColor: isDark ? Colors.white54 : Colors.black45,
+              minimumSize: Size.zero,
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+            ),
+            child: const Text('取消', style: TextStyle(fontSize: 12)),
+          ),
+        ],
       ),
     );
   }

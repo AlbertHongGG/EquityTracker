@@ -27,10 +27,7 @@ class ActionPromptCards extends StatelessWidget {
     return switch (suspendedState.interactionSpec) {
       OptionSelectionSpec(:final message, :final options, :final kind) =>
         _buildOptionSelectionCard(context, message, options, kind),
-      TextClarificationSpec(:final question) => _buildTextClarificationCard(
-        context,
-        question,
-      ),
+      TextClarificationSpec() => const SizedBox.shrink(),
       DestructiveConfirmationSpec spec => _buildDestructiveConfirmationCard(
         context,
         spec,
@@ -143,55 +140,6 @@ class ActionPromptCards extends StatelessWidget {
               ),
             ),
           ],
-        ],
-      ),
-    );
-  }
-
-  Widget _buildTextClarificationCard(BuildContext context, String question) {
-    return Container(
-      margin: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: isDark ? AppColors.surfaceDark : Colors.white,
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: Colors.orange.withValues(alpha: 0.3)),
-      ),
-      child: Row(
-        children: [
-          Container(
-            padding: const EdgeInsets.all(6),
-            decoration: BoxDecoration(
-              color: Colors.orange.withValues(alpha: 0.12),
-              borderRadius: BorderRadius.circular(8),
-            ),
-            child: const Icon(
-              Icons.help_outline_rounded,
-              size: 16,
-              color: Colors.orange,
-            ),
-          ),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Text(
-              question,
-              style: TextStyle(
-                fontWeight: FontWeight.w600,
-                color: isDark ? Colors.white : Colors.black87,
-              ),
-            ),
-          ),
-          if (onCancel != null)
-            TextButton(
-              onPressed: onCancel,
-              style: TextButton.styleFrom(
-                foregroundColor: isDark ? Colors.white54 : Colors.black45,
-                minimumSize: Size.zero,
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-              ),
-              child: const Text('取消', style: TextStyle(fontSize: 12)),
-            ),
         ],
       ),
     );
