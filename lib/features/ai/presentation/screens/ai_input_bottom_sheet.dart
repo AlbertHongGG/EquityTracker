@@ -34,14 +34,25 @@ class _AiInputBottomSheetState extends ConsumerState<AiInputBottomSheet> {
   final TextEditingController _controller = TextEditingController();
   final ScrollController _scrollController = ScrollController();
   final ScrollController _textFieldScrollController = ScrollController();
+  late final VoiceController _voiceController;
   String _baseTypedText = '';
 
   @override
   void initState() {
     super.initState();
+    _voiceController = ref.read(voiceControllerProvider.notifier);
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      ref.read(voiceControllerProvider.notifier).initialize();
+      _voiceController.initialize();
     });
+  }
+
+  @override
+  void dispose() {
+    _voiceController.discardSession();
+    _controller.dispose();
+    _scrollController.dispose();
+    _textFieldScrollController.dispose();
+    super.dispose();
   }
 
   void _scrollToBottom() {
@@ -76,14 +87,14 @@ class _AiInputBottomSheetState extends ConsumerState<AiInputBottomSheet> {
 
     _controller.clear();
     _baseTypedText = '';
-    ref.read(voiceControllerProvider.notifier).clearText();
+    _voiceController.discardSession();
   }
 
   void _handleMicToggle(bool isCurrentlyListening) {
     if (!isCurrentlyListening) {
       _baseTypedText = _controller.text.trim();
     }
-    ref.read(voiceControllerProvider.notifier).toggleListening();
+    _voiceController.toggleListening();
   }
 
   @override
@@ -100,13 +111,11 @@ class _AiInputBottomSheetState extends ConsumerState<AiInputBottomSheet> {
     );
 
     ref.listen<VoiceState>(voiceControllerProvider, (previous, next) {
-      if (next.recognizedText != previous?.recognizedText) {
+      if (next.recognizedText.isNotEmpty &&
+          next.recognizedText != previous?.recognizedText) {
         final newText = _baseTypedText.isEmpty
             ? next.recognizedText
-            : (_baseTypedText +
-                  (next.recognizedText.isNotEmpty
-                      ? ' ${next.recognizedText}'
-                      : ''));
+            : '$_baseTypedText ${next.recognizedText}';
 
         if (_controller.text != newText) {
           _controller.text = newText;

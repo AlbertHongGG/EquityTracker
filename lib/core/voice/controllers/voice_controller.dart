@@ -62,13 +62,13 @@ class VoiceState {
   final bool isListening;
   final bool hasError;
   final String recognizedText; // 本次麥克風連線的純語音文字
-  
+
   const VoiceState({
     this.isListening = false,
     this.hasError = false,
     this.recognizedText = '',
   });
-  
+
   VoiceState copyWith({
     bool? isListening,
     bool? hasError,
@@ -82,58 +82,93 @@ class VoiceState {
   }
 }
 
-final voiceRecognitionServiceProvider = Provider((ref) => VoiceRecognitionService());
+final voiceRecognitionServiceProvider = Provider<IVoiceRecognitionService>(
+  (ref) => SpeechToTextVoiceService(),
+);
 
+/// 語音輸入狀態控制器
+///
+/// 透過單調遞增的 [_sessionSeq] / [_activeSessionId]（Session Generation Token）
+/// 嚴格隔離每次錄音生命週期，徹底杜絕送出訊息或取消後，
+/// 原生 SpeechRecognizer 遲到的 finalResult / status callback 污染輸入框。
 class VoiceController extends Notifier<VoiceState> {
-  late VoiceRecognitionService _voiceService;
+  late IVoiceRecognitionService _voiceService;
   VoiceBufferAccumulator _accumulator = VoiceBufferAccumulator();
-  
+  int _sessionSeq = 0;
+  int? _activeSessionId;
+
   @override
   VoiceState build() {
     _voiceService = ref.watch(voiceRecognitionServiceProvider);
+    ref.onDispose(() {
+      _activeSessionId = null;
+    });
     return const VoiceState();
   }
-  
+
   Future<void> initialize() async {
     await _voiceService.initialize(
-      onStatus: (status) {
-        if (status == 'notListening' || status == 'done') {
-          state = state.copyWith(isListening: false);
-        } else if (status == 'error') {
-          state = state.copyWith(isListening: false, hasError: true);
-        }
-      }
+      onStatus: _handleEngineStatus,
     );
   }
-  
-  Future<void> toggleListening() async {
-    if (state.isListening) {
-      await _voiceService.stopListening();
-    } else {
-      _accumulator = VoiceBufferAccumulator();
-      state = const VoiceState(isListening: true, hasError: false, recognizedText: '');
-      
-      await _voiceService.startListening(
-        onResult: (text, isFinal) {
-          _accumulator.onNewText(text, isFinal);
-          state = state.copyWith(recognizedText: _accumulator.fullText);
-        }
-      );
-    }
-  }
-  
-  Future<void> stopListening() async {
-    if (state.isListening) {
-      await _voiceService.stopListening();
+
+  void _handleEngineStatus(String status) {
+    // 若無活躍 Session，代表已送出／作廢，直接忽略引擎遲到的狀態事件
+    if (_activeSessionId == null) return;
+
+    if (status == 'notListening' || status == 'done') {
+      state = state.copyWith(isListening: false);
+    } else if (status == 'error') {
+      state = state.copyWith(isListening: false, hasError: true);
     }
   }
 
-  void clearText() {
+  Future<void> toggleListening() async {
+    if (state.isListening) {
+      await stopListening();
+    } else {
+      await startListening();
+    }
+  }
+
+  Future<void> startListening() async {
+    final sessionId = ++_sessionSeq;
+    _activeSessionId = sessionId;
     _accumulator = VoiceBufferAccumulator();
-    state = state.copyWith(recognizedText: '');
+    state = const VoiceState(
+      isListening: true,
+      hasError: false,
+      recognizedText: '',
+    );
+
+    await _voiceService.startListening(
+      onResult: (text, isFinal) {
+        // 嚴格代數守門：凡不屬於當前活躍 Session 的遲到回調一律丟棄
+        if (_activeSessionId != sessionId) return;
+
+        _accumulator.onNewText(text, isFinal);
+        state = state.copyWith(recognizedText: _accumulator.fullText);
+      },
+    );
+  }
+
+  /// 主動結束收音，保留當前 Session 以接收最後半句 finalResult 供使用者繼續編輯
+  Future<void> stopListening() async {
+    if (!state.isListening) return;
+    state = state.copyWith(isListening: false);
+    await _voiceService.stopListening();
+  }
+
+  /// 立即作廢當前語音 Session、清空緩衝並取消底層引擎收音
+  ///
+  /// 用於訊息送出、手動清空或關閉面板，100% 阻斷任何在途中的遲到辨識文字。
+  Future<void> discardSession() async {
+    _activeSessionId = null;
+    _accumulator = VoiceBufferAccumulator();
+    state = const VoiceState();
+    await _voiceService.cancelListening();
   }
 }
 
-final voiceControllerProvider = NotifierProvider<VoiceController, VoiceState>(() {
-  return VoiceController();
-});
+final voiceControllerProvider =
+    NotifierProvider<VoiceController, VoiceState>(VoiceController.new);
