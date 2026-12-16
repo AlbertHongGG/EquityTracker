@@ -9,6 +9,7 @@ import 'package:equity_tracker/core/enums/transaction_type.dart';
 import 'package:equity_tracker/features/transaction/data/frequent_suggestion_query_builder.dart';
 import 'package:equity_tracker/features/transaction/data/recurring_transaction_model.dart';
 import 'package:equity_tracker/features/transaction/data/transaction_model.dart';
+import 'package:equity_tracker/features/transaction/data/transaction_patch.dart';
 import 'package:equity_tracker/features/transaction/domain/calculate_currency_overview_usecase.dart';
 import 'package:equity_tracker/features/transaction/domain/frequent_suggestion.dart';
 
@@ -416,6 +417,81 @@ class TransactionRepository {
             [entry.value, entry.key, SyncStatus.pendingDelete.name],
           );
         }
+      }
+    });
+  }
+
+  /// 單一 ACID 交易批次執行多欄位局部更新，僅異動有指定之欄位，
+  /// 原子遞增 syncVersion 並保護尚未上雲的 pendingCreate 狀態。
+  Future<void> batchUpdateTransactions(
+    List<TransactionPatch> patches, {
+    required bool markPendingSync,
+  }) async {
+    final validPatches = patches.where((p) => p.hasChanges).toList();
+    if (validPatches.isEmpty) return;
+
+    for (final patch in validPatches) {
+      if (patch.money != null && patch.money!.minorUnits < 0) {
+        throw ArgumentError.value(
+          patch.money!.minorUnits,
+          'money',
+          'Transaction amount cannot be negative (id=${patch.transactionId})',
+        );
+      }
+    }
+
+    final db = await _dbHelper.database;
+    await db.transaction((txn) async {
+      for (final patch in validPatches) {
+        final setClauses = <String>[];
+        final args = <Object?>[];
+
+        if (patch.title != null) {
+          setClauses.add('title = ?');
+          args.add(patch.title);
+        }
+        if (patch.clearNote) {
+          setClauses.add('note = ?');
+          args.add(null);
+        } else if (patch.note != null) {
+          setClauses.add('note = ?');
+          args.add(patch.note);
+        }
+        if (patch.money != null) {
+          setClauses.add('currencyCode = ?');
+          args.add(patch.money!.currencyCode);
+          setClauses.add('amountMinor = ?');
+          args.add(patch.money!.minorUnits);
+        }
+        if (patch.categoryId != null) {
+          setClauses.add('categoryId = ?');
+          args.add(patch.categoryId);
+        }
+        if (patch.date != null) {
+          setClauses.add('date = ?');
+          args.add(patch.date!.toIso8601String());
+        }
+
+        if (setClauses.isEmpty) continue;
+
+        setClauses.add('syncVersion = syncVersion + 1');
+        if (markPendingSync) {
+          setClauses.add(
+            'syncStatus = CASE WHEN syncStatus = ? THEN ? ELSE ? END',
+          );
+          args.addAll([
+            SyncStatus.pendingCreate.name,
+            SyncStatus.pendingCreate.name,
+            SyncStatus.pendingUpdate.name,
+          ]);
+        }
+
+        args.addAll([patch.transactionId, SyncStatus.pendingDelete.name]);
+
+        await txn.rawUpdate(
+          'UPDATE transactions SET ${setClauses.join(', ')} WHERE id = ? AND syncStatus != ?',
+          args,
+        );
       }
     });
   }

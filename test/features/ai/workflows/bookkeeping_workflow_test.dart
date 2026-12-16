@@ -6,6 +6,7 @@ import 'package:equity_tracker/features/ai/application/workflows/bookkeeping/boo
 import 'package:equity_tracker/features/ai/domain/entities/ai_category_ref.dart';
 import 'package:equity_tracker/features/ai/domain/entities/ai_transaction_draft.dart';
 import 'package:equity_tracker/features/ai/domain/entities/ai_transaction_summary.dart';
+import 'package:equity_tracker/features/ai/domain/entities/ai_transaction_update.dart';
 import 'package:equity_tracker/features/ai/domain/entities/ai_transaction_view_item.dart';
 import 'package:equity_tracker/features/ai/domain/entities/ledger_query_plan.dart';
 import 'package:equity_tracker/features/ai/domain/entities/transaction_query_criteria.dart';
@@ -158,6 +159,9 @@ class _FakeLedgerGateway implements ILedgerGateway {
 
   @override
   Future<void> batchUpdateCategories(Map<int, String> txIdToNewCategoryId) async {}
+
+  @override
+  Future<void> batchUpdateTransactions(List<AITransactionUpdate> updates) async {}
 
   @override
   Future<void> batchUpdateTitles(Map<int, String> txIdToNewTitle) async {}

@@ -21,6 +21,12 @@ int? _parseCriteriaInt(dynamic raw) {
   return null;
 }
 
+num? _parseCriteriaNum(dynamic raw) {
+  if (raw is num) return raw;
+  if (raw is String) return num.tryParse(raw.trim());
+  return null;
+}
+
 String? _parseCriteriaCurrencyCode(dynamic raw) {
   if (raw is! String) return null;
   final trimmed = raw.trim();
@@ -50,10 +56,10 @@ class TransactionQueryPatch {
   final List<String>? categoryIds;
   final bool clearCategories;
 
-  final int? minAmount;
+  final num? minAmount;
   final bool clearMinAmount;
 
-  final int? maxAmount;
+  final num? maxAmount;
   final bool clearMaxAmount;
 
   final String? keyword;
@@ -64,6 +70,9 @@ class TransactionQueryPatch {
 
   final String? currencyCode;
   final bool clearCurrencyCode;
+
+  final int? limit;
+  final bool clearLimit;
 
   const TransactionQueryPatch({
     this.startDate,
@@ -81,6 +90,8 @@ class TransactionQueryPatch {
     this.clearIsExpense = false,
     this.currencyCode,
     this.clearCurrencyCode = false,
+    this.limit,
+    this.clearLimit = false,
   });
 
   bool get isEmpty {
@@ -101,7 +112,9 @@ class TransactionQueryPatch {
         isExpense == null &&
         !clearIsExpense &&
         !hasCurrency &&
-        !clearCurrencyCode;
+        !clearCurrencyCode &&
+        limit == null &&
+        !clearLimit;
   }
 
   factory TransactionQueryPatch.fromJson(Map<String, dynamic> json) {
@@ -120,9 +133,9 @@ class TransactionQueryPatch {
       clearDateRange: json['clear_date_range'] == true,
       categoryIds: _parseNullableStringList(json['category_ids']),
       clearCategories: json['clear_categories'] == true,
-      minAmount: _parseCriteriaInt(json['min_amount']),
+      minAmount: _parseCriteriaNum(json['min_amount']),
       clearMinAmount: json['clear_min_amount'] == true,
-      maxAmount: _parseCriteriaInt(json['max_amount']),
+      maxAmount: _parseCriteriaNum(json['max_amount']),
       clearMaxAmount: json['clear_max_amount'] == true,
       keyword: parsedKeyword,
       clearKeyword: json['clear_keyword'] == true,
@@ -130,6 +143,8 @@ class TransactionQueryPatch {
       clearIsExpense: json['clear_is_expense'] == true,
       currencyCode: _parseCriteriaCurrencyCode(json['currency_code']),
       clearCurrencyCode: json['clear_currency_code'] == true,
+      limit: _parseCriteriaInt(json['limit']),
+      clearLimit: json['clear_limit'] == true,
     );
   }
 }
@@ -141,11 +156,12 @@ class TransactionQueryCriteria {
   final DateTime? startDate;
   final DateTime? endDate;
   final List<String> categoryIds;
-  final int? minAmount;
-  final int? maxAmount;
+  final num? minAmount;
+  final num? maxAmount;
   final String? keyword;
   final bool? isExpense;
   final String? currencyCode;
+  final int? limit;
 
   const TransactionQueryCriteria({
     this.startDate,
@@ -156,9 +172,10 @@ class TransactionQueryCriteria {
     this.keyword,
     this.isExpense,
     this.currencyCode,
+    this.limit,
   });
 
-  /// 是否包含至少一項「實質範圍條件」（日期、分類、金額或關鍵字）
+  /// 是否包含至少一項「實質範圍條件」（日期、分類、金額、關鍵字或最新筆數上限）
   ///
   /// 刻意排除僅有 `isExpense` 或 `currencyCode` 的情況，防範誤撈全帳本所有交易。
   bool get hasSubstantiveFilter {
@@ -168,7 +185,8 @@ class TransactionQueryCriteria {
         categoryIds.isNotEmpty ||
         minAmount != null ||
         maxAmount != null ||
-        hasKeyword;
+        hasKeyword ||
+        (limit != null && limit! > 0);
   }
 
   /// 是否至少包含任一欄位條件
@@ -191,9 +209,9 @@ class TransactionQueryCriteria {
             ? List<String>.unmodifiable(patch.categoryIds!)
             : categoryIds);
 
-    final int? nextMinAmount =
+    final num? nextMinAmount =
         patch.clearMinAmount ? null : (patch.minAmount ?? minAmount);
-    final int? nextMaxAmount =
+    final num? nextMaxAmount =
         patch.clearMaxAmount ? null : (patch.maxAmount ?? maxAmount);
 
     final String? nextKeyword =
@@ -203,6 +221,7 @@ class TransactionQueryCriteria {
     final String? nextCurrencyCode = patch.clearCurrencyCode
         ? null
         : (_parseCriteriaCurrencyCode(patch.currencyCode) ?? currencyCode);
+    final int? nextLimit = patch.clearLimit ? null : (patch.limit ?? limit);
 
     return TransactionQueryCriteria(
       startDate: nextStartDate,
@@ -213,6 +232,7 @@ class TransactionQueryCriteria {
       keyword: nextKeyword,
       isExpense: nextIsExpense,
       currencyCode: nextCurrencyCode,
+      limit: nextLimit,
     );
   }
 
@@ -220,11 +240,12 @@ class TransactionQueryCriteria {
     DateTime? startDate,
     DateTime? endDate,
     List<String>? categoryIds,
-    int? minAmount,
-    int? maxAmount,
+    num? minAmount,
+    num? maxAmount,
     String? keyword,
     bool? isExpense,
     String? currencyCode,
+    int? limit,
   }) {
     return TransactionQueryCriteria(
       startDate: startDate ?? this.startDate,
@@ -235,6 +256,7 @@ class TransactionQueryCriteria {
       keyword: keyword ?? this.keyword,
       isExpense: isExpense ?? this.isExpense,
       currencyCode: currencyCode ?? this.currencyCode,
+      limit: limit ?? this.limit,
     );
   }
 
@@ -250,6 +272,7 @@ class TransactionQueryCriteria {
       if (isExpense != null) 'is_expense': isExpense,
       if (currencyCode != null && currencyCode!.trim().isNotEmpty)
         'currency_code': CurrencyRegistry.normalizeCode(currencyCode!),
+      if (limit != null) 'limit': limit,
     };
   }
 
@@ -267,11 +290,12 @@ class TransactionQueryCriteria {
       startDate: _parseCriteriaDate(json['start_date'], isEndOfDay: false),
       endDate: _parseCriteriaDate(json['end_date'], isEndOfDay: true),
       categoryIds: _parseNullableStringList(json['category_ids']) ?? const [],
-      minAmount: _parseCriteriaInt(json['min_amount']),
-      maxAmount: _parseCriteriaInt(json['max_amount']),
+      minAmount: _parseCriteriaNum(json['min_amount']),
+      maxAmount: _parseCriteriaNum(json['max_amount']),
       keyword: parsedKeyword,
       isExpense: parsedIsExpense,
       currencyCode: _parseCriteriaCurrencyCode(json['currency_code']),
+      limit: _parseCriteriaInt(json['limit']),
     );
   }
 
@@ -289,7 +313,8 @@ class TransactionQueryCriteria {
         maxAmount == other.maxAmount &&
         keyword == other.keyword &&
         isExpense == other.isExpense &&
-        currencyCode == other.currencyCode;
+        currencyCode == other.currencyCode &&
+        limit == other.limit;
   }
 
   @override
@@ -302,6 +327,7 @@ class TransactionQueryCriteria {
         keyword,
         isExpense,
         currencyCode,
+        limit,
       );
 
   @override

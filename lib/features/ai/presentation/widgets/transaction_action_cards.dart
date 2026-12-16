@@ -5,7 +5,9 @@ import 'package:equity_tracker/features/ai/domain/entities/ai_transaction_summar
 import 'package:equity_tracker/features/ai/domain/entities/ai_transaction_view_item.dart';
 import 'package:equity_tracker/features/ai/domain/entities/category_correction_item.dart';
 import 'package:equity_tracker/features/ai/domain/entities/title_correction_item.dart';
+import 'package:equity_tracker/features/ai/domain/entities/transaction_modification_models.dart';
 import 'package:equity_tracker/features/ai/presentation/widgets/ai_result_card_shell.dart';
+import 'package:equity_tracker/features/ai/presentation/widgets/transaction_modification_diff_row.dart';
 import 'package:equity_tracker/features/transaction/data/transaction_model.dart';
 
 /// 新增交易成功結果卡
@@ -430,6 +432,65 @@ class DeletedTransactionsCard extends StatelessWidget {
                       ),
                     ),
                   ],
+                ),
+              );
+            },
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// 帳務精準/批次修改完成結果卡（支援展開收合與點擊跳轉交易編輯頁）
+class ModifiedTransactionsCard extends StatelessWidget {
+  final List<TransactionModificationProposal> proposals;
+  final bool isDark;
+
+  const ModifiedTransactionsCard({
+    super.key,
+    required this.proposals,
+    required this.isDark,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final borderColor = isDark ? Colors.white12 : Colors.black12;
+
+    return AiResultCardShell(
+      icon: Icons.edit_note_rounded,
+      title: '帳務修改明細',
+      badgeText: '共 ${proposals.length} 筆',
+      isDark: isDark,
+      children: [
+        const SizedBox(height: 10),
+        Container(
+          padding: const EdgeInsets.only(top: 6),
+          decoration: BoxDecoration(
+            border: Border(top: BorderSide(color: borderColor)),
+          ),
+          child: AiExpandableList<TransactionModificationProposal>(
+            items: proposals,
+            isDark: isDark,
+            itemBuilder: (context, proposal) {
+              return InkWell(
+                borderRadius: BorderRadius.circular(8),
+                onTap: () {
+                  final tx = TransactionModel.expense(
+                    id: proposal.transactionId,
+                    title: proposal.afterTitle,
+                    money: proposal.afterMoney,
+                    categoryId: proposal.afterCategoryId,
+                    date: proposal.afterDate,
+                    createdAt: DateTime.now(),
+                    note: proposal.afterNote,
+                  );
+                  Navigator.of(context).pop();
+                  openTransactionEditor(context, tx);
+                },
+                child: TransactionModificationDiffRow(
+                  proposal: proposal,
+                  isDark: isDark,
                 ),
               );
             },

@@ -14,6 +14,9 @@ enum AIIntent {
   /// 查詢與分析帳本消費紀錄、頻率與首末次時間
   queryLedger('query_ledger'),
 
+  /// 依條件精準或批次修改既有帳務紀錄（名稱、金額、類別、備註、日期）
+  modifyTransactions('modify_transactions'),
+
   /// 目前尚未支援的意圖或通用閒聊
   unsupported('unsupported');
 

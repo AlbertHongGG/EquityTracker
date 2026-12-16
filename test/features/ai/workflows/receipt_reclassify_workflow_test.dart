@@ -3,6 +3,7 @@ import 'package:equity_tracker/core/currency/money.dart';
 import 'package:equity_tracker/features/ai/domain/entities/ai_category_ref.dart';
 import 'package:equity_tracker/features/ai/domain/entities/ai_transaction_draft.dart';
 import 'package:equity_tracker/features/ai/domain/entities/ai_transaction_summary.dart';
+import 'package:equity_tracker/features/ai/domain/entities/ai_transaction_update.dart';
 import 'package:equity_tracker/features/ai/domain/entities/ai_transaction_view_item.dart';
 import 'package:equity_tracker/features/ai/domain/entities/ledger_query_plan.dart';
 import 'package:equity_tracker/features/ai/domain/entities/transaction_query_criteria.dart';
@@ -69,6 +70,9 @@ class MockLedgerGateway implements ILedgerGateway {
 
   @override
   Future<void> batchUpdateTitles(Map<int, String> txIdToNewTitle) async {}
+
+  @override
+  Future<void> batchUpdateTransactions(List<AITransactionUpdate> updates) async {}
 
   @override
   Future<List<AITransactionViewItem>> createTransactions(List<AITransactionDraft> drafts) async {

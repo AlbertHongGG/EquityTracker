@@ -1,6 +1,7 @@
 import 'package:equity_tracker/core/currency/currency_formatter.dart';
 import 'package:equity_tracker/core/currency/money.dart';
 import 'package:equity_tracker/features/ai/domain/entities/ai_transaction_summary.dart';
+import 'package:equity_tracker/features/ai/domain/entities/transaction_modification_models.dart';
 
 /// 依幣別分組加總並格式化為人類可讀的總計字串（例：`NT$1,200、¥3,000`）。
 String formatGroupedMoneyTotals(List<AITransactionSummary> items) {
@@ -62,6 +63,27 @@ final class DestructiveConfirmationSpec extends WorkflowInteractionSpec {
     required this.affectedCount,
     required this.totalAmountSummary,
     required this.previewItems,
+    required this.confirmLabel,
+    required this.confirmPayload,
+    required this.cancelLabel,
+    required this.cancelPayload,
+  });
+}
+
+/// 帳務修改前之 Before → After 差異預覽確認規格
+final class ModificationConfirmationSpec extends WorkflowInteractionSpec {
+  final String title;
+  final String scopeSummary;
+  final List<TransactionModificationProposal> proposals;
+  final String confirmLabel;
+  final String confirmPayload;
+  final String cancelLabel;
+  final String cancelPayload;
+
+  const ModificationConfirmationSpec({
+    required this.title,
+    required this.scopeSummary,
+    required this.proposals,
     required this.confirmLabel,
     required this.confirmPayload,
     required this.cancelLabel,

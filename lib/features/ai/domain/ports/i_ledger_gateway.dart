@@ -1,6 +1,7 @@
 import 'package:equity_tracker/features/ai/domain/entities/ai_category_ref.dart';
 import 'package:equity_tracker/features/ai/domain/entities/ai_transaction_draft.dart';
 import 'package:equity_tracker/features/ai/domain/entities/ai_transaction_summary.dart';
+import 'package:equity_tracker/features/ai/domain/entities/ai_transaction_update.dart';
 import 'package:equity_tracker/features/ai/domain/entities/ai_transaction_view_item.dart';
 import 'package:equity_tracker/features/ai/domain/entities/ledger_query_plan.dart';
 import 'package:equity_tracker/features/ai/domain/entities/transaction_query_criteria.dart';
@@ -35,6 +36,9 @@ abstract interface class ILedgerGateway {
 
   /// 批次更新特定交易的 title (具原子性，並自動觸發同步機制)
   Future<void> batchUpdateTitles(Map<int, String> txIdToNewTitle);
+
+  /// 批次局部更新多筆交易之任意欄位組合 (具原子性，並自動觸發同步與畫面刷新)
+  Future<void> batchUpdateTransactions(List<AITransactionUpdate> updates);
 
   /// 批次刪除指定交易 IDs (具原子性，依 Notion 同步設定自動處理軟/硬刪除並觸發刷新)
   Future<void> batchDeleteTransactions(List<int> transactionIds);

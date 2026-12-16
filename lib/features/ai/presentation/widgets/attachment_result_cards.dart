@@ -41,6 +41,11 @@ class AttachmentResultCards extends StatelessWidget {
           data: payload as LedgerQueryResultAttachment,
           isDark: isDark,
         ),
+      ModifiedTransactionsAttachment(:final proposals) =>
+        ModifiedTransactionsCard(
+          proposals: proposals,
+          isDark: isDark,
+        ),
     };
   }
 }

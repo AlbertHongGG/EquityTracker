@@ -3,6 +3,7 @@ import 'package:equity_tracker/features/ai/domain/entities/ai_transaction_view_i
 import 'package:equity_tracker/features/ai/domain/entities/category_correction_item.dart';
 import 'package:equity_tracker/features/ai/domain/entities/ledger_report_card_data.dart';
 import 'package:equity_tracker/features/ai/domain/entities/title_correction_item.dart';
+import 'package:equity_tracker/features/ai/domain/entities/transaction_modification_models.dart';
 
 enum ChatMessageType { user, ai, system, error }
 
@@ -55,6 +56,13 @@ final class LedgerQueryResultAttachment extends ChatAttachmentPayload {
     required this.monthlyTrend,
     required this.anchorRecords,
   });
+}
+
+/// 帳務精準/批次修改完成附件 (展示每筆 Before → After 異動明細，可點擊跳轉編輯)
+final class ModifiedTransactionsAttachment extends ChatAttachmentPayload {
+  final List<TransactionModificationProposal> proposals;
+
+  const ModifiedTransactionsAttachment(this.proposals);
 }
 
 class ChatMessage {

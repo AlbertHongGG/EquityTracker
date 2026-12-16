@@ -5,12 +5,14 @@ import 'package:equity_tracker/features/ai/domain/entities/ai_category_ref.dart'
 import 'package:equity_tracker/features/ai/domain/entities/ai_merchant_info.dart';
 import 'package:equity_tracker/features/ai/domain/entities/ai_transaction_draft.dart';
 import 'package:equity_tracker/features/ai/domain/entities/ai_transaction_summary.dart';
+import 'package:equity_tracker/features/ai/domain/entities/ai_transaction_update.dart';
 import 'package:equity_tracker/features/ai/domain/entities/ai_transaction_view_item.dart';
 import 'package:equity_tracker/features/ai/domain/entities/ledger_query_plan.dart';
 import 'package:equity_tracker/features/ai/domain/entities/transaction_query_criteria.dart';
 import 'package:equity_tracker/features/ai/domain/ports/i_ledger_gateway.dart';
 import 'package:equity_tracker/features/category/data/category_repository.dart';
 import 'package:equity_tracker/features/transaction/data/transaction_model.dart';
+import 'package:equity_tracker/features/transaction/data/transaction_patch.dart';
 import 'package:equity_tracker/features/transaction/data/transaction_repository.dart';
 
 /// 領域帳本防腐閘道實作 (LedgerGatewayImpl)
@@ -104,15 +106,31 @@ class LedgerGatewayImpl implements ILedgerGateway {
             ? TransactionType.expense
             : TransactionType.income);
 
+    final effectiveCurrency = criteria.currencyCode ?? _defaultCurrencyCode();
+    final int? minAmountMinor = criteria.minAmount != null
+        ? MoneyInputParser.fromMajorNum(
+            criteria.minAmount!,
+            effectiveCurrency,
+          ).minorUnits
+        : null;
+    final int? maxAmountMinor = criteria.maxAmount != null
+        ? MoneyInputParser.fromMajorNum(
+            criteria.maxAmount!,
+            effectiveCurrency,
+          ).minorUnits
+        : null;
+
     final txs = await _transactionRepo.queryTransactions(
       startDate: criteria.startDate,
       endDate: criteria.endDate,
       categoryIds: criteria.categoryIds,
       currencyCode: criteria.currencyCode,
-      minAmountMinor: criteria.minAmount,
-      maxAmountMinor: criteria.maxAmount,
+      minAmountMinor: minAmountMinor,
+      maxAmountMinor: maxAmountMinor,
       keyword: criteria.keyword,
       type: type,
+      excludeExchange: true,
+      limit: criteria.limit,
     );
 
     return txs.where((t) => t.id != null).map(_toSummary).toList();
@@ -273,6 +291,39 @@ class LedgerGatewayImpl implements ILedgerGateway {
     final isNotionEnabled = _isNotionSyncEnabled();
     await _transactionRepo.batchUpdateTransactionsTitle(
       txIdToNewTitle,
+      markPendingSync: isNotionEnabled,
+    );
+
+    if (isNotionEnabled) {
+      _scheduleNotionPush();
+    }
+    _onTransactionsChanged();
+  }
+
+  @override
+  Future<void> batchUpdateTransactions(
+    List<AITransactionUpdate> updates,
+  ) async {
+    final patches = updates
+        .where((u) => u.hasChanges)
+        .map(
+          (u) => TransactionPatch(
+            transactionId: u.transactionId,
+            title: u.title,
+            note: u.note,
+            clearNote: u.clearNote,
+            money: u.money,
+            categoryId: u.categoryId,
+            date: u.date,
+          ),
+        )
+        .toList(growable: false);
+
+    if (patches.isEmpty) return;
+
+    final isNotionEnabled = _isNotionSyncEnabled();
+    await _transactionRepo.batchUpdateTransactions(
+      patches,
       markPendingSync: isNotionEnabled,
     );
 

@@ -5,6 +5,7 @@ import 'package:equity_tracker/features/ai/application/orchestrator/ai_orchestra
 import 'package:equity_tracker/features/ai/application/workflows/bookkeeping/bookkeeping_workflow.dart';
 import 'package:equity_tracker/features/ai/application/workflows/delete_transactions/delete_transactions_workflow.dart';
 import 'package:equity_tracker/features/ai/application/workflows/ledger_query/ledger_query_workflow.dart';
+import 'package:equity_tracker/features/ai/application/workflows/modify_transactions/modify_transactions_workflow.dart';
 import 'package:equity_tracker/features/ai/application/workflows/receipt_reclassify/receipt_reclassify_workflow.dart';
 import 'package:equity_tracker/features/ai/application/workflows/receipt_title_normalize/receipt_title_normalize_workflow.dart';
 import 'package:equity_tracker/features/ai/domain/entities/receipt_title_normalize_scope.dart';
@@ -17,6 +18,9 @@ import 'package:equity_tracker/features/ai/infrastructure/agents/intent_router_a
 import 'package:equity_tracker/features/ai/infrastructure/agents/ledger_answer_agent/ledger_answer_agent.dart';
 import 'package:equity_tracker/features/ai/infrastructure/agents/ledger_disambiguation_agent/ledger_disambiguation_agent.dart';
 import 'package:equity_tracker/features/ai/infrastructure/agents/ledger_query_planner_agent/ledger_query_planner_agent.dart';
+import 'package:equity_tracker/features/ai/infrastructure/agents/modification_plan_agent/modification_plan_agent.dart';
+import 'package:equity_tracker/features/ai/infrastructure/agents/modification_proposal_agent/modification_proposal_agent.dart';
+import 'package:equity_tracker/features/ai/infrastructure/agents/modification_revision_agent/modification_revision_agent.dart';
 import 'package:equity_tracker/features/ai/infrastructure/agents/range_extraction_agent/range_extraction_agent.dart';
 import 'package:equity_tracker/features/ai/infrastructure/agents/range_revision_agent/range_revision_agent.dart';
 import 'package:equity_tracker/features/ai/infrastructure/agents/store_lookup_agent/store_lookup_agent.dart';
@@ -157,6 +161,29 @@ final ledgerAnswerAgentProvider = Provider<LedgerAnswerAgent>((ref) {
   );
 });
 
+final modificationPlanAgentProvider = Provider<ModificationPlanAgent>((ref) {
+  return ModificationPlanAgent(
+    ref.watch(aiProviderProvider),
+    ref.watch(apiLogManagerProvider.notifier),
+  );
+});
+
+final modificationProposalAgentProvider =
+    Provider<ModificationProposalAgent>((ref) {
+  return ModificationProposalAgent(
+    ref.watch(aiProviderProvider),
+    ref.watch(apiLogManagerProvider.notifier),
+  );
+});
+
+final modificationRevisionAgentProvider =
+    Provider<ModificationRevisionAgent>((ref) {
+  return ModificationRevisionAgent(
+    ref.watch(aiProviderProvider),
+    ref.watch(apiLogManagerProvider.notifier),
+  );
+});
+
 // --- Workflow Providers ---
 
 final bookkeepingWorkflowProvider = Provider<BookkeepingWorkflow>((ref) {
@@ -210,6 +237,16 @@ final ledgerQueryWorkflowProvider = Provider<LedgerQueryWorkflow>((ref) {
   );
 });
 
+final modifyTransactionsWorkflowProvider =
+    Provider<ModifyTransactionsWorkflow>((ref) {
+  return ModifyTransactionsWorkflow(
+    ledgerGateway: ref.watch(ledgerGatewayProvider),
+    planAgent: ref.watch(modificationPlanAgentProvider),
+    proposalAgent: ref.watch(modificationProposalAgentProvider),
+    revisionAgent: ref.watch(modificationRevisionAgentProvider),
+  );
+});
+
 // --- Orchestrator Provider ---
 
 final aiOrchestratorProvider = Provider<AIOrchestrator>((ref) {
@@ -221,6 +258,7 @@ final aiOrchestratorProvider = Provider<AIOrchestrator>((ref) {
       ref.watch(receiptTitleNormalizeWorkflowProvider),
       ref.watch(deleteTransactionsWorkflowProvider),
       ref.watch(ledgerQueryWorkflowProvider),
+      ref.watch(modifyTransactionsWorkflowProvider),
     ],
   );
 });

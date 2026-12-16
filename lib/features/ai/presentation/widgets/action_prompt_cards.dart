@@ -2,9 +2,11 @@ import 'package:flutter/material.dart';
 import 'package:equity_tracker/core/currency/currency_formatter.dart';
 import 'package:equity_tracker/core/theme/app_colors.dart';
 import 'package:equity_tracker/features/ai/domain/entities/ai_transaction_summary.dart';
+import 'package:equity_tracker/features/ai/domain/entities/transaction_modification_models.dart';
 import 'package:equity_tracker/features/ai/domain/models/workflow_interaction_spec.dart';
 import 'package:equity_tracker/features/ai/domain/models/workflow_step_result.dart';
 import 'package:equity_tracker/features/ai/presentation/widgets/ai_result_card_shell.dart';
+import 'package:equity_tracker/features/ai/presentation/widgets/transaction_modification_diff_row.dart';
 
 class ActionPromptCards extends StatelessWidget {
   final WorkflowSuspendedState suspendedState;
@@ -25,10 +27,18 @@ class ActionPromptCards extends StatelessWidget {
     return switch (suspendedState.interactionSpec) {
       OptionSelectionSpec(:final message, :final options, :final kind) =>
         _buildOptionSelectionCard(context, message, options, kind),
-      TextClarificationSpec(:final question) =>
-        _buildTextClarificationCard(context, question),
-      DestructiveConfirmationSpec spec =>
-        _buildDestructiveConfirmationCard(context, spec),
+      TextClarificationSpec(:final question) => _buildTextClarificationCard(
+        context,
+        question,
+      ),
+      DestructiveConfirmationSpec spec => _buildDestructiveConfirmationCard(
+        context,
+        spec,
+      ),
+      ModificationConfirmationSpec spec => _buildModificationConfirmationCard(
+        context,
+        spec,
+      ),
     };
   }
 
@@ -92,7 +102,10 @@ class ActionPromptCards extends StatelessWidget {
                   style: TextButton.styleFrom(
                     foregroundColor: isDark ? Colors.white54 : Colors.black45,
                     minimumSize: Size.zero,
-                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 4,
+                    ),
                     tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                   ),
                   child: const Text('取消', style: TextStyle(fontSize: 12)),
@@ -114,8 +127,9 @@ class ActionPromptCards extends StatelessWidget {
                         color: Theme.of(context).primaryColor,
                         fontWeight: FontWeight.w500,
                       ),
-                      backgroundColor:
-                          Theme.of(context).primaryColor.withValues(alpha: 0.1),
+                      backgroundColor: Theme.of(
+                        context,
+                      ).primaryColor.withValues(alpha: 0.1),
                       side: BorderSide.none,
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(20),
@@ -249,7 +263,10 @@ class ActionPromptCards extends StatelessWidget {
             Align(
               alignment: Alignment.centerLeft,
               child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 4,
+                ),
                 decoration: BoxDecoration(
                   color: isDark
                       ? Colors.white.withValues(alpha: 0.07)
@@ -332,7 +349,10 @@ class ActionPromptCards extends StatelessWidget {
                 onPressed: () => onOptionSelected(spec.cancelPayload),
                 style: TextButton.styleFrom(
                   foregroundColor: isDark ? Colors.white54 : Colors.black54,
-                  padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 18,
+                    vertical: 12,
+                  ),
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(14),
                   ),
@@ -353,6 +373,171 @@ class ActionPromptCards extends StatelessWidget {
                   ),
                   style: FilledButton.styleFrom(
                     backgroundColor: dangerColor,
+                    foregroundColor: Colors.white,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(14),
+                    ),
+                    padding: const EdgeInsets.symmetric(vertical: 12),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildModificationConfirmationCard(
+    BuildContext context,
+    ModificationConfirmationSpec spec,
+  ) {
+    final accentColor = Theme.of(context).primaryColor;
+
+    return Container(
+      margin: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: isDark ? AppColors.surfaceDark : Colors.white,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: accentColor.withValues(alpha: 0.35)),
+        boxShadow: [
+          BoxShadow(
+            color: accentColor.withValues(alpha: 0.08),
+            blurRadius: 16,
+            offset: const Offset(0, 4),
+          ),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Container(
+                padding: const EdgeInsets.all(6),
+                decoration: BoxDecoration(
+                  color: accentColor.withValues(alpha: 0.12),
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: Icon(
+                  Icons.edit_note_rounded,
+                  color: accentColor,
+                  size: 16,
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text(
+                  spec.title,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 15,
+                    fontWeight: FontWeight.bold,
+                    color: isDark ? Colors.white : Colors.black87,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                decoration: BoxDecoration(
+                  color: accentColor.withValues(alpha: 0.12),
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: Text(
+                  '共 ${spec.proposals.length} 筆',
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w700,
+                    color: accentColor,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          if (spec.scopeSummary.isNotEmpty) ...[
+            const SizedBox(height: 10),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 4,
+                ),
+                decoration: BoxDecoration(
+                  color: isDark
+                      ? Colors.white.withValues(alpha: 0.07)
+                      : Colors.black.withValues(alpha: 0.05),
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: Text(
+                  spec.scopeSummary,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 12,
+                    color: isDark ? Colors.white70 : Colors.black54,
+                  ),
+                ),
+              ),
+            ),
+          ],
+          if (spec.proposals.isNotEmpty) ...[
+            const SizedBox(height: 12),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+              decoration: BoxDecoration(
+                color: isDark
+                    ? Colors.white.withValues(alpha: 0.04)
+                    : Colors.black.withValues(alpha: 0.03),
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: AiExpandableList<TransactionModificationProposal>(
+                items: spec.proposals,
+                isDark: isDark,
+                accentColor: accentColor,
+                itemBuilder: (context, proposal) =>
+                    TransactionModificationDiffRow(
+                      proposal: proposal,
+                      isDark: isDark,
+                      accentColor: accentColor,
+                    ),
+              ),
+            ),
+          ],
+          const SizedBox(height: 12),
+          Row(
+            children: [
+              TextButton(
+                onPressed: () => onOptionSelected(spec.cancelPayload),
+                style: TextButton.styleFrom(
+                  foregroundColor: isDark ? Colors.white54 : Colors.black54,
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 18,
+                    vertical: 12,
+                  ),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(14),
+                  ),
+                ),
+                child: Text(
+                  spec.cancelLabel,
+                  style: const TextStyle(fontWeight: FontWeight.w500),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: FilledButton.icon(
+                  onPressed: () => onOptionSelected(spec.confirmPayload),
+                  icon: const Icon(Icons.check_rounded, size: 18),
+                  label: Text(
+                    spec.confirmLabel,
+                    style: const TextStyle(fontWeight: FontWeight.w600),
+                  ),
+                  style: FilledButton.styleFrom(
+                    backgroundColor: accentColor,
                     foregroundColor: Colors.white,
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(14),

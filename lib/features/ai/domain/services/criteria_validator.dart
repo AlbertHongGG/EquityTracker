@@ -27,6 +27,8 @@ final class CriteriaInvalid extends CriteriaValidationResult {
 /// 2. 禁止空條件或僅有 `isExpense` 單一布林條件（防誤刪全表）。
 /// 3. 檢查日期起訖順序與金額上下限合理性。
 class CriteriaValidator {
+  static const int maxLimit = 500;
+
   const CriteriaValidator();
 
   CriteriaValidationResult validate(
@@ -54,6 +56,12 @@ class CriteriaValidator {
       sanitizedCurrencyCode = resolved.code;
     }
 
+    if (raw.limit != null && (raw.limit! <= 0 || raw.limit! > maxLimit)) {
+      return const CriteriaInvalid(
+        '查詢筆數上限必須介於 1 ~ 500 筆之間，請重新指定。',
+      );
+    }
+
     final sanitized = TransactionQueryCriteria(
       startDate: raw.startDate,
       endDate: raw.endDate,
@@ -63,11 +71,12 @@ class CriteriaValidator {
       keyword: sanitizedKeyword,
       isExpense: raw.isExpense,
       currencyCode: sanitizedCurrencyCode,
+      limit: raw.limit,
     );
 
     if (!sanitized.hasSubstantiveFilter) {
       return const CriteriaInvalid(
-        '為了避免誤刪過多帳目，請指定明確的刪除範圍（例如日期區間、分類、金額或關鍵字）。',
+        '請指定明確的篩選範圍（例如日期區間、分類、金額、關鍵字或最新筆數）。',
       );
     }
 

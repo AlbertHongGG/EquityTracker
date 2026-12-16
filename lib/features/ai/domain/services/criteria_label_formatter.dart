@@ -52,6 +52,10 @@ class CriteriaLabelFormatter {
       detailSegments.add(criteria.isExpense! ? '支出' : '收入');
     }
 
+    if (criteria.limit != null && criteria.limit! > 0) {
+      detailSegments.add('最新 ${criteria.limit} 筆');
+    }
+
     if (dateSegment != null && detailSegments.isNotEmpty) {
       return '$dateSegment 的${detailSegments.join('、')}';
     }
@@ -78,15 +82,18 @@ class CriteriaLabelFormatter {
     return '${_formatDate(end!)} 前';
   }
 
-  String? _formatAmountSegment(int? min, int? max) {
+  String? _formatAmountSegment(num? min, num? max) {
     if (min == null && max == null) return null;
     if (min != null && max != null) {
-      if (min == max) return '金額 \$$min';
-      return '金額 \$$min ~ \$$max';
+      if (min == max) return '金額 \$${_formatNum(min)}';
+      return '金額 \$${_formatNum(min)} ~ \$${_formatNum(max)}';
     }
-    if (min != null) return '金額 \$$min 以上';
-    return '金額 \$$max 以下';
+    if (min != null) return '金額 \$${_formatNum(min)} 以上';
+    return '金額 \$${_formatNum(max!)} 以下';
   }
+
+  String _formatNum(num value) =>
+      value == value.toInt() ? value.toInt().toString() : value.toString();
 
   bool _isSameCalendarDay(DateTime a, DateTime b) =>
       a.year == b.year && a.month == b.month && a.day == b.day;

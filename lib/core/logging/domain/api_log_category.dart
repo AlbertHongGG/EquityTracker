@@ -44,6 +44,11 @@ enum ApiLogCategory {
     displayName: 'AI 帳本問答',
     icon: Icons.manage_search_rounded,
   ),
+  aiModifyTransactions(
+    key: 'ai_modify_transactions',
+    displayName: 'AI 帳務修改',
+    icon: Icons.edit_note_rounded,
+  ),
   googleMap(
     key: 'google_map',
     displayName: '地圖搜尋',
@@ -184,6 +189,15 @@ class ApiLogTabConfig {
       emptyStateTitle: '尚無帳本問答日誌',
       emptyStateDescription: '尚未產生帳本問答規劃與分析紀錄',
       emptyStateIcon: Icons.manage_search_outlined,
+    ),
+    ApiLogTabConfig(
+      id: 'tab_modify_transactions',
+      tabName: '帳務修改',
+      tabIcon: Icons.edit_note_rounded,
+      category: ApiLogCategory.aiModifyTransactions,
+      emptyStateTitle: '尚無帳務修改日誌',
+      emptyStateDescription: '尚未產生帳務修改規劃與提案紀錄',
+      emptyStateIcon: Icons.edit_note_outlined,
     ),
     ApiLogTabConfig(
       id: 'tab_google_map',
