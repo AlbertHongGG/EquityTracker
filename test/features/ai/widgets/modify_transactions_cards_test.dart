@@ -11,6 +11,7 @@ import 'package:equity_tracker/features/ai/domain/models/chat_message.dart';
 import 'package:equity_tracker/features/ai/domain/models/workflow_interaction_spec.dart';
 import 'package:equity_tracker/features/ai/presentation/widgets/action_prompt_cards.dart';
 import 'package:equity_tracker/features/ai/presentation/widgets/attachment_result_cards.dart';
+import 'package:equity_tracker/features/ai/presentation/widgets/clarification_status_pill.dart';
 
 TransactionModificationProposal _makeProposal(int id) {
   return TransactionModificationProposal(
@@ -142,5 +143,28 @@ void main() {
 
     expect(find.text('請說明要改成什麼內容。'), findsNothing);
     expect(find.byType(SizedBox), findsOneWidget);
+  });
+
+  testWidgets('ClarificationStatusPill 正確渲染浮動膠囊並透過關閉圖示觸發取消',
+      (tester) async {
+    var cancelled = false;
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: ClarificationStatusPill(
+            label: '補充回覆中',
+            isDark: false,
+            onCancel: () => cancelled = true,
+          ),
+        ),
+      ),
+    );
+
+    expect(find.text('補充回覆中'), findsOneWidget);
+    expect(find.byIcon(Icons.close_rounded), findsOneWidget);
+
+    await tester.tap(find.byIcon(Icons.close_rounded));
+    expect(cancelled, isTrue);
   });
 }

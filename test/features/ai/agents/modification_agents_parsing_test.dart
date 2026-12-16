@@ -79,8 +79,7 @@ void main() {
 
   group('ModificationProposal JSON Parsing', () {
     test('正確解析提案清單並容錯字串 ID', () {
-      final result = parseModificationProposalJson({
-        'status': 'ready',
+      final patches = parseModificationProposalJson({
         'proposals': [
           {
             'transaction_id': '42',
@@ -90,11 +89,9 @@ void main() {
         ],
       });
 
-      expect(result, isA<ModificationProposalReady>());
-      final ready = result as ModificationProposalReady;
-      expect(ready.patches, hasLength(1));
-      expect(ready.patches.first.transactionId, 42);
-      expect(ready.patches.first.categoryId, 'cat_traffic');
+      expect(patches, hasLength(1));
+      expect(patches.first.transactionId, 42);
+      expect(patches.first.categoryId, 'cat_traffic');
     });
   });
 

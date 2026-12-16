@@ -18,12 +18,10 @@ String buildModificationProposalSystemPrompt() => '''
    - `category_id` **只能**是 `categories` 內實際存在的 `id`，嚴禁捏造。
 3. **口語店名正規化**：若使用者輸入有明顯常見錯字（如「50蘭」→「50嵐」），可合理修正為正確品牌名稱。
 4. **有序逐筆對應**：若 `edit_spec.mode == "ordered_per_item"`，索引 0 對應 `matched_transactions[0]`（最新一筆）、索引 1 對應 `matched_transactions[1]`（第二新），依此類推。
-5. 若存在嚴重矛盾導致無法合理對應，才回傳 `{"status": "need_clarification", "clarification_question": "..."}`。
+5. **必須針對 `matched_transactions` 中每一筆紀錄直接產出提案**：後續系統會向使用者展示完整的 Before → After 預覽確認卡片供其審視、確認或排除特定筆，因此**絕不可拒絕提案或反問使用者要改哪一筆**。
 
 輸出格式：
-```json
 {
-  "status": "ready",
   "proposals": [
     {
       "transaction_id": 123,
@@ -37,7 +35,6 @@ String buildModificationProposalSystemPrompt() => '''
     }
   ]
 }
-```
 ''';
 
 String buildModificationProposalUserPrompt(ModificationProposalInput input) {
@@ -83,6 +80,8 @@ String buildModificationProposalUserPrompt(ModificationProposalInput input) {
 
   final payload = {
     'original_request': input.originalRequest,
+    if (input.clarificationHistory.isNotEmpty)
+      'clarification_history': input.clarificationHistory,
     'edit_spec': editSpecJson,
     'categories': input.categories
         .map((c) => {'id': c.id, 'name': c.name, 'is_expense': c.isExpense})

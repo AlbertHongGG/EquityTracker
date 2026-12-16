@@ -74,7 +74,7 @@ final class TextClarificationSpec extends WorkflowInteractionSpec {
   final String hint;
 
   const TextClarificationSpec({
-    this.hint = '等待您補充說明',
+    this.hint = '補充回覆中',
   });
 }
 

@@ -124,7 +124,7 @@ class ModifyTransactionsWorkflow implements IAIWorkflow {
 
     return _planAndBuildPreview(
       userInput: combinedInput,
-      originalRequest: state.originalRequest,
+      originalRequest: combinedInput,
       clarificationHistory: nextHistory,
       attemptCount: state.attemptCount + 1,
       onProgress: onProgress,
@@ -368,27 +368,16 @@ class ModifyTransactionsWorkflow implements IAIWorkflow {
       categoryIdToName: categoryIdToName,
     )) {
       onProgress?.call('正在規劃逐筆修改內容與最適合的分類...');
-      final proposalResult = await _proposalAgent.execute(
+      rawPatches = await _proposalAgent.execute(
         ModificationProposalInput(
           originalRequest: originalRequest,
           editSpec: editSpec,
           matchedTransactions: matched,
           categories: categories,
           allowedFieldsByTxId: allowedFieldsByTxId,
+          clarificationHistory: clarificationHistory,
         ),
       );
-
-      switch (proposalResult) {
-        case ModificationProposalNeedsClarification(:final question):
-          return _enterClarificationOrAbort(
-            originalRequest: originalRequest,
-            clarificationHistory: clarificationHistory,
-            question: question,
-            attemptCount: attemptCount,
-          );
-        case ModificationProposalReady(:final patches):
-          rawPatches = patches;
-      }
     } else {
       // 0ms 確定論快路徑：無需額外 LLM 往返
       rawPatches = _proposalEngine.buildDeterministicRawPatches(

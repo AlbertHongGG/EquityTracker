@@ -115,17 +115,19 @@ class _FakePlanAgent extends ModificationPlanAgent {
 }
 
 class _FakeProposalAgent extends ModificationProposalAgent {
-  final List<ModificationProposalResult> queue = [];
+  final List<List<RawProposalPatch>> queue = [];
+  ModificationProposalInput? lastInput;
   int callCount = 0;
 
   _FakeProposalAgent() : super(_DummyProvider());
 
   @override
-  Future<ModificationProposalResult> execute(
+  Future<List<RawProposalPatch>> execute(
     ModificationProposalInput input, {
     void Function(String)? onChunk,
   }) async {
     callCount++;
+    lastInput = input;
     return queue.removeAt(0);
   }
 }
@@ -197,14 +199,14 @@ void main() {
         ),
       );
       proposalAgent.queue.add(
-        const ModificationProposalReady([
+        const [
           RawProposalPatch(
             transactionId: 101,
             title: '高鐵',
             note: 'LLM不該亂改備註',
             categoryId: 'cat_traffic',
           ),
-        ]),
+        ],
       );
 
       final step1 = await workflow.start('將近期280元玉山銀行信用卡的記帳紀錄都改成高鐵花費');
@@ -314,7 +316,7 @@ void main() {
         ),
       );
       proposalAgent.queue.add(
-        const ModificationProposalReady([
+        const [
           RawProposalPatch(
             transactionId: 301,
             title: '全聯',
@@ -329,7 +331,7 @@ void main() {
             amount: 45,
             categoryId: 'cat_drink',
           ),
-        ]),
+        ],
       );
 
       final step1 = await workflow.start('近兩筆信用卡的消費分別是全聯舒跑25元以及50蘭四季春45元');
@@ -396,6 +398,60 @@ void main() {
         isA<ModificationClarificationState>(),
       );
       expect(proposalAgent.callCount, 0);
+    });
+
+    test('Cycle A 多輪澄清後完整傳遞累積脈絡給 ProposalAgent，絕不發生狀態遺失鬼打牆', () async {
+      gateway.queryResults = [
+        AITransactionSummary(
+          id: 501,
+          title: '信用卡消費',
+          money: Money(minorUnits: 280, currencyCode: 'TWD'),
+          categoryId: 'cat_cc',
+          date: DateTime(2026, 12, 10),
+        ),
+      ];
+      planAgent.queue.addAll([
+        const ModificationPlan(
+          criteria: TransactionQueryCriteria(categoryIds: ['cat_cc']),
+          needsClarification: true,
+          clarificationQuestion: '請問要將這些信用卡消費改成什麼？',
+        ),
+        ModificationPlan(
+          criteria: TransactionQueryCriteria(
+            startDate: DateTime(2026, 12, 1),
+            endDate: DateTime(2026, 12, 31),
+            categoryIds: const ['cat_cc'],
+            minAmount: 280,
+            maxAmount: 280,
+          ),
+          editSpec: const UniformModificationSpec(
+            title: '高鐵',
+            needsCategoryInference: true,
+          ),
+        ),
+      ]);
+      proposalAgent.queue.add(
+        const [
+          RawProposalPatch(
+            transactionId: 501,
+            title: '高鐵',
+            categoryId: 'cat_traffic',
+          ),
+        ],
+      );
+
+      final step1 = await workflow.start('幫我改 12 月份 280 元信用卡消費');
+      final clarifyState = (step1 as WorkflowRequiresInput).suspendedState
+          as ModificationClarificationState;
+
+      final step2 = await workflow.resume('全部改成高鐵消費', clarifyState);
+      expect(step2, isA<WorkflowRequiresInput>());
+      expect(
+        (step2 as WorkflowRequiresInput).suspendedState,
+        isA<ModificationConfirmationState>(),
+      );
+      expect(proposalAgent.lastInput?.originalRequest, contains('全部改成高鐵消費'));
+      expect(proposalAgent.lastInput?.clarificationHistory, isNotEmpty);
     });
   });
 }

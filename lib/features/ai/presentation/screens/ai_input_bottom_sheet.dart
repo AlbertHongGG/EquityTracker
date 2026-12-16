@@ -9,6 +9,7 @@ import 'package:equity_tracker/features/ai/presentation/widgets/thinking_orb.dar
 import 'package:equity_tracker/features/ai/presentation/widgets/action_prompt_cards.dart';
 import 'package:equity_tracker/features/ai/presentation/widgets/ai_markdown_text.dart';
 import 'package:equity_tracker/features/ai/presentation/widgets/attachment_result_cards.dart';
+import 'package:equity_tracker/features/ai/presentation/widgets/clarification_status_pill.dart';
 import 'package:equity_tracker/core/voice/controllers/voice_controller.dart';
 import 'package:equity_tracker/core/notifications/providers/notification_providers.dart';
 import 'dart:math' as math;
@@ -200,6 +201,18 @@ class _AiInputBottomSheetState extends ConsumerState<AiInputBottomSheet> {
                   ),
                 ),
               ),
+              if (!sessionState.isProcessing &&
+                  sessionState.suspendedState?.interactionSpec
+                      is TextClarificationSpec)
+                ClarificationStatusPill(
+                  label: (sessionState.suspendedState!.interactionSpec
+                          as TextClarificationSpec)
+                      .hint,
+                  isDark: isDark,
+                  onCancel: () => ref
+                      .read(aiSessionControllerProvider.notifier)
+                      .cancelActiveWorkflow(),
+                ),
               _buildInputArea(sessionState, voiceState, isDark),
             ],
           ],
@@ -575,18 +588,7 @@ class _AiInputBottomSheetState extends ConsumerState<AiInputBottomSheet> {
         ],
       ),
       child: SafeArea(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            if (!sessionState.isProcessing &&
-                sessionState.suspendedState?.interactionSpec
-                    is TextClarificationSpec)
-              _buildClarificationStatusBar(
-                sessionState.suspendedState!.interactionSpec
-                    as TextClarificationSpec,
-                isDark,
-              ),
-            Row(
+        child: Row(
           children: [
             Expanded(
               child: Container(
@@ -682,48 +684,6 @@ class _AiInputBottomSheetState extends ConsumerState<AiInputBottomSheet> {
             ),
           ],
         ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _buildClarificationStatusBar(
-    TextClarificationSpec spec,
-    bool isDark,
-  ) {
-    final accent = Theme.of(context).primaryColor;
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 8, left: 4, right: 4),
-      child: Row(
-        children: [
-          Icon(Icons.reply_rounded, size: 15, color: accent),
-          const SizedBox(width: 6),
-          Expanded(
-            child: Text(
-              spec.hint,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                fontSize: 12,
-                fontWeight: FontWeight.w500,
-                color: isDark ? Colors.white60 : Colors.black54,
-              ),
-            ),
-          ),
-          TextButton(
-            onPressed: () => ref
-                .read(aiSessionControllerProvider.notifier)
-                .cancelActiveWorkflow(),
-            style: TextButton.styleFrom(
-              foregroundColor: isDark ? Colors.white54 : Colors.black45,
-              minimumSize: Size.zero,
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-            ),
-            child: const Text('取消', style: TextStyle(fontSize: 12)),
-          ),
-        ],
       ),
     );
   }

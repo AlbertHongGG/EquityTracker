@@ -8,6 +8,7 @@ class ModificationProposalInput {
   final List<AITransactionSummary> matchedTransactions;
   final List<AICategoryRef> categories;
   final Map<int, Set<ModificationField>> allowedFieldsByTxId;
+  final List<String> clarificationHistory;
 
   const ModificationProposalInput({
     required this.originalRequest,
@@ -15,24 +16,8 @@ class ModificationProposalInput {
     required this.matchedTransactions,
     required this.categories,
     required this.allowedFieldsByTxId,
+    this.clarificationHistory = const [],
   });
-}
-
-sealed class ModificationProposalResult {
-  const ModificationProposalResult();
-}
-
-final class ModificationProposalReady extends ModificationProposalResult {
-  final List<RawProposalPatch> patches;
-
-  const ModificationProposalReady(this.patches);
-}
-
-final class ModificationProposalNeedsClarification
-    extends ModificationProposalResult {
-  final String question;
-
-  const ModificationProposalNeedsClarification(this.question);
 }
 
 num? _parseNum(dynamic raw) {
@@ -52,19 +37,12 @@ DateTime? _parseDate(dynamic raw) {
   return DateTime.tryParse(raw.trim());
 }
 
-ModificationProposalResult parseModificationProposalJson(
+List<RawProposalPatch> parseModificationProposalJson(
   Map<String, dynamic> map,
 ) {
-  final status = (map['status'] as String?)?.trim().toLowerCase();
-  if (status == 'need_clarification') {
-    final question = _parseString(map['clarification_question']) ??
-        '部分交易的對應方式不夠明確，請再確認您希望如何修改。';
-    return ModificationProposalNeedsClarification(question);
-  }
-
   final rawList = map['proposals'];
   if (rawList is! List) {
-    return const ModificationProposalReady([]);
+    return const [];
   }
 
   final patches = <RawProposalPatch>[];
@@ -90,5 +68,5 @@ ModificationProposalResult parseModificationProposalJson(
     );
   }
 
-  return ModificationProposalReady(List<RawProposalPatch>.unmodifiable(patches));
+  return List<RawProposalPatch>.unmodifiable(patches);
 }
