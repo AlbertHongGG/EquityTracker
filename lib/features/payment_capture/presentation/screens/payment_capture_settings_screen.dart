@@ -197,35 +197,17 @@ class _PaymentCaptureSettingsScreenState
                     icon: Icons.filter_alt_outlined,
                     iconColor: Colors.teal,
                     title: 'Body Keywords',
-                    subtitle: 'Shared match words',
-                    trailing: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Text(
-                          '${state.globalKeywords.bodyKeywords.length} items',
-                          style: TextStyle(
-                            fontFamily: 'Outfit',
-                            fontWeight: FontWeight.w600,
-                            color: theme.colorScheme.primary,
-                            fontSize: 14,
-                          ),
-                        ),
-                        const SizedBox(width: 4),
-                        const Icon(
-                          Icons.chevron_right_rounded,
-                          color: Colors.grey,
-                          size: 20,
-                        ),
-                      ],
+                    trailing: const Icon(
+                      Icons.chevron_right_rounded,
+                      color: Colors.grey,
+                      size: 20,
                     ),
                     onTap: () {
                       GlobalKeywordsSheet.show(
                         context: context,
-                        title: 'GLOBAL BODY KEYWORDS',
+                        title: 'BODY KEYWORDS',
                         fieldLabel: 'Body Keywords',
                         hint: 'e.g. 消費, 刷卡, 付款, 元',
-                        helperText:
-                            'Shared across all rules. Local rule Exclude Keywords override these.',
                         initialKeywords: state.globalKeywords.bodyKeywords,
                         defaultKeywords: defaultGlobalBodyKeywords,
                         onSave: (keywords) {
@@ -243,35 +225,17 @@ class _PaymentCaptureSettingsScreenState
                     icon: Icons.block_rounded,
                     iconColor: Colors.redAccent,
                     title: 'Exclude Keywords',
-                    subtitle: 'Shared ignore words',
-                    trailing: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Text(
-                          '${state.globalKeywords.excludeKeywords.length} items',
-                          style: TextStyle(
-                            fontFamily: 'Outfit',
-                            fontWeight: FontWeight.w600,
-                            color: theme.colorScheme.primary,
-                            fontSize: 14,
-                          ),
-                        ),
-                        const SizedBox(width: 4),
-                        const Icon(
-                          Icons.chevron_right_rounded,
-                          color: Colors.grey,
-                          size: 20,
-                        ),
-                      ],
+                    trailing: const Icon(
+                      Icons.chevron_right_rounded,
+                      color: Colors.grey,
+                      size: 20,
                     ),
                     onTap: () {
                       GlobalKeywordsSheet.show(
                         context: context,
-                        title: 'GLOBAL EXCLUDE KEYWORDS',
+                        title: 'EXCLUDE KEYWORDS',
                         fieldLabel: 'Exclude Keywords',
                         hint: 'e.g. 驗證碼, OTP, 帳單, 退款',
-                        helperText:
-                            'Shared across all rules. Local rule Body Keywords override these.',
                         initialKeywords: state.globalKeywords.excludeKeywords,
                         defaultKeywords: defaultGlobalExcludeKeywords,
                         onSave: (keywords) {
