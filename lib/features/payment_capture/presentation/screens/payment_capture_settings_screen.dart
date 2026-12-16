@@ -9,11 +9,13 @@ import 'package:equity_tracker/core/widgets/sheet/permission_request_sheet.dart'
 import 'package:equity_tracker/core/widgets/sheet/swipe_to_confirm_drawer.dart';
 import 'package:equity_tracker/features/category/data/category_model.dart';
 import 'package:equity_tracker/features/category/providers/category_notifier.dart';
+import 'package:equity_tracker/features/payment_capture/data/default_capture_rules.dart';
 import 'package:equity_tracker/features/payment_capture/domain/models/capture_rule.dart';
 import 'package:equity_tracker/features/payment_capture/presentation/providers/payment_capture_providers.dart';
 import 'package:equity_tracker/features/payment_capture/presentation/widgets/capture_rule_sheet.dart';
 import 'package:equity_tracker/features/payment_capture/presentation/widgets/capture_rule_tile.dart';
 import 'package:equity_tracker/features/payment_capture/presentation/widgets/category_picker_sheet.dart';
+import 'package:equity_tracker/features/payment_capture/presentation/widgets/global_keywords_sheet.dart';
 import 'package:equity_tracker/features/settings/widgets/common/settings_section.dart';
 import 'package:equity_tracker/features/settings/widgets/common/settings_tile.dart';
 
@@ -182,6 +184,103 @@ class _PaymentCaptureSettingsScreenState
                           ref
                               .read(paymentCaptureNotifierProvider.notifier)
                               .setDefaultCategoryId(catId);
+                        },
+                      );
+                    },
+                  ),
+                ],
+              ),
+              SettingsSection(
+                title: 'GLOBAL KEYWORDS',
+                children: [
+                  SettingsTile(
+                    icon: Icons.filter_alt_outlined,
+                    iconColor: Colors.teal,
+                    title: 'Body Keywords',
+                    subtitle: 'Shared match words',
+                    trailing: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          '${state.globalKeywords.bodyKeywords.length} items',
+                          style: TextStyle(
+                            fontFamily: 'Outfit',
+                            fontWeight: FontWeight.w600,
+                            color: theme.colorScheme.primary,
+                            fontSize: 14,
+                          ),
+                        ),
+                        const SizedBox(width: 4),
+                        const Icon(
+                          Icons.chevron_right_rounded,
+                          color: Colors.grey,
+                          size: 20,
+                        ),
+                      ],
+                    ),
+                    onTap: () {
+                      GlobalKeywordsSheet.show(
+                        context: context,
+                        title: 'GLOBAL BODY KEYWORDS',
+                        fieldLabel: 'Body Keywords',
+                        hint: 'e.g. 消費, 刷卡, 付款, 元',
+                        helperText:
+                            'Shared across all rules. Local rule Exclude Keywords override these.',
+                        initialKeywords: state.globalKeywords.bodyKeywords,
+                        defaultKeywords: defaultGlobalBodyKeywords,
+                        onSave: (keywords) {
+                          ref
+                              .read(paymentCaptureNotifierProvider.notifier)
+                              .updateGlobalBodyKeywords(keywords);
+                          ref
+                              .read(inAppNotificationServiceProvider)
+                              .showSuccess('Updated global body keywords');
+                        },
+                      );
+                    },
+                  ),
+                  SettingsTile(
+                    icon: Icons.block_rounded,
+                    iconColor: Colors.redAccent,
+                    title: 'Exclude Keywords',
+                    subtitle: 'Shared ignore words',
+                    trailing: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          '${state.globalKeywords.excludeKeywords.length} items',
+                          style: TextStyle(
+                            fontFamily: 'Outfit',
+                            fontWeight: FontWeight.w600,
+                            color: theme.colorScheme.primary,
+                            fontSize: 14,
+                          ),
+                        ),
+                        const SizedBox(width: 4),
+                        const Icon(
+                          Icons.chevron_right_rounded,
+                          color: Colors.grey,
+                          size: 20,
+                        ),
+                      ],
+                    ),
+                    onTap: () {
+                      GlobalKeywordsSheet.show(
+                        context: context,
+                        title: 'GLOBAL EXCLUDE KEYWORDS',
+                        fieldLabel: 'Exclude Keywords',
+                        hint: 'e.g. 驗證碼, OTP, 帳單, 退款',
+                        helperText:
+                            'Shared across all rules. Local rule Body Keywords override these.',
+                        initialKeywords: state.globalKeywords.excludeKeywords,
+                        defaultKeywords: defaultGlobalExcludeKeywords,
+                        onSave: (keywords) {
+                          ref
+                              .read(paymentCaptureNotifierProvider.notifier)
+                              .updateGlobalExcludeKeywords(keywords);
+                          ref
+                              .read(inAppNotificationServiceProvider)
+                              .showSuccess('Updated global exclude keywords');
                         },
                       );
                     },

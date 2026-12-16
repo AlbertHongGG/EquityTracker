@@ -37,13 +37,14 @@ void main() {
     });
 
     test('Default rules are valid and LINE Pay enforces packageAndTitle', () {
+      expect(defaultGlobalBodyKeywords, isNotEmpty);
+      expect(defaultGlobalExcludeKeywords, isNotEmpty);
       expect(defaultCaptureRules, isNotEmpty);
       for (final rule in defaultCaptureRules) {
         expect(rule.id, isNotEmpty);
         expect(rule.name, isNotEmpty);
         expect(rule.packageNames, isNotEmpty);
         expect(rule.titleKeywords, isNotEmpty);
-        expect(rule.bodyKeywords, isNotEmpty);
         expect(rule.transactionTitle, isNotEmpty);
         expect(rule.isEnabled, isTrue);
         expect(rule.isPreset, isTrue);

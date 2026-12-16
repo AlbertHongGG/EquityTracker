@@ -35,10 +35,16 @@ data class CaptureRule(
     val isEnabled: Boolean
 )
 
+data class GlobalKeywordPolicy(
+    val bodyKeywords: List<String> = emptyList(),
+    val excludeKeywords: List<String> = emptyList()
+)
+
 data class CaptureConfig(
     val isEnabled: Boolean,
     val notifyOnSuccess: Boolean,
     val defaultCategoryId: String?,
+    val globalKeywords: GlobalKeywordPolicy = GlobalKeywordPolicy(),
     val rules: List<CaptureRule>
 )
 

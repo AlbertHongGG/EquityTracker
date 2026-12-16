@@ -3,6 +3,7 @@ import 'package:equity_tracker/core/providers/repository_providers.dart';
 import 'package:equity_tracker/features/payment_capture/application/payment_capture_bridge.dart';
 import 'package:equity_tracker/features/payment_capture/application/payment_capture_coordinator.dart';
 import 'package:equity_tracker/features/payment_capture/domain/models/capture_rule.dart';
+import 'package:equity_tracker/features/payment_capture/domain/models/global_keyword_policy.dart';
 import 'package:equity_tracker/features/payment_capture/domain/models/simulated_notification.dart';
 import 'package:equity_tracker/features/payment_capture/domain/services/capture_default_category_resolver.dart';
 
@@ -22,6 +23,7 @@ class PaymentCaptureState {
   final bool isEnabled;
   final bool notifyOnSuccess;
   final String? defaultCategoryId;
+  final GlobalKeywordPolicy globalKeywords;
   final List<CaptureRule> rules;
 
   const PaymentCaptureState({
@@ -29,6 +31,7 @@ class PaymentCaptureState {
     this.isEnabled = true,
     this.notifyOnSuccess = true,
     this.defaultCategoryId,
+    this.globalKeywords = const GlobalKeywordPolicy(),
     this.rules = const [],
   });
 
@@ -41,6 +44,7 @@ class PaymentCaptureState {
     bool? notifyOnSuccess,
     String? defaultCategoryId,
     bool clearDefaultCategory = false,
+    GlobalKeywordPolicy? globalKeywords,
     List<CaptureRule>? rules,
   }) {
     return PaymentCaptureState(
@@ -50,6 +54,7 @@ class PaymentCaptureState {
       defaultCategoryId: clearDefaultCategory
           ? null
           : (defaultCategoryId ?? this.defaultCategoryId),
+      globalKeywords: globalKeywords ?? this.globalKeywords,
       rules: rules ?? this.rules,
     );
   }
@@ -83,6 +88,7 @@ class PaymentCaptureNotifier extends AsyncNotifier<PaymentCaptureState> {
       isEnabled: config.isEnabled,
       notifyOnSuccess: config.notifyOnSuccess,
       defaultCategoryId: resolvedDefaultCatId ?? config.defaultCategoryId,
+      globalKeywords: config.globalKeywords,
       rules: config.rules,
     );
   }
@@ -180,11 +186,38 @@ class PaymentCaptureNotifier extends AsyncNotifier<PaymentCaptureState> {
     _mutateState((s) => s.copyWith(rules: updated));
   }
 
+  Future<void> updateGlobalBodyKeywords(List<String> keywords) async {
+    final normalized = GlobalKeywordPolicy.normalizeKeywords(keywords);
+    await ref
+        .read(paymentCaptureRepositoryProvider)
+        .saveGlobalBodyKeywords(normalized);
+    _mutateState(
+      (s) => s.copyWith(
+        globalKeywords: s.globalKeywords.copyWith(bodyKeywords: normalized),
+      ),
+    );
+  }
+
+  Future<void> updateGlobalExcludeKeywords(List<String> keywords) async {
+    final normalized = GlobalKeywordPolicy.normalizeKeywords(keywords);
+    await ref
+        .read(paymentCaptureRepositoryProvider)
+        .saveGlobalExcludeKeywords(normalized);
+    _mutateState(
+      (s) => s.copyWith(
+        globalKeywords: s.globalKeywords.copyWith(excludeKeywords: normalized),
+      ),
+    );
+  }
+
   Future<void> resetRules() async {
     final repo = ref.read(paymentCaptureRepositoryProvider);
     await repo.resetToDefaultRules();
-    final fresh = await repo.getRules();
-    _mutateState((s) => s.copyWith(rules: fresh));
+    final freshRules = await repo.getRules();
+    final freshGlobal = await repo.getGlobalKeywords();
+    _mutateState(
+      (s) => s.copyWith(rules: freshRules, globalKeywords: freshGlobal),
+    );
   }
 
   Future<bool> simulateNotification(SimulatedNotification notification) {

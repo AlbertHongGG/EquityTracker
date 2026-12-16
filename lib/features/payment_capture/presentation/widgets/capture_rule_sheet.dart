@@ -8,8 +8,8 @@ import 'package:equity_tracker/core/widgets/sheet/lens_wise_sheet_handle.dart';
 import 'package:equity_tracker/core/widgets/sheet/lens_wise_sheet_header.dart';
 import 'package:equity_tracker/core/widgets/sheet/lens_wise_text_field.dart';
 import 'package:equity_tracker/features/category/data/category_model.dart';
-import 'package:equity_tracker/features/payment_capture/data/default_capture_rules.dart';
 import 'package:equity_tracker/features/payment_capture/domain/models/capture_rule.dart';
+import 'package:equity_tracker/features/payment_capture/domain/models/global_keyword_policy.dart';
 import 'package:equity_tracker/features/payment_capture/domain/models/match_policy.dart';
 import 'package:equity_tracker/features/payment_capture/presentation/widgets/category_picker_sheet.dart';
 import 'package:equity_tracker/features/transaction/providers/transaction_notifier.dart';
@@ -69,10 +69,10 @@ class _CaptureRuleSheetState extends ConsumerState<CaptureRuleSheet> {
     _titleKwCtrl =
         TextEditingController(text: rule?.titleKeywords.join(', ') ?? '');
     _bodyKwCtrl = TextEditingController(
-      text: (rule?.bodyKeywords ?? commonExpenseKeywords).join(', '),
+      text: rule?.bodyKeywords.join(', ') ?? '',
     );
     _excludeKwCtrl = TextEditingController(
-      text: (rule?.excludeKeywords ?? commonExcludeKeywords).join(', '),
+      text: rule?.excludeKeywords.join(', ') ?? '',
     );
     _pkgCtrl = TextEditingController(text: rule?.packageNames.join(', ') ?? '');
     _matchPolicy = rule?.matchPolicy ?? MatchPolicy.packageOrTitle;
@@ -91,13 +91,8 @@ class _CaptureRuleSheetState extends ConsumerState<CaptureRuleSheet> {
     super.dispose();
   }
 
-  List<String> _splitKeywords(String text) {
-    return text
-        .split(RegExp(r'[,，]'))
-        .map((s) => s.trim())
-        .where((s) => s.isNotEmpty)
-        .toList();
-  }
+  List<String> _splitKeywords(String text) =>
+      GlobalKeywordPolicy.parseCommaSeparated(text);
 
   void _submit() {
     final name = _nameCtrl.text.trim();
@@ -122,8 +117,8 @@ class _CaptureRuleSheetState extends ConsumerState<CaptureRuleSheet> {
       matchPolicy: _matchPolicy,
       packageNames: pkgNames,
       titleKeywords: titleKw,
-      bodyKeywords: bodyKw.isNotEmpty ? bodyKw : commonExpenseKeywords,
-      excludeKeywords: excludeKw.isNotEmpty ? excludeKw : commonExcludeKeywords,
+      bodyKeywords: bodyKw,
+      excludeKeywords: excludeKw,
       transactionTitle: txTitle,
       categoryId: _selectedCategoryId,
       currencyCode: _selectedCurrencyCode,
@@ -257,13 +252,13 @@ class _CaptureRuleSheetState extends ConsumerState<CaptureRuleSheet> {
                       LensWiseTextField(
                         controller: _bodyKwCtrl,
                         label: 'Body Keywords',
-                        hint: 'e.g. 消費, 刷卡',
+                        hint: 'Extra / overrides Global Exclude',
                       ),
                       const SizedBox(height: 14),
                       LensWiseTextField(
                         controller: _excludeKwCtrl,
                         label: 'Exclude Keywords',
-                        hint: 'e.g. 驗證碼, 帳單',
+                        hint: 'Extra / overrides Global Body',
                       ),
                       const SizedBox(height: 14),
                       LensWiseTextField(

@@ -99,4 +99,98 @@ class RuleEvaluatorTest {
         )
         assertNull(evaluator.evaluate(event, listOf(bankRule(isEnabled = false))))
     }
+
+    @Test
+    fun `local body keyword overrides global exclude keyword`() {
+        val global = GlobalKeywordPolicy(
+            bodyKeywords = listOf("消費", "刷卡"),
+            excludeKeywords = listOf("元", "驗證碼")
+        )
+        val esunWithOverride = bankRule().copy(
+            bodyKeywords = listOf("元"),
+            excludeKeywords = emptyList()
+        )
+        val event = RawNotificationEvent(
+            key = "k6",
+            packageName = "com.esunbank",
+            title = "玉山銀行",
+            body = "玉山刷卡 280 元",
+            timestamp = 1000L
+        )
+
+        val matched = evaluator.evaluate(event, listOf(esunWithOverride), global)
+        assertEquals("esun", matched?.id)
+    }
+
+    @Test
+    fun `overriding one global exclude keyword still respects other global exclude keywords`() {
+        val global = GlobalKeywordPolicy(
+            bodyKeywords = listOf("消費", "刷卡"),
+            excludeKeywords = listOf("元", "驗證碼")
+        )
+        val esunWithOverride = bankRule().copy(
+            bodyKeywords = listOf("元"),
+            excludeKeywords = emptyList()
+        )
+        val otpEvent = RawNotificationEvent(
+            key = "k7",
+            packageName = "com.esunbank",
+            title = "玉山銀行",
+            body = "玉山驗證碼 123456（交易 0 元）",
+            timestamp = 1000L
+        )
+
+        assertNull(evaluator.evaluate(otpEvent, listOf(esunWithOverride), global))
+    }
+
+    @Test
+    fun `local exclude keyword overrides global body keyword case-insensitively`() {
+        val global = GlobalKeywordPolicy(
+            bodyKeywords = listOf("TWD", "消費"),
+            excludeKeywords = listOf("驗證碼")
+        )
+        val ruleWithLocalExclude = bankRule().copy(
+            bodyKeywords = emptyList(),
+            excludeKeywords = listOf("twd")
+        )
+        val event = RawNotificationEvent(
+            key = "k8",
+            packageName = "com.esunbank",
+            title = "玉山銀行",
+            body = "帳務通知 TWD 500",
+            timestamp = 1000L
+        )
+
+        assertNull(evaluator.evaluate(event, listOf(ruleWithLocalExclude), global))
+    }
+
+    @Test
+    fun `rule with empty local keywords inherits global body and exclude keywords`() {
+        val global = GlobalKeywordPolicy(
+            bodyKeywords = listOf("刷卡", "消費"),
+            excludeKeywords = listOf("退款")
+        )
+        val leanRule = bankRule().copy(
+            bodyKeywords = emptyList(),
+            excludeKeywords = emptyList()
+        )
+
+        val expenseEvent = RawNotificationEvent(
+            key = "k9",
+            packageName = "com.esunbank",
+            title = "玉山銀行",
+            body = "刷卡 350",
+            timestamp = 1000L
+        )
+        val refundEvent = RawNotificationEvent(
+            key = "k10",
+            packageName = "com.esunbank",
+            title = "玉山銀行",
+            body = "刷卡退款 350",
+            timestamp = 1000L
+        )
+
+        assertEquals("esun", evaluator.evaluate(expenseEvent, listOf(leanRule), global)?.id)
+        assertNull(evaluator.evaluate(refundEvent, listOf(leanRule), global))
+    }
 }

@@ -41,7 +41,7 @@ class PaymentCapturePipeline(
             return false
         }
 
-        val matchedRule = ruleEvaluator.evaluate(event, config.rules)
+        val matchedRule = ruleEvaluator.evaluate(event, config.rules, config.globalKeywords)
         if (matchedRule == null) {
             Log.d(TAG, "Notification did not match any capture rule.")
             return false

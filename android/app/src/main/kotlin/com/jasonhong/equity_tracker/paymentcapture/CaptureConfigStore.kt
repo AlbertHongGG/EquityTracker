@@ -13,7 +13,9 @@ class CaptureConfigStore {
         private const val KEY_ENABLED = "flutter.payment_capture_enabled"
         private const val KEY_NOTIFY = "flutter.payment_capture_notify_on_success"
         private const val KEY_DEFAULT_CATEGORY_ID = "flutter.payment_capture_default_category_id"
-        private const val KEY_RULES_V1 = "flutter.payment_capture_rules_v1"
+        private const val KEY_GLOBAL_BODY_KEYWORDS = "flutter.payment_capture_global_body_keywords"
+        private const val KEY_GLOBAL_EXCLUDE_KEYWORDS = "flutter.payment_capture_global_exclude_keywords"
+        private const val KEY_RULES_V2 = "flutter.payment_capture_rules_v2"
     }
 
     fun load(context: Context): CaptureConfig {
@@ -21,7 +23,9 @@ class CaptureConfigStore {
         val isEnabled = prefs.getBoolean(KEY_ENABLED, true)
         val notifyOnSuccess = prefs.getBoolean(KEY_NOTIFY, true)
         val defaultCategoryId = prefs.getString(KEY_DEFAULT_CATEGORY_ID, null)
-        val rulesJson = prefs.getString(KEY_RULES_V1, null)
+        val globalBodyKeywords = parseStringListJson(prefs.getString(KEY_GLOBAL_BODY_KEYWORDS, null))
+        val globalExcludeKeywords = parseStringListJson(prefs.getString(KEY_GLOBAL_EXCLUDE_KEYWORDS, null))
+        val rulesJson = prefs.getString(KEY_RULES_V2, null)
 
         val rules = if (!rulesJson.isNullOrEmpty()) {
             parseRules(rulesJson)
@@ -33,8 +37,22 @@ class CaptureConfigStore {
             isEnabled = isEnabled,
             notifyOnSuccess = notifyOnSuccess,
             defaultCategoryId = defaultCategoryId,
+            globalKeywords = GlobalKeywordPolicy(
+                bodyKeywords = globalBodyKeywords,
+                excludeKeywords = globalExcludeKeywords
+            ),
             rules = rules
         )
+    }
+
+    private fun parseStringListJson(jsonStr: String?): List<String> {
+        if (jsonStr.isNullOrEmpty()) return emptyList()
+        return try {
+            toStringList(JSONArray(jsonStr))
+        } catch (e: Exception) {
+            Log.e(TAG, "Failed to parse global keyword list", e)
+            emptyList()
+        }
     }
 
     private fun parseRules(jsonStr: String): List<CaptureRule> {
@@ -60,7 +78,7 @@ class CaptureConfigStore {
                 )
             }
         } catch (e: Exception) {
-            Log.e(TAG, "Failed to parse payment_capture_rules_v1", e)
+            Log.e(TAG, "Failed to parse payment_capture_rules_v2", e)
             return emptyList()
         }
         return list
