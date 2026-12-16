@@ -153,8 +153,12 @@ class _FakeNotionApiClient extends NotionApiClient {
   List<NotionRemoteRecord> fetchResults = [];
 
   Future<String?> Function(TransactionModel tx, String categoryName)? onCreate;
-  Future<bool> Function(String pageId, TransactionModel tx, String categoryName)?
-      onUpdate;
+  Future<NotionWriteOutcome> Function(
+    String pageId,
+    TransactionModel tx,
+    String categoryName,
+  )? onUpdate;
+  Future<NotionWriteOutcome> Function(String pageId)? onDelete;
 
   int _pageSeq = 1;
 
@@ -174,7 +178,7 @@ class _FakeNotionApiClient extends NotionApiClient {
   }
 
   @override
-  Future<bool> updateTransaction(
+  Future<NotionWriteOutcome> updateTransaction(
     String token,
     String pageId,
     TransactionModel transaction,
@@ -185,13 +189,19 @@ class _FakeNotionApiClient extends NotionApiClient {
       return await onUpdate!(pageId, transaction, categoryName ?? '');
     }
     await Future<void>.delayed(const Duration(milliseconds: 10));
-    return true;
+    return NotionWriteOutcome.succeeded;
   }
 
   @override
-  Future<bool> deleteTransaction(String token, String pageId) async {
+  Future<NotionWriteOutcome> deleteTransaction(
+    String token,
+    String pageId,
+  ) async {
     deletedPageIds.add(pageId);
-    return true;
+    if (onDelete != null) {
+      return await onDelete!(pageId);
+    }
+    return NotionWriteOutcome.succeeded;
   }
 
   @override
@@ -407,7 +417,7 @@ void main() {
         if (updateAttempt == 1) {
           await updateGate.future;
         }
-        return true;
+        return NotionWriteOutcome.succeeded;
       };
 
       final seeded = txRepo.seed(TransactionModel(
@@ -558,13 +568,117 @@ void main() {
         if (inFlight > maxInFlight) maxInFlight = inFlight;
         await Future<void>.delayed(const Duration(milliseconds: 20));
         inFlight--;
-        return true;
+        return NotionWriteOutcome.succeeded;
       };
 
       await trackedService.reconcileAll();
 
       expect(maxInFlight, inInclusiveRange(2, 3));
       expect(progressEvents.last, 1.0);
+    });
+
+    test('classifyNotionWriteResponse 精準區分 200 / 400 archived / 404 / 暫態失敗',
+        () {
+      expect(
+        classifyNotionWriteResponse(200, '{}'),
+        NotionWriteOutcome.succeeded,
+      );
+      expect(
+        classifyNotionWriteResponse(
+          400,
+          '{"object":"error","status":400,"code":"validation_error","message":"Can\'t edit block that is archived. You must unarchive the block before editing."}',
+        ),
+        NotionWriteOutcome.remoteGoneOrArchived,
+      );
+      expect(
+        classifyNotionWriteResponse(404, '{"code":"object_not_found"}'),
+        NotionWriteOutcome.remoteGoneOrArchived,
+      );
+      expect(
+        classifyNotionWriteResponse(
+          400,
+          '{"code":"validation_error","message":"Invalid property value"}',
+        ),
+        NotionWriteOutcome.transientFailure,
+      );
+      expect(
+        classifyNotionWriteResponse(429, '{"code":"rate_limited"}'),
+        NotionWriteOutcome.transientFailure,
+      );
+      expect(
+        classifyNotionWriteResponse(500, 'Internal Server Error'),
+        NotionWriteOutcome.transientFailure,
+      );
+    });
+
+    test('pendingDelete 遭遇 400 archived / 404 時採冪等成功立即清理本地毒丸，暫態錯誤則保留重試',
+        () async {
+      final archivedTx = txRepo.seed(
+        TransactionModel(
+          notionId: 'page_archived',
+          title: '已封存毒丸',
+          type: TransactionType.expense,
+          money: Money(minorUnits: 50, currencyCode: 'TWD'),
+          categoryId: 'cat_food',
+          date: now,
+          createdAt: now,
+          syncStatus: SyncStatus.pendingDelete,
+        ),
+      );
+      final transientTx = txRepo.seed(
+        TransactionModel(
+          notionId: 'page_timeout',
+          title: '網路逾時待刪',
+          type: TransactionType.expense,
+          money: Money(minorUnits: 80, currencyCode: 'TWD'),
+          categoryId: 'cat_food',
+          date: now,
+          createdAt: now,
+          syncStatus: SyncStatus.pendingDelete,
+        ),
+      );
+
+      apiClient.onDelete = (pageId) async {
+        if (pageId == 'page_archived') {
+          return NotionWriteOutcome.remoteGoneOrArchived;
+        }
+        return NotionWriteOutcome.transientFailure;
+      };
+
+      await service.pushPendingChanges(silent: true);
+
+      expect(txRepo.store.containsKey(archivedTx.id), isFalse);
+      expect(txRepo.store.containsKey(transientTx.id), isTrue);
+      expect(
+        txRepo.store[transientTx.id]?.syncStatus,
+        SyncStatus.pendingDelete,
+      );
+    });
+
+    test('pendingUpdate 遭遇 400 archived 時自動重建遠端頁面並更新新 notionId', () async {
+      final tx = txRepo.seed(
+        TransactionModel(
+          notionId: 'page_old_archived',
+          title: '修改後的項目',
+          type: TransactionType.expense,
+          money: Money(minorUnits: 280, currencyCode: 'TWD'),
+          categoryId: 'cat_food',
+          date: now,
+          createdAt: now,
+          syncStatus: SyncStatus.pendingUpdate,
+          syncVersion: 2,
+        ),
+      );
+
+      apiClient.onUpdate = (_, _, _) async =>
+          NotionWriteOutcome.remoteGoneOrArchived;
+
+      await service.pushPendingChanges(silent: true);
+
+      expect(apiClient.createdPayloads, hasLength(1));
+      final updated = txRepo.store[tx.id]!;
+      expect(updated.notionId, 'notion_page_1');
+      expect(updated.syncStatus, SyncStatus.synced);
     });
   });
 }

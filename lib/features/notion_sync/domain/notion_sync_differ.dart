@@ -7,6 +7,7 @@ class NotionSyncPlan {
   final List<TransactionModel> toCreateRemote;
   final List<TransactionModel> toUpdateRemote;
   final List<TransactionModel> toDeleteRemote;
+  final List<TransactionModel> toFinalizeDeleteLocal;
   final List<TransactionModel> toMarkSyncedLocal;
   final List<TransactionModel> toUpsertLocal;
   final int skippedCount;
@@ -15,6 +16,7 @@ class NotionSyncPlan {
     this.toCreateRemote = const [],
     this.toUpdateRemote = const [],
     this.toDeleteRemote = const [],
+    this.toFinalizeDeleteLocal = const [],
     this.toMarkSyncedLocal = const [],
     this.toUpsertLocal = const [],
     this.skippedCount = 0,
@@ -25,6 +27,7 @@ class NotionSyncPlan {
 
   bool get isEmpty =>
       totalRemoteOperations == 0 &&
+      toFinalizeDeleteLocal.isEmpty &&
       toMarkSyncedLocal.isEmpty &&
       toUpsertLocal.isEmpty;
 }
@@ -42,6 +45,7 @@ class NotionSyncDiffer {
     final toCreateRemote = <TransactionModel>[];
     final toUpdateRemote = <TransactionModel>[];
     final toDeleteRemote = <TransactionModel>[];
+    final toFinalizeDeleteLocal = <TransactionModel>[];
     final toMarkSyncedLocal = <TransactionModel>[];
     final toUpsertLocal = <TransactionModel>[];
     var skippedCount = 0;
@@ -55,8 +59,16 @@ class NotionSyncDiffer {
 
     for (final local in localTransactions) {
       if (local.syncStatus == SyncStatus.pendingDelete) {
-        toDeleteRemote.add(local);
-        if (local.notionId != null) matchedRemoteIds.add(local.notionId!);
+        final notionId = local.notionId;
+        if (notionId != null &&
+            notionId.isNotEmpty &&
+            remoteById.containsKey(notionId)) {
+          toDeleteRemote.add(local);
+          matchedRemoteIds.add(notionId);
+        } else {
+          // 遠端已不存在／已封存，直接本地清理，零無意義 API 請求。
+          toFinalizeDeleteLocal.add(local);
+        }
         continue;
       }
 
@@ -108,6 +120,7 @@ class NotionSyncDiffer {
       toCreateRemote: toCreateRemote,
       toUpdateRemote: toUpdateRemote,
       toDeleteRemote: toDeleteRemote,
+      toFinalizeDeleteLocal: toFinalizeDeleteLocal,
       toMarkSyncedLocal: toMarkSyncedLocal,
       toUpsertLocal: toUpsertLocal,
       skippedCount: skippedCount,

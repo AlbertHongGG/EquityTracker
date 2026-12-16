@@ -250,7 +250,7 @@ class NotionApiClient {
     return null;
   }
 
-  Future<bool> updateTransaction(
+  Future<NotionWriteOutcome> updateTransaction(
     String token,
     String pageId,
     TransactionModel transaction,
@@ -295,13 +295,16 @@ class NotionApiClient {
               ),
             );
 
-      return response.statusCode == 200;
+      return classifyNotionWriteResponse(response.statusCode, response.body);
     } catch (e) {
-      return false;
+      return NotionWriteOutcome.transientFailure;
     }
   }
 
-  Future<bool> deleteTransaction(String token, String pageId) async {
+  Future<NotionWriteOutcome> deleteTransaction(
+    String token,
+    String pageId,
+  ) async {
     try {
       final url = Uri.parse('$_kApiUrl/$pageId');
       final body = {'archived': true};
@@ -336,9 +339,9 @@ class NotionApiClient {
               ),
             );
 
-      return response.statusCode == 200;
+      return classifyNotionWriteResponse(response.statusCode, response.body);
     } catch (e) {
-      return false;
+      return NotionWriteOutcome.transientFailure;
     }
   }
 }

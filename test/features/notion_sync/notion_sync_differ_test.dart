@@ -108,5 +108,29 @@ void main() {
 
       expect(filtered.map((t) => t.notionId).toList(), ['p3']);
     });
+
+    test('planReconcile routes missing-on-remote pendingDelete to local finalize with 0 remote calls', () {
+      final stillOnRemote = makeExpense(
+        id: 1,
+        notionId: 'page_alive',
+        status: SyncStatus.pendingDelete,
+      );
+      final alreadyArchivedOnRemote = makeExpense(
+        id: 2,
+        notionId: 'page_gone',
+        status: SyncStatus.pendingDelete,
+      );
+
+      final plan = NotionSyncDiffer.planReconcile(
+        localTransactions: [stillOnRemote, alreadyArchivedOnRemote],
+        remoteRecords: [
+          NotionRemoteRecord(transaction: makeExpense(notionId: 'page_alive')),
+        ],
+      );
+
+      expect(plan.toDeleteRemote, [stillOnRemote]);
+      expect(plan.toFinalizeDeleteLocal, [alreadyArchivedOnRemote]);
+      expect(plan.toUpsertLocal, isEmpty);
+    });
   });
 }

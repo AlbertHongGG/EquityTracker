@@ -10,6 +10,7 @@ import 'package:equity_tracker/features/notion_sync/controllers/notion_config_co
 import 'package:equity_tracker/features/notion_sync/controllers/sync_progress_controller.dart';
 import 'package:equity_tracker/features/notion_sync/data/notion_api_client.dart';
 import 'package:equity_tracker/features/notion_sync/data/notion_date_codec.dart';
+import 'package:equity_tracker/features/notion_sync/domain/notion_models.dart';
 import 'package:equity_tracker/features/notion_sync/domain/notion_sync_differ.dart';
 import 'package:equity_tracker/features/notion_sync/domain/sync_progress_calculator.dart';
 import 'package:equity_tracker/features/notion_sync/domain/sync_state_repository.dart';
@@ -200,6 +201,11 @@ class NotionSyncService {
         return;
       }
 
+      for (final tx in plan.toFinalizeDeleteLocal) {
+        if (tx.id == null) continue;
+        await _transactionRepository.finalizeRemoteDelete(tx.id!);
+      }
+
       for (final tx in plan.toMarkSyncedLocal) {
         if (tx.id == null) continue;
         await _transactionRepository.markUpdatedOnRemote(
@@ -229,7 +235,9 @@ class NotionSyncService {
         await _transactionRepository
             .batchUpsertTransactions(plan.toUpsertLocal);
         await _onTransactionsSynced();
-      } else if (plan.toMarkSyncedLocal.isNotEmpty && remoteBatch.isEmpty) {
+      } else if ((plan.toMarkSyncedLocal.isNotEmpty ||
+              plan.toFinalizeDeleteLocal.isNotEmpty) &&
+          remoteBatch.isEmpty) {
         await _onTransactionsSynced();
       }
 
@@ -437,9 +445,11 @@ class NotionSyncService {
     // 若為既有頁面更新（含 Reconcile 補齊已為 synced 的遠端缺欄頁面），統一走 PATCH。
     if (tx.syncStatus == SyncStatus.pendingDelete) {
       if (tx.notionId != null && tx.notionId!.isNotEmpty) {
-        final success =
+        final outcome =
             await _apiClient.deleteTransaction(token, tx.notionId!);
-        if (success) {
+        // 刪除採冪等語意：200 成功或遠端已封存／不存在皆直接清理本地紀錄，徹底防堵毒丸重試。
+        if (outcome == NotionWriteOutcome.succeeded ||
+            outcome == NotionWriteOutcome.remoteGoneOrArchived) {
           await _transactionRepository.finalizeRemoteDelete(txId);
           return true;
         }
@@ -450,39 +460,66 @@ class NotionSyncService {
     }
 
     if (tx.notionId == null || tx.notionId!.isEmpty) {
-      final newId = await _apiClient.createTransaction(
-        token,
-        dbId,
-        tx,
-        categoryName,
+      return _createRemoteAndMarkSynced(
+        token: token,
+        dbId: dbId,
+        tx: tx,
+        txId: txId,
+        categoryName: categoryName,
       );
-      if (newId != null) {
-        await _transactionRepository.markCreatedOnRemote(
-          id: txId,
-          notionId: newId,
-        );
-        if (tx.syncStatus == SyncStatus.pendingUpdate) {
-          await _transactionRepository.markUpdatedOnRemote(
-            id: txId,
-            expectedSyncVersion: tx.syncVersion,
-          );
-        }
-        return true;
-      }
-      return false;
     }
 
-    final success = await _apiClient.updateTransaction(
+    final outcome = await _apiClient.updateTransaction(
       token,
       tx.notionId!,
       tx,
       categoryName,
     );
-    if (success) {
-      await _transactionRepository.markUpdatedOnRemote(
+    switch (outcome) {
+      case NotionWriteOutcome.succeeded:
+        await _transactionRepository.markUpdatedOnRemote(
+          id: txId,
+          expectedSyncVersion: tx.syncVersion,
+        );
+        return true;
+      case NotionWriteOutcome.remoteGoneOrArchived:
+        // 遠端頁面已遭外部封存或刪除：自動重建新頁並重新綁定 notionId，避免永久卡死 400。
+        return _createRemoteAndMarkSynced(
+          token: token,
+          dbId: dbId,
+          tx: tx,
+          txId: txId,
+          categoryName: categoryName,
+        );
+      case NotionWriteOutcome.transientFailure:
+        return false;
+    }
+  }
+
+  Future<bool> _createRemoteAndMarkSynced({
+    required String token,
+    required String dbId,
+    required TransactionModel tx,
+    required int txId,
+    required String? categoryName,
+  }) async {
+    final newId = await _apiClient.createTransaction(
+      token,
+      dbId,
+      tx,
+      categoryName,
+    );
+    if (newId != null) {
+      await _transactionRepository.markCreatedOnRemote(
         id: txId,
-        expectedSyncVersion: tx.syncVersion,
+        notionId: newId,
       );
+      if (tx.syncStatus == SyncStatus.pendingUpdate) {
+        await _transactionRepository.markUpdatedOnRemote(
+          id: txId,
+          expectedSyncVersion: tx.syncVersion,
+        );
+      }
       return true;
     }
     return false;
