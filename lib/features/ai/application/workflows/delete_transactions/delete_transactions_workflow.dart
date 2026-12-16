@@ -69,7 +69,7 @@ class DeleteTransactionsWorkflow implements IAIWorkflow {
         final trimmed = userReply.trim();
 
         // 1. 確定性快捷按鈕：確認刪除（直接使用鎖定的快照 IDs，零 LLM 延遲）
-        if (trimmed == DeleteConfirmationActions.confirm) {
+        if (trimmed == DeleteConfirmationActions.confirmPayload) {
           onProgress?.call(
             '正在刪除 ${suspendedState.matchedTransactions.length} 筆記帳項目...',
           );
@@ -87,7 +87,7 @@ class DeleteTransactionsWorkflow implements IAIWorkflow {
         }
 
         // 2. 確定性快捷按鈕：取消操作
-        if (trimmed == DeleteConfirmationActions.cancel) {
+        if (trimmed == DeleteConfirmationActions.cancelPayload) {
           return const WorkflowCompleted(
             message: '已取消刪除操作，未變更任何記帳項目。',
           );

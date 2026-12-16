@@ -184,7 +184,9 @@ class _AiInputBottomSheetState extends ConsumerState<AiInputBottomSheet> {
                           return ActionPromptCards(
                             suspendedState: sessionState.suspendedState!,
                             isDark: isDark,
-                            onOptionSelected: (option) => _handleSubmit(option),
+                            onActionSelected: (action) => ref
+                                .read(aiSessionControllerProvider.notifier)
+                                .submitAction(action),
                             onCancel: () => ref
                                 .read(aiSessionControllerProvider.notifier)
                                 .cancelActiveWorkflow(),

@@ -6,8 +6,10 @@ import 'package:equity_tracker/features/ai/domain/models/workflow_step_result.da
 
 /// 範圍刪除確認卡片之確定性快捷指令常數
 abstract final class DeleteConfirmationActions {
-  static const String confirm = '確認刪除';
-  static const String cancel = '取消';
+  static const String confirmLabel = '確認刪除';
+  static const String cancelLabel = '取消';
+  static const String confirmPayload = '__CONFIRM_DELETE_TRANSACTIONS__';
+  static const String cancelPayload = '__CANCEL_DELETE_TRANSACTIONS__';
 }
 
 sealed class DeleteTransactionsSuspendedState extends WorkflowSuspendedState {
@@ -53,9 +55,9 @@ final class DeleteConfirmationState extends DeleteTransactionsSuspendedState {
         affectedCount: matchedTransactions.length,
         totalAmountSummary: totalAmountSummary,
         previewItems: matchedTransactions,
-        confirmLabel: DeleteConfirmationActions.confirm,
-        confirmPayload: DeleteConfirmationActions.confirm,
-        cancelLabel: DeleteConfirmationActions.cancel,
-        cancelPayload: DeleteConfirmationActions.cancel,
+        confirmLabel: DeleteConfirmationActions.confirmLabel,
+        confirmPayload: DeleteConfirmationActions.confirmPayload,
+        cancelLabel: DeleteConfirmationActions.cancelLabel,
+        cancelPayload: DeleteConfirmationActions.cancelPayload,
       );
 }

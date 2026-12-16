@@ -8,6 +8,7 @@ import 'package:equity_tracker/features/ai/domain/entities/ai_transaction_update
 import 'package:equity_tracker/features/ai/domain/entities/transaction_modification_models.dart';
 import 'package:equity_tracker/features/ai/domain/entities/transaction_query_criteria.dart';
 import 'package:equity_tracker/features/ai/domain/models/chat_message.dart';
+import 'package:equity_tracker/features/ai/domain/models/workflow_interaction_spec.dart';
 import 'package:equity_tracker/features/ai/presentation/widgets/action_prompt_cards.dart';
 import 'package:equity_tracker/features/ai/presentation/widgets/attachment_result_cards.dart';
 
@@ -39,7 +40,7 @@ void main() {
   testWidgets('ModificationConfirmationSpec 支援 Diff 預覽、展開收合與確認/取消按鈕回傳', (
     tester,
   ) async {
-    String? selectedPayload;
+    WorkflowActionSelection? selectedAction;
     final proposals = List.generate(7, (i) => _makeProposal(i + 1));
 
     final state = ModificationConfirmationState(
@@ -61,7 +62,7 @@ void main() {
             child: ActionPromptCards(
               suspendedState: state,
               isDark: false,
-              onOptionSelected: (payload) => selectedPayload = payload,
+              onActionSelected: (action) => selectedAction = action,
             ),
           ),
         ),
@@ -81,15 +82,19 @@ void main() {
     await tester.ensureVisible(find.text('確認修改'));
     await tester.tap(find.text('確認修改'));
     expect(
-      selectedPayload,
-      ModificationConfirmationState.confirmActionPayload,
+      selectedAction,
+      const WorkflowActionSelection.silent(
+        ModificationConfirmationState.confirmActionPayload,
+      ),
     );
 
     await tester.ensureVisible(find.text('取消'));
     await tester.tap(find.text('取消'));
     expect(
-      selectedPayload,
-      ModificationConfirmationState.cancelActionPayload,
+      selectedAction,
+      const WorkflowActionSelection.silent(
+        ModificationConfirmationState.cancelActionPayload,
+      ),
     );
   });
 

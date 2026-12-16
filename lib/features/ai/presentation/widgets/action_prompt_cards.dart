@@ -11,14 +11,14 @@ import 'package:equity_tracker/features/ai/presentation/widgets/transaction_modi
 class ActionPromptCards extends StatelessWidget {
   final WorkflowSuspendedState suspendedState;
   final bool isDark;
-  final void Function(String option) onOptionSelected;
+  final void Function(WorkflowActionSelection action) onActionSelected;
   final VoidCallback? onCancel;
 
   const ActionPromptCards({
     super.key,
     required this.suspendedState,
     required this.isDark,
-    required this.onOptionSelected,
+    required this.onActionSelected,
     this.onCancel,
   });
 
@@ -134,7 +134,9 @@ class ActionPromptCards extends StatelessWidget {
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(20),
                       ),
-                      onPressed: () => onOptionSelected(option),
+                      onPressed: () => onActionSelected(
+                        WorkflowActionSelection.echo(option),
+                      ),
                     ),
                   );
                 }).toList(),
@@ -346,7 +348,9 @@ class ActionPromptCards extends StatelessWidget {
           Row(
             children: [
               TextButton(
-                onPressed: () => onOptionSelected(spec.cancelPayload),
+                onPressed: () => onActionSelected(
+                  WorkflowActionSelection.silent(spec.cancelPayload),
+                ),
                 style: TextButton.styleFrom(
                   foregroundColor: isDark ? Colors.white54 : Colors.black54,
                   padding: const EdgeInsets.symmetric(
@@ -365,7 +369,9 @@ class ActionPromptCards extends StatelessWidget {
               const SizedBox(width: 8),
               Expanded(
                 child: FilledButton.icon(
-                  onPressed: () => onOptionSelected(spec.confirmPayload),
+                  onPressed: () => onActionSelected(
+                    WorkflowActionSelection.silent(spec.confirmPayload),
+                  ),
                   icon: const Icon(Icons.delete_forever_rounded, size: 18),
                   label: Text(
                     spec.confirmLabel,
@@ -511,7 +517,9 @@ class ActionPromptCards extends StatelessWidget {
           Row(
             children: [
               TextButton(
-                onPressed: () => onOptionSelected(spec.cancelPayload),
+                onPressed: () => onActionSelected(
+                  WorkflowActionSelection.silent(spec.cancelPayload),
+                ),
                 style: TextButton.styleFrom(
                   foregroundColor: isDark ? Colors.white54 : Colors.black54,
                   padding: const EdgeInsets.symmetric(
@@ -530,7 +538,9 @@ class ActionPromptCards extends StatelessWidget {
               const SizedBox(width: 8),
               Expanded(
                 child: FilledButton.icon(
-                  onPressed: () => onOptionSelected(spec.confirmPayload),
+                  onPressed: () => onActionSelected(
+                    WorkflowActionSelection.silent(spec.confirmPayload),
+                  ),
                   icon: const Icon(Icons.check_rounded, size: 18),
                   label: Text(
                     spec.confirmLabel,

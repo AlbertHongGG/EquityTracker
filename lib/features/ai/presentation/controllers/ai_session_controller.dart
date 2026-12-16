@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:equity_tracker/features/ai/di/ai_providers.dart';
 import 'package:equity_tracker/features/ai/domain/models/chat_message.dart';
+import 'package:equity_tracker/features/ai/domain/models/workflow_interaction_spec.dart';
 import 'package:equity_tracker/features/ai/domain/models/workflow_step_result.dart';
 
 export 'package:equity_tracker/features/ai/domain/models/chat_message.dart';
@@ -54,11 +55,33 @@ class AISessionController extends Notifier<AISessionState> {
     state = state.copyWith(thinkingSteps: [...state.thinkingSteps, msg]);
   }
 
+  /// 送出使用者自由輸入之對話文字（永遠產生使用者對話氣泡）
   Future<void> sendMessage(String input) async {
     final trimmed = input.trim();
     if (trimmed.isEmpty || state.isProcessing) return;
 
-    _addMessage(trimmed, ChatMessageType.user);
+    await _dispatchToOrchestrator(trimmed, userEchoText: trimmed);
+  }
+
+  /// 送出互動卡片觸發之結構化動作（silent 命令不產生使用者氣泡，echo 選項顯示自然語言回顯）
+  Future<void> submitAction(WorkflowActionSelection action) async {
+    final payload = action.payload.trim();
+    if (payload.isEmpty || state.isProcessing) return;
+
+    final echo = action.displayEchoText?.trim();
+    await _dispatchToOrchestrator(
+      payload,
+      userEchoText: (echo != null && echo.isNotEmpty) ? echo : null,
+    );
+  }
+
+  Future<void> _dispatchToOrchestrator(
+    String payload, {
+    String? userEchoText,
+  }) async {
+    if (userEchoText != null) {
+      _addMessage(userEchoText, ChatMessageType.user);
+    }
 
     final currentSuspended = state.suspendedState;
     state = state.copyWith(
@@ -70,7 +93,7 @@ class AISessionController extends Notifier<AISessionState> {
     try {
       final orchestrator = ref.read(aiOrchestratorProvider);
       final result = await orchestrator.handleInput(
-        trimmed,
+        payload,
         suspendedState: currentSuspended,
         onProgress: _addProgress,
       );

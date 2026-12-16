@@ -199,7 +199,7 @@ void main() {
       );
 
       final result = await workflow.resume(
-        DeleteConfirmationActions.confirm,
+        DeleteConfirmationActions.confirmPayload,
         confirmState,
       );
 
@@ -267,7 +267,10 @@ void main() {
       expect(spec.scopeSummary, '2026/11/20 ~ 2026/11/27 的「餐飲」分類');
       expect(newConfirmState.lockedTransactionIds, [40]);
 
-      await workflow.resume(DeleteConfirmationActions.confirm, newConfirmState);
+      await workflow.resume(
+        DeleteConfirmationActions.confirmPayload,
+        newConfirmState,
+      );
       expect(gateway.lastDeletedIds, [40]);
     });
 

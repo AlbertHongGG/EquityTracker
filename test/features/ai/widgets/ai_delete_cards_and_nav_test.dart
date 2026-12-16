@@ -9,6 +9,7 @@ import 'package:equity_tracker/features/ai/application/workflows/delete_transact
 import 'package:equity_tracker/features/ai/domain/entities/ai_transaction_summary.dart';
 import 'package:equity_tracker/features/ai/domain/entities/transaction_query_criteria.dart';
 import 'package:equity_tracker/features/ai/domain/models/chat_message.dart';
+import 'package:equity_tracker/features/ai/domain/models/workflow_interaction_spec.dart';
 import 'package:equity_tracker/features/ai/presentation/widgets/action_prompt_cards.dart';
 import 'package:equity_tracker/features/ai/presentation/widgets/attachment_result_cards.dart';
 
@@ -69,7 +70,7 @@ void main() {
     testWidgets(
         'ActionPromptCards renders clean title, scope pill, button hierarchy, and no verbose footer hint',
         (tester) async {
-      String? selectedAction;
+      WorkflowActionSelection? selectedAction;
       final state = DeleteConfirmationState(
         criteria: TransactionQueryCriteria(
           startDate: DateTime(2026, 11, 1),
@@ -101,7 +102,7 @@ void main() {
             body: ActionPromptCards(
               suspendedState: state,
               isDark: false,
-              onOptionSelected: (opt) => selectedAction = opt,
+              onActionSelected: (action) => selectedAction = action,
             ),
           ),
         ),
@@ -116,11 +117,21 @@ void main() {
 
       await tester.tap(find.text('取消'));
       await tester.pump();
-      expect(selectedAction, DeleteConfirmationActions.cancel);
+      expect(
+        selectedAction,
+        const WorkflowActionSelection.silent(
+          DeleteConfirmationActions.cancelPayload,
+        ),
+      );
 
       await tester.tap(find.text('確認刪除'));
       await tester.pump();
-      expect(selectedAction, DeleteConfirmationActions.confirm);
+      expect(
+        selectedAction,
+        const WorkflowActionSelection.silent(
+          DeleteConfirmationActions.confirmPayload,
+        ),
+      );
     });
 
     testWidgets(
@@ -191,7 +202,7 @@ void main() {
               child: ActionPromptCards(
                 suspendedState: suspended,
                 isDark: false,
-                onOptionSelected: (_) {},
+                onActionSelected: (_) {},
               ),
             ),
           ),

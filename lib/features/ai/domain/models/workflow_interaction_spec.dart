@@ -15,6 +15,39 @@ String formatGroupedMoneyTotals(List<AITransactionSummary> items) {
   return totals.values.map(CurrencyFormatter.format).join('、');
 }
 
+/// 互動卡片觸發之結構化動作提交 (Value Object)
+///
+/// 明確分離「送交工作流的協定值 [payload]」與「是否需於對話流顯示使用者回顯 [displayEchoText]」：
+/// - [WorkflowActionSelection.silent]：靜默命令（確認／取消等按鈕），不產生使用者對話氣泡。
+/// - [WorkflowActionSelection.echo]：具自然語言回顯之選項（單選店家／品項消歧義）。
+class WorkflowActionSelection {
+  final String payload;
+  final String? displayEchoText;
+
+  const WorkflowActionSelection({
+    required this.payload,
+    this.displayEchoText,
+  });
+
+  const WorkflowActionSelection.silent(this.payload) : displayEchoText = null;
+
+  const WorkflowActionSelection.echo(this.payload, {String? label})
+      : displayEchoText = label ?? payload;
+
+  bool get isSilent => displayEchoText == null;
+
+  @override
+  bool operator ==(Object other) {
+    if (identical(this, other)) return true;
+    return other is WorkflowActionSelection &&
+        other.payload == payload &&
+        other.displayEchoText == displayEchoText;
+  }
+
+  @override
+  int get hashCode => Object.hash(payload, displayEchoText);
+}
+
 /// 工作流掛起時的標準互動規格契約 (Sealed class)
 sealed class WorkflowInteractionSpec {
   const WorkflowInteractionSpec();

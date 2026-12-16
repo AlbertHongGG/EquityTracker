@@ -175,5 +175,53 @@ void main() {
       expect(aiMessages.single.text, contains('2025/11/30'));
       expect(aiMessages.single.payload, isA<LedgerQueryResultAttachment>());
     });
+
+    test('submitAction(silent) 應靜默送出協定 payload，絕不產生使用者對話氣泡', () async {
+      final orchestrator = _ControllableOrchestrator();
+      orchestrator.nextResult = const WorkflowCompleted(
+        message: '已取消本次帳務修改，未變更任何紀錄。',
+      );
+
+      final container = ProviderContainer(
+        overrides: [
+          aiOrchestratorProvider.overrideWithValue(orchestrator),
+        ],
+      );
+      addTearDown(container.dispose);
+
+      final controller = container.read(aiSessionControllerProvider.notifier);
+      await controller.submitAction(
+        const WorkflowActionSelection.silent('__CANCEL_MODIFY_TRANSACTIONS__'),
+      );
+
+      final state = container.read(aiSessionControllerProvider);
+      expect(state.messages.where((m) => m.type == ChatMessageType.user), isEmpty);
+      expect(state.messages, hasLength(1));
+      expect(state.messages.single.type, ChatMessageType.ai);
+      expect(state.messages.single.text, '已取消本次帳務修改，未變更任何紀錄。');
+    });
+
+    test('submitAction(echo) 應正常顯示自然語言選項回顯氣泡', () async {
+      final orchestrator = _ControllableOrchestrator();
+      orchestrator.nextResult = const WorkflowCompleted(message: '已完成。');
+
+      final container = ProviderContainer(
+        overrides: [
+          aiOrchestratorProvider.overrideWithValue(orchestrator),
+        ],
+      );
+      addTearDown(container.dispose);
+
+      final controller = container.read(aiSessionControllerProvider.notifier);
+      await controller.submitAction(
+        const WorkflowActionSelection.echo('50嵐'),
+      );
+
+      final state = container.read(aiSessionControllerProvider);
+      final userMessages =
+          state.messages.where((m) => m.type == ChatMessageType.user).toList();
+      expect(userMessages, hasLength(1));
+      expect(userMessages.single.text, '50嵐');
+    });
   });
 }
