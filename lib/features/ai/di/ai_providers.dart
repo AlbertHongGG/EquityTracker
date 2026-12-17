@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:equity_tracker/core/logging/providers/logging_providers.dart';
 import 'package:equity_tracker/core/providers/repository_providers.dart';
+import 'package:equity_tracker/core/providers/shared_prefs_provider.dart';
 import 'package:equity_tracker/features/ai/application/orchestrator/ai_orchestrator.dart';
 import 'package:equity_tracker/features/ai/application/workflows/bookkeeping/bookkeeping_workflow.dart';
 import 'package:equity_tracker/features/ai/application/workflows/delete_transactions/delete_transactions_workflow.dart';
@@ -9,7 +10,9 @@ import 'package:equity_tracker/features/ai/application/workflows/modify_transact
 import 'package:equity_tracker/features/ai/application/workflows/receipt_reclassify/receipt_reclassify_workflow.dart';
 import 'package:equity_tracker/features/ai/application/workflows/receipt_title_normalize/receipt_title_normalize_workflow.dart';
 import 'package:equity_tracker/features/ai/domain/entities/receipt_title_normalize_scope.dart';
+import 'package:equity_tracker/features/ai/domain/ports/i_ai_chat_history_repository.dart';
 import 'package:equity_tracker/features/ai/domain/ports/i_ledger_gateway.dart';
+import 'package:equity_tracker/features/ai/domain/ports/i_prompt_bookmark_repository.dart';
 import 'package:equity_tracker/features/ai/infrastructure/agents/batch_categorization_agent/batch_categorization_agent.dart';
 import 'package:equity_tracker/features/ai/infrastructure/agents/batch_merchant_name_agent/batch_merchant_name_agent.dart';
 import 'package:equity_tracker/features/ai/infrastructure/agents/correction_agent/correction_agent.dart';
@@ -28,6 +31,8 @@ import 'package:equity_tracker/features/ai/infrastructure/agents/validation_agen
 import 'package:equity_tracker/features/ai/infrastructure/gateways/ledger_gateway_impl.dart';
 import 'package:equity_tracker/features/ai/infrastructure/map/google_map_search_service.dart';
 import 'package:equity_tracker/features/ai/infrastructure/map/i_map_search_service.dart';
+import 'package:equity_tracker/features/ai/infrastructure/persistence/file_ai_chat_history_repository.dart';
+import 'package:equity_tracker/features/ai/infrastructure/persistence/prefs_prompt_bookmark_repository.dart';
 import 'package:equity_tracker/features/ai/infrastructure/providers/ai_provider.dart';
 import 'package:equity_tracker/features/ai/infrastructure/providers/provider_factory.dart';
 import 'package:equity_tracker/features/ai/presentation/controllers/ai_config_controller.dart';
@@ -69,6 +74,16 @@ final ledgerGatewayProvider = Provider<ILedgerGateway>((ref) {
     },
     defaultCurrencyCode: () => ref.read(selectedCurrencyProvider),
   );
+});
+
+final aiChatHistoryRepositoryProvider =
+    Provider<IAiChatHistoryRepository>((ref) {
+  return FileAiChatHistoryRepository();
+});
+
+final promptBookmarkRepositoryProvider =
+    Provider<IPromptBookmarkRepository>((ref) {
+  return PrefsPromptBookmarkRepository(ref.watch(sharedPreferencesProvider));
 });
 
 // --- Agent Providers ---

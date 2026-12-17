@@ -1,8 +1,9 @@
+import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:equity_tracker/features/ai/di/ai_providers.dart';
+import 'package:equity_tracker/features/ai/domain/entities/chat_message.dart';
 import 'package:equity_tracker/features/ai/domain/exceptions/ai_connection_error.dart';
 import 'package:equity_tracker/features/ai/domain/exceptions/ai_parsing_error.dart';
-import 'package:equity_tracker/features/ai/domain/entities/chat_message.dart';
 import 'package:equity_tracker/features/ai/domain/workflows/workflow_interaction_spec.dart';
 import 'package:equity_tracker/features/ai/domain/workflows/workflow_step_result.dart';
 
@@ -14,7 +15,7 @@ class AISessionState {
   final List<ChatMessage> messages;
   final List<String> thinkingSteps;
 
-  AISessionState({
+  const AISessionState({
     this.isProcessing = false,
     this.suspendedState,
     this.messages = const [],
@@ -30,7 +31,9 @@ class AISessionState {
   }) {
     return AISessionState(
       isProcessing: isProcessing ?? this.isProcessing,
-      suspendedState: clearSuspendedState ? null : (suspendedState ?? this.suspendedState),
+      suspendedState: clearSuspendedState
+          ? null
+          : (suspendedState ?? this.suspendedState),
       messages: messages ?? this.messages,
       thinkingSteps: thinkingSteps ?? this.thinkingSteps,
     );
@@ -38,12 +41,63 @@ class AISessionState {
 }
 
 class AISessionController extends Notifier<AISessionState> {
+  int _historyGeneration = 0;
+  bool _isDisposed = false;
+  bool _isHydrated = false;
+  Future<void>? _hydrationFuture;
+
   @override
   AISessionState build() {
-    return AISessionState();
+    _isDisposed = false;
+    _isHydrated = false;
+    _historyGeneration++;
+    ref.onDispose(() {
+      _isDisposed = true;
+    });
+    _hydrationFuture = _hydrateHistory(_historyGeneration);
+    return const AISessionState();
   }
 
-  void _addMessage(String text, ChatMessageType type, {ChatAttachmentPayload? payload}) {
+  /// 等待本地歷史還原完成（供測試或需要確保還原完畢的情境使用）
+  Future<void> ensureHydrated() => _hydrationFuture ?? Future.value();
+
+  Future<void> _hydrateHistory(int gen) async {
+    try {
+      final repo = ref.read(aiChatHistoryRepositoryProvider);
+      final loaded = await repo.loadMessages();
+      if (_isDisposed || gen != _historyGeneration) return;
+
+      _isHydrated = true;
+      if (loaded.isEmpty) return;
+
+      if (state.messages.isEmpty) {
+        state = state.copyWith(messages: loaded);
+      } else {
+        final existingIds = state.messages.map((m) => m.id).toSet();
+        final merged = [
+          ...loaded.where((m) => !existingIds.contains(m.id)),
+          ...state.messages,
+        ];
+        state = state.copyWith(messages: merged);
+        _persistCurrentMessages();
+      }
+    } catch (_) {
+      _isHydrated = true;
+    }
+  }
+
+  void _persistCurrentMessages() {
+    if (_isDisposed || !_isHydrated) return;
+    final repo = ref.read(aiChatHistoryRepositoryProvider);
+    final snapshot = List<ChatMessage>.unmodifiable(state.messages);
+    unawaited(repo.saveMessages(snapshot).catchError((_) {}));
+  }
+
+  void _addMessage(
+    String text,
+    ChatMessageType type, {
+    ChatAttachmentPayload? payload,
+  }) {
     final msg = ChatMessage(
       id: DateTime.now().microsecondsSinceEpoch.toString(),
       text: text,
@@ -51,6 +105,7 @@ class AISessionController extends Notifier<AISessionState> {
       payload: payload,
     );
     state = state.copyWith(messages: [...state.messages, msg]);
+    _persistCurrentMessages();
   }
 
   void _addProgress(String msg) {
@@ -88,7 +143,7 @@ class AISessionController extends Notifier<AISessionState> {
     final currentSuspended = state.suspendedState;
     state = state.copyWith(
       isProcessing: true,
-      thinkingSteps: [],
+      thinkingSteps: const [],
       clearSuspendedState: true,
     );
 
@@ -100,8 +155,10 @@ class AISessionController extends Notifier<AISessionState> {
         onProgress: _addProgress,
       );
 
+      if (_isDisposed) return;
       _handleResult(result);
     } catch (e) {
+      if (_isDisposed) return;
       _addMessage(_formatErrorMessage(e), ChatMessageType.error);
       // 保留先前的掛起狀態，避免暫態網路錯誤導致使用者多輪進度歸零
       state = state.copyWith(
@@ -127,6 +184,17 @@ class AISessionController extends Notifier<AISessionState> {
     if (state.isProcessing || state.suspendedState == null) return;
     _addMessage('已取消目前步驟，您可以開始新的需求。', ChatMessageType.system);
     state = state.copyWith(clearSuspendedState: true);
+  }
+
+  /// 徹底清空對話紀錄與持久化歷史檔（處理中時忽略以防止狀態競態）
+  Future<void> clearHistory() async {
+    if (state.isProcessing) return;
+    _historyGeneration++;
+    _isHydrated = true;
+    state = const AISessionState();
+    try {
+      await ref.read(aiChatHistoryRepositoryProvider).clearMessages();
+    } catch (_) {}
   }
 
   void _handleResult(WorkflowStepResult result) {

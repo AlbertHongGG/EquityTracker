@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:go_router/go_router.dart';
 import 'package:equity_tracker/core/widgets/glass_container.dart';
-import 'package:equity_tracker/features/ai/presentation/screens/ai_input_bottom_sheet.dart';
 import 'package:equity_tracker/features/app/widgets/center_action_dial_button.dart';
 
 class CustomBottomNavBar extends StatelessWidget {
@@ -32,7 +31,7 @@ class CustomBottomNavBar extends StatelessWidget {
               _buildNavItem(context, 1, FontAwesomeIcons.chartPie, 'Analysis'),
               CenterActionDialButton(
                 onActivate: (mode) => context.push(mode.routePath),
-                onLongPress: () => showAiInputBottomSheet(context),
+                onLongPress: () => context.push('/ai-assistant'),
               ),
               _buildNavItem(context, 2, FontAwesomeIcons.repeat, 'Recurring'),
               _buildNavItem(context, 3, FontAwesomeIcons.gear, 'Settings'),

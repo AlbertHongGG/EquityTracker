@@ -8,6 +8,7 @@ import 'package:equity_tracker/core/logging/presentation/screens/api_log_viewer_
 import 'package:equity_tracker/core/logging/presentation/screens/system_notification_log_screen.dart';
 import 'package:equity_tracker/core/providers/repository_providers.dart';
 import 'package:equity_tracker/core/router/global_navigator.dart';
+import 'package:equity_tracker/features/ai/presentation/screens/ai_assistant_screen.dart';
 import 'package:equity_tracker/features/app/screens/home_screen.dart';
 import 'package:equity_tracker/features/app/screens/splash_screen.dart';
 import 'package:equity_tracker/features/category/data/category_model.dart';
@@ -69,6 +70,10 @@ final goRouterProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: '/home',
         builder: (context, state) => const HomeScreen(),
+      ),
+      GoRoute(
+        path: '/ai-assistant',
+        builder: (context, state) => const AiAssistantScreen(),
       ),
       GoRoute(
         path: '/settings',

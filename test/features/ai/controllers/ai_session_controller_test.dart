@@ -7,6 +7,7 @@ import 'package:equity_tracker/features/ai/domain/entities/ledger_report_card_da
 import 'package:equity_tracker/features/ai/domain/enums/ai_intent.dart';
 import 'package:equity_tracker/features/ai/domain/exceptions/ai_connection_error.dart';
 import 'package:equity_tracker/features/ai/domain/exceptions/ai_parsing_error.dart';
+import 'package:equity_tracker/features/ai/domain/ports/i_ai_chat_history_repository.dart';
 import 'package:equity_tracker/features/ai/domain/workflows/workflow_interaction_spec.dart';
 import 'package:equity_tracker/features/ai/domain/workflows/workflow_step_result.dart';
 import 'package:equity_tracker/features/ai/infrastructure/agents/intent_router_agent/intent_router_agent.dart';
@@ -71,18 +72,45 @@ class _ControllableOrchestrator extends AIOrchestrator {
   }
 }
 
+class _InMemoryHistoryRepo implements IAiChatHistoryRepository {
+  List<ChatMessage> stored = [];
+
+  @override
+  Future<List<ChatMessage>> loadMessages() async =>
+      List<ChatMessage>.unmodifiable(stored);
+
+  @override
+  Future<void> saveMessages(List<ChatMessage> messages) async {
+    stored = List<ChatMessage>.from(messages);
+  }
+
+  @override
+  Future<void> clearMessages() async {
+    stored = [];
+  }
+}
+
 void main() {
+  ProviderContainer createContainer(
+    AIOrchestrator orchestrator, [
+    IAiChatHistoryRepository? historyRepo,
+  ]) {
+    return ProviderContainer(
+      overrides: [
+        aiOrchestratorProvider.overrideWithValue(orchestrator),
+        aiChatHistoryRepositoryProvider
+            .overrideWithValue(historyRepo ?? _InMemoryHistoryRepo()),
+      ],
+    );
+  }
+
   group('AISessionController Tests', () {
     test('處理中時重複呼叫 sendMessage 應被鎖定防止併發重入', () async {
       final orchestrator = _ControllableOrchestrator();
       final completer = Completer<WorkflowStepResult>();
       orchestrator.pendingCompleter = completer;
 
-      final container = ProviderContainer(
-        overrides: [
-          aiOrchestratorProvider.overrideWithValue(orchestrator),
-        ],
-      );
+      final container = createContainer(orchestrator);
       addTearDown(container.dispose);
 
       final controller = container.read(aiSessionControllerProvider.notifier);
@@ -106,11 +134,7 @@ void main() {
       const suspended = _StubSuspendedState();
       orchestrator.nextResult = const WorkflowRequiresInput(suspended);
 
-      final container = ProviderContainer(
-        overrides: [
-          aiOrchestratorProvider.overrideWithValue(orchestrator),
-        ],
-      );
+      final container = createContainer(orchestrator);
       addTearDown(container.dispose);
 
       final controller = container.read(aiSessionControllerProvider.notifier);
@@ -131,11 +155,7 @@ void main() {
       final orchestrator = _ControllableOrchestrator();
       orchestrator.nextResult = const WorkflowRequiresInput(_StubSuspendedState());
 
-      final container = ProviderContainer(
-        overrides: [
-          aiOrchestratorProvider.overrideWithValue(orchestrator),
-        ],
-      );
+      final container = createContainer(orchestrator);
       addTearDown(container.dispose);
 
       final controller = container.read(aiSessionControllerProvider.notifier);
@@ -165,11 +185,7 @@ void main() {
         ),
       );
 
-      final container = ProviderContainer(
-        overrides: [
-          aiOrchestratorProvider.overrideWithValue(orchestrator),
-        ],
-      );
+      final container = createContainer(orchestrator);
       addTearDown(container.dispose);
 
       final controller = container.read(aiSessionControllerProvider.notifier);
@@ -191,11 +207,7 @@ void main() {
         message: '已取消本次帳務修改，未變更任何紀錄。',
       );
 
-      final container = ProviderContainer(
-        overrides: [
-          aiOrchestratorProvider.overrideWithValue(orchestrator),
-        ],
-      );
+      final container = createContainer(orchestrator);
       addTearDown(container.dispose);
 
       final controller = container.read(aiSessionControllerProvider.notifier);
@@ -214,11 +226,7 @@ void main() {
       final orchestrator = _ControllableOrchestrator();
       orchestrator.nextResult = const WorkflowCompleted(message: '已完成。');
 
-      final container = ProviderContainer(
-        overrides: [
-          aiOrchestratorProvider.overrideWithValue(orchestrator),
-        ],
-      );
+      final container = createContainer(orchestrator);
       addTearDown(container.dispose);
 
       final controller = container.read(aiSessionControllerProvider.notifier);
@@ -235,11 +243,7 @@ void main() {
 
     test('發生 AIConnectionError 與 AIParsingError 時呈現精簡可讀錯誤訊息，絕不偽裝成澄清狀態', () async {
       final orchestrator = _ControllableOrchestrator();
-      final container = ProviderContainer(
-        overrides: [
-          aiOrchestratorProvider.overrideWithValue(orchestrator),
-        ],
-      );
+      final container = createContainer(orchestrator);
       addTearDown(container.dispose);
 
       final controller = container.read(aiSessionControllerProvider.notifier);
@@ -257,6 +261,39 @@ void main() {
       expect(state.suspendedState, isNull);
       expect(state.messages.last.type, ChatMessageType.error);
       expect(state.messages.last.text, 'AI 回應格式異常，請重新傳送一次。');
+    });
+
+    test('跨重開應自動還原對話紀錄且不還原過時掛起狀態；clearHistory 應雙清記憶體與持久層', () async {
+      final historyRepo = _InMemoryHistoryRepo();
+      final orchestrator = _ControllableOrchestrator()
+        ..nextResult = const WorkflowRequiresInput(
+          _StubSuspendedState(),
+          promptMessage: '請補充要刪除的日期範圍',
+        );
+
+      final container1 = createContainer(orchestrator, historyRepo);
+      final ctrl1 = container1.read(aiSessionControllerProvider.notifier);
+      await ctrl1.ensureHydrated();
+      await ctrl1.sendMessage('刪除帳目');
+      expect(container1.read(aiSessionControllerProvider).suspendedState, isNotNull);
+      expect(historyRepo.stored, hasLength(2));
+      container1.dispose();
+
+      // 模擬 App 重啟：以相同持久化 Repo 重建 Container
+      final container2 = createContainer(orchestrator, historyRepo);
+      addTearDown(container2.dispose);
+      final ctrl2 = container2.read(aiSessionControllerProvider.notifier);
+      await ctrl2.ensureHydrated();
+
+      final restored = container2.read(aiSessionControllerProvider);
+      expect(restored.messages, hasLength(2));
+      expect(restored.messages.first.text, '刪除帳目');
+      expect(restored.messages.last.text, '請補充要刪除的日期範圍');
+      expect(restored.suspendedState, isNull); // 安全護欄：跨重開不還原掛起確認快照
+
+      await ctrl2.clearHistory();
+      expect(container2.read(aiSessionControllerProvider).messages, isEmpty);
+      expect(historyRepo.stored, isEmpty);
     });
   });
 }
