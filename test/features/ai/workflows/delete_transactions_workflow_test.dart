@@ -7,6 +7,7 @@ import 'package:equity_tracker/features/ai/domain/entities/ai_transaction_draft.
 import 'package:equity_tracker/features/ai/domain/entities/ai_transaction_summary.dart';
 import 'package:equity_tracker/features/ai/domain/entities/ai_transaction_update.dart';
 import 'package:equity_tracker/features/ai/domain/entities/ai_transaction_view_item.dart';
+import 'package:equity_tracker/features/ai/domain/entities/delete_selection_mode.dart';
 import 'package:equity_tracker/features/ai/domain/entities/ledger_query_plan.dart';
 import 'package:equity_tracker/features/ai/domain/entities/transaction_query_criteria.dart';
 import 'package:equity_tracker/features/ai/domain/entities/chat_message.dart';
@@ -431,6 +432,148 @@ void main() {
       expect(result, isA<WorkflowRequiresInput>());
       final state = (result as WorkflowRequiresInput).suspendedState;
       expect(state, isA<DeleteRangeClarificationState>());
+    });
+
+    test('首次輸入直接指定刪除重複項目 (duplicatesOnly) → 只鎖定多餘副本，無重複時安全結束', () async {
+      final pxCriteria = TransactionQueryCriteria(
+        startDate: DateTime(2026, 12, 15),
+        endDate: DateTime(2026, 12, 15, 23, 59, 59),
+        keyword: '全聯',
+      );
+      extractionAgent.nextResult = RangeExtracted(
+        pxCriteria,
+        selectionMode: DeleteSelectionMode.duplicatesOnly,
+      );
+      gateway.queryResult = [
+        AITransactionSummary(
+          id: 201,
+          title: '全聯福利中心 新竹金山',
+          note: '可可好朋友 x1',
+          money: Money(minorUnits: 75, currencyCode: 'TWD'),
+          categoryId: 'cat_food',
+          date: DateTime(2026, 12, 15, 18, 0),
+        ),
+        AITransactionSummary(
+          id: 101,
+          title: '全聯福利中心 新竹金山',
+          note: '可可好朋友 x1',
+          money: Money(minorUnits: 75, currencyCode: 'TWD'),
+          categoryId: 'cat_food',
+          date: DateTime(2026, 12, 15, 18, 0),
+        ),
+        AITransactionSummary(
+          id: 102,
+          title: '全聯福利中心 新竹金山',
+          note: '鮮奶',
+          money: Money(minorUnits: 99, currencyCode: 'TWD'),
+          categoryId: 'cat_food',
+          date: DateTime(2026, 12, 15, 18, 0),
+        ),
+      ];
+
+      final res = await workflow.start('刪除 12/15 全聯重複的項目');
+      expect(res, isA<WorkflowRequiresInput>());
+      final confirmState =
+          (res as WorkflowRequiresInput).suspendedState as DeleteConfirmationState;
+      expect(confirmState.selectionMode, DeleteSelectionMode.duplicatesOnly);
+      expect(confirmState.allMatchedTransactions, hasLength(3));
+      expect(confirmState.lockedTransactionIds, [201]);
+      expect(confirmState.displayScopeSummary, contains('僅重複副本'));
+
+      // 若該範圍沒有任何重複，應直接回報並結束
+      gateway.queryResult = [
+        AITransactionSummary(
+          id: 101,
+          title: '全聯福利中心 新竹金山',
+          note: '可可好朋友 x1',
+          money: Money(minorUnits: 75, currencyCode: 'TWD'),
+          categoryId: 'cat_food',
+          date: DateTime(2026, 12, 15, 18, 0),
+        ),
+      ];
+      final noDup = await workflow.start('刪除 12/15 全聯重複的項目');
+      expect(noDup, isA<WorkflowCompleted>());
+      expect((noDup as WorkflowCompleted).message, contains('未發現重複項目'));
+    });
+
+    test('確認階段回覆「刪除重複的就好」→ 零 DB 重查從 4 筆縮成 2 筆副本，再支援排除特定筆與還原全刪',
+        () async {
+      final allFour = [
+        AITransactionSummary(
+          id: 201,
+          title: '全聯福利中心 新竹金山',
+          note: '可可好朋友 x1',
+          money: Money(minorUnits: 75, currencyCode: 'TWD'),
+          categoryId: 'cat_food',
+          date: DateTime(2026, 12, 15),
+        ),
+        AITransactionSummary(
+          id: 202,
+          title: '全聯福利中心 新竹金山',
+          note: '洗衣精',
+          money: Money(minorUnits: 129, currencyCode: 'TWD'),
+          categoryId: 'cat_food',
+          date: DateTime(2026, 12, 15),
+        ),
+        AITransactionSummary(
+          id: 101,
+          title: '全聯福利中心 新竹金山',
+          note: '可可好朋友 x1',
+          money: Money(minorUnits: 75, currencyCode: 'TWD'),
+          categoryId: 'cat_food',
+          date: DateTime(2026, 12, 15),
+        ),
+        AITransactionSummary(
+          id: 102,
+          title: '全聯福利中心 新竹金山',
+          note: '洗衣精',
+          money: Money(minorUnits: 129, currencyCode: 'TWD'),
+          categoryId: 'cat_food',
+          date: DateTime(2026, 12, 15),
+        ),
+      ];
+
+      final initialState = DeleteConfirmationState(
+        criteria: TransactionQueryCriteria(
+          startDate: DateTime(2026, 12, 15),
+          endDate: DateTime(2026, 12, 15, 23, 59, 59),
+          keyword: '全聯',
+        ),
+        rangeLabel: '2026/12/15 的包含「全聯」',
+        allMatchedTransactions: allFour,
+        matchedTransactions: allFour,
+      );
+
+      // 1. 切換為僅刪重複副本（零 DB 重查）
+      revisionAgent.nextDecision = const FilterCandidatesDecision(
+        selectionMode: DeleteSelectionMode.duplicatesOnly,
+      );
+      final stepDedup = await workflow.resume('刪除重複的項目就好不要把全部都刪除', initialState);
+      expect(gateway.lastQueriedCriteria, isNull); // 確認零 DB 重查
+      final dedupState = (stepDedup as WorkflowRequiresInput).suspendedState
+          as DeleteConfirmationState;
+      expect(dedupState.lockedTransactionIds, [201, 202]);
+      expect(dedupState.displayScopeSummary, contains('僅重複副本'));
+
+      // 2. 排除 129 元（id 202）
+      revisionAgent.nextDecision = const FilterCandidatesDecision(
+        excludeIds: [202],
+      );
+      final stepExclude = await workflow.resume('不要刪 129 元那筆', dedupState);
+      final excludeState = (stepExclude as WorkflowRequiresInput).suspendedState
+          as DeleteConfirmationState;
+      expect(excludeState.lockedTransactionIds, [201]);
+      expect(excludeState.displayScopeSummary, contains('已調整清單'));
+
+      // 3. 反悔還原全部 4 筆（零 DB 重查）
+      revisionAgent.nextDecision = const FilterCandidatesDecision(
+        selectionMode: DeleteSelectionMode.allMatched,
+      );
+      final stepAll = await workflow.resume('還是全部都刪', excludeState);
+      final allState = (stepAll as WorkflowRequiresInput).suspendedState
+          as DeleteConfirmationState;
+      expect(allState.lockedTransactionIds, [201, 202, 101, 102]);
+      expect(allState.selectionMode, DeleteSelectionMode.allMatched);
     });
   });
 }

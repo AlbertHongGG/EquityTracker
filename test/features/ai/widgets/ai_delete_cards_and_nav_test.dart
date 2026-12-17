@@ -7,6 +7,7 @@ import 'package:equity_tracker/core/widgets/month_selector_title.dart';
 import 'package:equity_tracker/features/app/widgets/main_bottom_nav.dart';
 import 'package:equity_tracker/features/ai/application/workflows/delete_transactions/delete_transactions_state.dart';
 import 'package:equity_tracker/features/ai/domain/entities/ai_transaction_summary.dart';
+import 'package:equity_tracker/features/ai/domain/entities/delete_selection_mode.dart';
 import 'package:equity_tracker/features/ai/domain/entities/transaction_query_criteria.dart';
 import 'package:equity_tracker/features/ai/domain/entities/chat_message.dart';
 import 'package:equity_tracker/features/ai/domain/workflows/workflow_interaction_spec.dart';
@@ -223,6 +224,53 @@ void main() {
       await tester.pump();
 
       expect(find.text('待刪消費 6'), findsNothing);
+    });
+
+    testWidgets('刪除確認卡與已刪除卡於去重模式下正確顯示備註副標與去重標籤', (tester) async {
+      final item = AITransactionSummary(
+        id: 201,
+        title: '全聯福利中心 新竹金山',
+        note: '可可好朋友 x1',
+        money: Money(minorUnits: 75, currencyCode: 'TWD'),
+        categoryId: 'cat_food',
+        date: DateTime(2026, 12, 15),
+      );
+      final suspended = DeleteConfirmationState(
+        criteria: TransactionQueryCriteria(
+          startDate: DateTime(2026, 12, 15),
+          endDate: DateTime(2026, 12, 15, 23, 59, 59),
+          keyword: '全聯',
+        ),
+        rangeLabel: '2026/12/15 的包含「全聯」',
+        matchedTransactions: [item],
+        selectionMode: DeleteSelectionMode.duplicatesOnly,
+      );
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: Column(
+              children: [
+                ActionPromptCards(
+                  suspendedState: suspended,
+                  isDark: false,
+                  onActionSelected: (_) {},
+                ),
+                AttachmentResultCards(
+                  payload: DeletedTransactionsAttachment(
+                    items: [item],
+                    totalAmountSummary: 'NT\$75',
+                  ),
+                  isDark: false,
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+
+      expect(find.text('2026/12/15 的包含「全聯」 · 僅重複副本'), findsOneWidget);
+      expect(find.text('可可好朋友 x1'), findsNWidgets(2));
     });
   });
 }

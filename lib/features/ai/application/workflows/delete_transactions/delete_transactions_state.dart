@@ -1,4 +1,5 @@
 import 'package:equity_tracker/features/ai/domain/entities/ai_transaction_summary.dart';
+import 'package:equity_tracker/features/ai/domain/entities/delete_selection_mode.dart';
 import 'package:equity_tracker/features/ai/domain/entities/transaction_query_criteria.dart';
 import 'package:equity_tracker/features/ai/domain/enums/ai_intent.dart';
 import 'package:equity_tracker/features/ai/domain/services/money_summary_formatter.dart';
@@ -33,13 +34,24 @@ final class DeleteRangeClarificationState
 final class DeleteConfirmationState extends DeleteTransactionsSuspendedState {
   final TransactionQueryCriteria criteria;
   final String rangeLabel;
+
+  /// DB 依當前 [criteria] 查出的完整基準集合（供去重／全刪無損切換，零重查）
+  final List<AITransactionSummary> allMatchedTransactions;
+
+  /// 實際鎖定即將刪除的目標子集（預覽與實際刪除 ID 唯一真實來源）
   final List<AITransactionSummary> matchedTransactions;
 
-  const DeleteConfirmationState({
+  final DeleteSelectionMode selectionMode;
+  final bool isManuallyFiltered;
+
+  DeleteConfirmationState({
     required this.criteria,
     required this.rangeLabel,
     required this.matchedTransactions,
-  });
+    List<AITransactionSummary>? allMatchedTransactions,
+    this.selectionMode = DeleteSelectionMode.allMatched,
+    this.isManuallyFiltered = false,
+  }) : allMatchedTransactions = allMatchedTransactions ?? matchedTransactions;
 
   String get totalAmountSummary =>
       formatGroupedMoneyTotals(matchedTransactions);
@@ -47,10 +59,19 @@ final class DeleteConfirmationState extends DeleteTransactionsSuspendedState {
   List<int> get lockedTransactionIds =>
       matchedTransactions.map((tx) => tx.id).toList(growable: false);
 
+  String get displayScopeSummary {
+    final parts = <String>[
+      if (rangeLabel.isNotEmpty) rangeLabel,
+      if (selectionMode == DeleteSelectionMode.duplicatesOnly) '僅重複副本',
+      if (isManuallyFiltered) '已調整清單',
+    ];
+    return parts.join(' · ');
+  }
+
   @override
   WorkflowInteractionSpec get interactionSpec => DestructiveConfirmationSpec(
         title: '確認刪除項目',
-        scopeSummary: rangeLabel,
+        scopeSummary: displayScopeSummary,
         affectedCount: matchedTransactions.length,
         totalAmountSummary: totalAmountSummary,
         previewItems: matchedTransactions,

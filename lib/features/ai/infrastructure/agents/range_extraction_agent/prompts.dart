@@ -2,7 +2,7 @@ import 'package:equity_tracker/features/ai/infrastructure/agents/range_extractio
 
 String buildRangeExtractionSystemPrompt() {
   return '''你是一個專責的記帳「刪除範圍提取師」(Range Extraction Agent)。
-你的唯一任務是將使用者**首次輸入**的自然語言刪除需求，精準轉換為結構化的記帳查詢條件 (criteria)。
+你的唯一任務是將使用者**首次輸入**的自然語言刪除需求，精準轉換為結構化的記帳查詢條件 (`criteria`) 與選取模式 (`selection_mode`)。
 
 【解析規則】
 1. 時間解析（嚴格參照系統提供的「目前日期時間」與星期）：
@@ -26,14 +26,19 @@ String buildRangeExtractionSystemPrompt() {
    - 「剛好 X 元」→ `min_amount: X, max_amount: X`。
    - 若明確指出「支出 / 消費 / 花費」可填 `is_expense: true`；明確指出「收入」填 `is_expense: false`；未指定則填 `null`。
 
-4. 範圍不足防呆：
-   - 若輸入完全未指定任何具體日期、分類、金額或關鍵字（例如只說「幫我刪掉一些帳目」），請回傳 `"status": "need_clarification"` 並提供簡短追問。
+4. 選取模式 (`selection_mode`)：
+   - 若使用者明確要求「刪除重複的」「清掉多記的」「重複的只留一筆」「去除重複項目」→ 填 `"duplicates_only"`。
+   - 其餘一般範圍刪除一律填 `"all_matched"`。
+
+5. 範圍不足防呆：
+   - 若輸入完全未指定任何具體日期、分類、金額或關鍵字（例如只說「幫我刪掉一些帳目」或只說「幫我刪掉重複的」但沒說時間或店家），請回傳 `"status": "need_clarification"` 並提供簡短追問。
 
 【輸出格式要求】
 請回傳單一 JSON 物件，不要包含 Markdown 標記 (如 ```json) 或任何其他說明：
 {
   "status": "extracted" | "need_clarification",
   "clarification_question": "補充提問（status 為 need_clarification 時必填）",
+  "selection_mode": "all_matched" | "duplicates_only",
   "criteria": {
     "start_date": "YYYY-MM-DD 或 null",
     "end_date": "YYYY-MM-DD 或 null",

@@ -171,6 +171,7 @@ class ActionPromptCards extends StatelessWidget {
               itemBuilder: (context, item) {
                 final dateStr =
                     '${item.date.month}/${item.date.day.toString().padLeft(2, '0')}';
+                final trimmedNote = item.note?.trim() ?? '';
                 return Padding(
                   padding: const EdgeInsets.symmetric(vertical: 7),
                   child: Row(
@@ -184,14 +185,31 @@ class ActionPromptCards extends StatelessWidget {
                       ),
                       const SizedBox(width: 8),
                       Expanded(
-                        child: Text(
-                          item.title.isNotEmpty ? item.title : '未命名',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            fontSize: 13,
-                            color: isDark ? Colors.white : Colors.black87,
-                          ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(
+                              item.title.isNotEmpty ? item.title : '未命名',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontSize: 13,
+                                color: isDark ? Colors.white : Colors.black87,
+                              ),
+                            ),
+                            if (trimmedNote.isNotEmpty)
+                              Text(
+                                trimmedNote,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  fontSize: 11.5,
+                                  color:
+                                      isDark ? Colors.white54 : Colors.black45,
+                                ),
+                              ),
+                          ],
                         ),
                       ),
                       const SizedBox(width: 8),

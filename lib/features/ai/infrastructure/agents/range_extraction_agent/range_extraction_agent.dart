@@ -1,5 +1,6 @@
 import 'package:equity_tracker/core/logging/domain/api_log_category.dart';
 import 'package:equity_tracker/core/logging/domain/i_api_logger.dart';
+import 'package:equity_tracker/features/ai/domain/entities/delete_selection_mode.dart';
 import 'package:equity_tracker/features/ai/domain/entities/transaction_query_criteria.dart';
 import 'package:equity_tracker/features/ai/infrastructure/agents/base_agent.dart';
 import 'package:equity_tracker/features/ai/infrastructure/agents/range_extraction_agent/prompts.dart';
@@ -44,6 +45,11 @@ class RangeExtractionAgent
       );
     }
 
-    return RangeExtracted(TransactionQueryCriteria.fromJson(rawCriteria));
+    final selectionMode =
+        DeleteSelectionMode.fromString(map['selection_mode'] as String?);
+    return RangeExtracted(
+      TransactionQueryCriteria.fromJson(rawCriteria),
+      selectionMode: selectionMode,
+    );
   }
 }
