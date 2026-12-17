@@ -1,7 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:equity_tracker/core/currency/money.dart';
 import 'package:equity_tracker/core/enums/sync_status.dart';
-import 'package:equity_tracker/features/notion_sync/domain/notion_models.dart';
+import 'package:equity_tracker/features/notion_sync/domain/notion_remote_record.dart';
 import 'package:equity_tracker/features/notion_sync/domain/notion_sync_differ.dart';
 import 'package:equity_tracker/features/transaction/data/transaction_model.dart';
 

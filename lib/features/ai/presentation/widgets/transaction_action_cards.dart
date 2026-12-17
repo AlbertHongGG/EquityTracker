@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:equity_tracker/core/currency/currency_formatter.dart';
-import 'package:equity_tracker/core/router/app_router.dart';
 import 'package:equity_tracker/features/ai/domain/entities/ai_transaction_summary.dart';
 import 'package:equity_tracker/features/ai/domain/entities/ai_transaction_view_item.dart';
 import 'package:equity_tracker/features/ai/domain/entities/category_correction_item.dart';
@@ -8,17 +7,18 @@ import 'package:equity_tracker/features/ai/domain/entities/title_correction_item
 import 'package:equity_tracker/features/ai/domain/entities/transaction_modification_models.dart';
 import 'package:equity_tracker/features/ai/presentation/widgets/ai_result_card_shell.dart';
 import 'package:equity_tracker/features/ai/presentation/widgets/transaction_modification_diff_row.dart';
-import 'package:equity_tracker/features/transaction/data/transaction_model.dart';
 
 /// 新增交易成功結果卡
 class CreatedTransactionsCard extends StatelessWidget {
   final List<AITransactionViewItem> items;
   final bool isDark;
+  final ValueChanged<int>? onTransactionTap;
 
   const CreatedTransactionsCard({
     super.key,
     required this.items,
     required this.isDark,
+    this.onTransactionTap,
   });
 
   @override
@@ -42,31 +42,12 @@ class CreatedTransactionsCard extends StatelessWidget {
             items: items,
             isDark: isDark,
             itemBuilder: (context, item) {
+              final txId = item.id;
               return InkWell(
                 borderRadius: BorderRadius.circular(8),
-                onTap: () {
-                  final tx = item.isExchange && item.exchangeReceivedMoney != null
-                      ? TransactionModel.exchange(
-                          id: item.id,
-                          title: item.title,
-                          spent: item.money,
-                          received: item.exchangeReceivedMoney!,
-                          date: item.date,
-                          note: item.note,
-                        )
-                      : TransactionModel(
-                          id: item.id,
-                          title: item.title,
-                          money: item.money,
-                          categoryId: item.categoryId,
-                          type: item.type,
-                          date: item.date,
-                          createdAt: DateTime.now(),
-                          note: item.note,
-                        );
-                  Navigator.of(context).pop();
-                  openTransactionEditor(context, tx);
-                },
+                onTap: (txId != null && onTransactionTap != null)
+                    ? () => onTransactionTap!(txId)
+                    : null,
                 child: Padding(
                   padding: const EdgeInsets.symmetric(
                     vertical: 9,
@@ -129,11 +110,13 @@ class CreatedTransactionsCard extends StatelessWidget {
 class CategoryCorrectionCard extends StatelessWidget {
   final List<CategoryCorrectionItem> items;
   final bool isDark;
+  final ValueChanged<int>? onTransactionTap;
 
   const CategoryCorrectionCard({
     super.key,
     required this.items,
     required this.isDark,
+    this.onTransactionTap,
   });
 
   @override
@@ -159,18 +142,9 @@ class CategoryCorrectionCard extends StatelessWidget {
             itemBuilder: (context, item) {
               return InkWell(
                 borderRadius: BorderRadius.circular(8),
-                onTap: () {
-                  final tx = TransactionModel.expense(
-                    id: item.transactionId,
-                    title: item.title,
-                    money: item.money,
-                    categoryId: item.newCategoryId,
-                    date: item.date,
-                    note: item.note,
-                  );
-                  Navigator.of(context).pop();
-                  openTransactionEditor(context, tx);
-                },
+                onTap: onTransactionTap != null
+                    ? () => onTransactionTap!(item.transactionId)
+                    : null,
                 child: Padding(
                   padding: const EdgeInsets.symmetric(
                     vertical: 9,
@@ -261,11 +235,13 @@ class CategoryCorrectionCard extends StatelessWidget {
 class TitleCorrectionCard extends StatelessWidget {
   final List<TitleCorrectionItem> items;
   final bool isDark;
+  final ValueChanged<int>? onTransactionTap;
 
   const TitleCorrectionCard({
     super.key,
     required this.items,
     required this.isDark,
+    this.onTransactionTap,
   });
 
   @override
@@ -291,18 +267,9 @@ class TitleCorrectionCard extends StatelessWidget {
             itemBuilder: (context, item) {
               return InkWell(
                 borderRadius: BorderRadius.circular(8),
-                onTap: () {
-                  final tx = TransactionModel.expense(
-                    id: item.transactionId,
-                    title: item.newTitle,
-                    money: item.money,
-                    categoryId: item.categoryId,
-                    date: item.date,
-                    note: item.note,
-                  );
-                  Navigator.of(context).pop();
-                  openTransactionEditor(context, tx);
-                },
+                onTap: onTransactionTap != null
+                    ? () => onTransactionTap!(item.transactionId)
+                    : null,
                 child: Padding(
                   padding: const EdgeInsets.symmetric(
                     vertical: 9,
@@ -446,11 +413,13 @@ class DeletedTransactionsCard extends StatelessWidget {
 class ModifiedTransactionsCard extends StatelessWidget {
   final List<TransactionModificationProposal> proposals;
   final bool isDark;
+  final ValueChanged<int>? onTransactionTap;
 
   const ModifiedTransactionsCard({
     super.key,
     required this.proposals,
     required this.isDark,
+    this.onTransactionTap,
   });
 
   @override
@@ -475,19 +444,9 @@ class ModifiedTransactionsCard extends StatelessWidget {
             itemBuilder: (context, proposal) {
               return InkWell(
                 borderRadius: BorderRadius.circular(8),
-                onTap: () {
-                  final tx = TransactionModel.expense(
-                    id: proposal.transactionId,
-                    title: proposal.afterTitle,
-                    money: proposal.afterMoney,
-                    categoryId: proposal.afterCategoryId,
-                    date: proposal.afterDate,
-                    createdAt: DateTime.now(),
-                    note: proposal.afterNote,
-                  );
-                  Navigator.of(context).pop();
-                  openTransactionEditor(context, tx);
-                },
+                onTap: onTransactionTap != null
+                    ? () => onTransactionTap!(proposal.transactionId)
+                    : null,
                 child: TransactionModificationDiffRow(
                   proposal: proposal,
                   isDark: isDark,

@@ -1,9 +1,15 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:equity_tracker/core/currency/money.dart';
 import 'package:equity_tracker/core/logging/domain/api_log_category.dart';
 import 'package:equity_tracker/core/logging/domain/api_log_record.dart';
 import 'package:equity_tracker/core/logging/domain/i_api_logger.dart';
+import 'package:equity_tracker/features/ai/domain/entities/ai_category_ref.dart';
+import 'package:equity_tracker/features/ai/domain/entities/ai_transaction_summary.dart';
+import 'package:equity_tracker/features/ai/domain/exceptions/ai_connection_error.dart';
 import 'package:equity_tracker/features/ai/domain/exceptions/ai_parsing_error.dart';
 import 'package:equity_tracker/features/ai/infrastructure/agents/base_agent.dart';
+import 'package:equity_tracker/features/ai/infrastructure/agents/batch_categorization_agent/batch_categorization_agent.dart';
+import 'package:equity_tracker/features/ai/infrastructure/agents/intent_router_agent/intent_router_agent.dart';
 import 'package:equity_tracker/features/ai/infrastructure/providers/ai_provider.dart';
 
 class _RecordingLogger implements IApiLogger {
@@ -23,19 +29,27 @@ class _ScriptedProvider implements AIProvider {
   final String model;
 
   final List<GenerateResponse> chunks;
+  final Object? streamError;
+  GenerateRequest? lastRequest;
 
   _ScriptedProvider({
     required this.name,
     required this.model,
-    required this.chunks,
+    this.chunks = const [],
+    this.streamError,
   });
 
   @override
-  Future<GenerateResponse> generate(GenerateRequest request) async =>
-      GenerateResponse(text: chunks.map((c) => c.text).join());
+  Future<GenerateResponse> generate(GenerateRequest request) async {
+    lastRequest = request;
+    if (streamError != null) throw streamError!;
+    return GenerateResponse(text: chunks.map((c) => c.text).join());
+  }
 
   @override
   Stream<GenerateResponse> generateStream(GenerateRequest request) async* {
+    lastRequest = request;
+    if (streamError != null) throw streamError!;
     for (final c in chunks) {
       yield c;
     }
@@ -138,6 +152,114 @@ void main() {
       expect(metadata.containsKey('finishReason'), isFalse);
       expect(metadata.containsKey('usage'), isFalse);
       expect(response.containsKey('error'), isFalse);
+    });
+
+    test('extractJson 免疫字串內括號、跳脫雙引號與外層說明文字括號', () async {
+      final logger = _RecordingLogger();
+      final provider = _ScriptedProvider(
+        name: 'google_ai_studio',
+        model: 'gemini-3.5-flash-lite',
+        chunks: [
+          GenerateResponse(
+            text:
+                '以下為分類結果 [僅供參考]：\n[{"id":2092,"r":"[可可]\\"飲料\\"","c":"c2"}]\n完成 [結束]',
+            finishReason: 'STOP',
+          ),
+        ],
+      );
+
+      final agent = _TestArrayAgent(provider, logger);
+      final parsed = await agent.execute('test');
+      expect(parsed, hasLength(1));
+      final item = parsed.first as Map<String, dynamic>;
+      expect(item['id'], 2092);
+      expect(item['r'], '[可可]"飲料"');
+      expect(item['c'], 'c2');
+    });
+
+    test('BatchCategorizationAgent 選項 B：前置 r 保留於 API Log 且不汙染 Domain 結果',
+        () async {
+      final logger = _RecordingLogger();
+      final provider = _ScriptedProvider(
+        name: 'google_ai_studio',
+        model: 'gemini-3.5-flash-lite',
+        chunks: [
+          GenerateResponse(
+            text: '[{"id":2092,"r":"[可可]飲料","c":"c2"}]',
+            finishReason: 'STOP',
+          ),
+        ],
+      );
+
+      final agent = BatchCategorizationAgent(provider, logger);
+      final proposals = await agent.execute(
+        BatchCategorizationInput(
+          items: [
+            AITransactionSummary(
+              id: 2092,
+              title: '全聯福利中心',
+              note: '可可好朋友 x1',
+              money: Money(minorUnits: 75, currencyCode: 'TWD'),
+              categoryId: 'cat_invoice',
+              date: DateTime(2026, 12, 16),
+            ),
+          ],
+          categories: const [
+            AICategoryRef(id: 'cat_food', name: '伙食', isExpense: true),
+            AICategoryRef(id: 'cat_drink', name: '飲料', isExpense: true),
+            AICategoryRef(id: 'cat_other', name: '其他', isExpense: true),
+          ],
+          fallbackCategoryId: 'cat_other',
+        ),
+      );
+
+      expect(proposals, hasLength(1));
+      expect(proposals.single.transactionId, 2092);
+      expect(proposals.single.categoryId, 'cat_drink');
+
+      // 驗證 systemPrompt 明確要求 r 排在 c 之前
+      expect(provider.lastRequest?.systemPrompt, contains('"r":'));
+      expect(provider.lastRequest?.systemPrompt, contains('r 必須排在 c 前面'));
+
+      // 驗證 API Log 完整保留 r 供人類審計
+      final logBody =
+          (logger.records.single.toJson()['response'] as Map<String, dynamic>)['body']
+              as List<dynamic>;
+      expect((logBody.single as Map<String, dynamic>)['r'], '[可可]飲料');
+    });
+
+    test('IntentRouterAgent 遇連線與解析錯誤必上拋例外（不再吞成 unsupported）', () async {
+      final logger = _RecordingLogger();
+
+      final connAgent = IntentRouterAgent(
+        _ScriptedProvider(
+          name: 'google_ai_studio',
+          model: 'gemini-3.5-flash-lite',
+          streamError: AIConnectionError('google_ai_studio', 'timeout'),
+        ),
+        logger,
+      );
+      await expectLater(
+        connAgent.execute(
+          const IntentRouterInput(userInput: '午餐 100', availableWorkflows: []),
+        ),
+        throwsA(isA<AIConnectionError>()),
+      );
+
+      final parseAgent = IntentRouterAgent(
+        _ScriptedProvider(
+          name: 'google_ai_studio',
+          model: 'gemini-3.5-flash-lite',
+          chunks: [GenerateResponse(text: '{truncated', finishReason: 'MAX_TOKENS')],
+        ),
+        logger,
+      );
+      await expectLater(
+        parseAgent.execute(
+          const IntentRouterInput(userInput: '午餐 100', availableWorkflows: []),
+        ),
+        throwsA(isA<AIParsingError>()),
+      );
     });
   });
 }

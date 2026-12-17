@@ -1,10 +1,10 @@
 import 'dart:convert';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:equity_tracker/features/ai/domain/models/ai_provider_config.dart';
+import 'package:equity_tracker/features/ai/domain/entities/ai_provider_config.dart';
 import 'package:equity_tracker/core/providers/shared_prefs_provider.dart';
 
-export 'package:equity_tracker/features/ai/domain/models/ai_provider_config.dart';
+export 'package:equity_tracker/features/ai/domain/entities/ai_provider_config.dart';
 
 class AIConfigController extends Notifier<AIConfigState> {
   @override

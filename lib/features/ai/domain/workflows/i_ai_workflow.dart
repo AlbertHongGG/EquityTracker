@@ -1,4 +1,4 @@
-import 'package:equity_tracker/features/ai/domain/models/workflow_step_result.dart';
+import 'package:equity_tracker/features/ai/domain/workflows/workflow_step_result.dart';
 import 'package:equity_tracker/features/ai/domain/workflows/workflow_descriptor.dart';
 
 /// 獨立技能工作流契約 (Workflow Port)

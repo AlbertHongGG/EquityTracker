@@ -1,6 +1,6 @@
 import 'package:equity_tracker/features/ai/application/workflows/bookkeeping/bookkeeping_state.dart';
 import 'package:equity_tracker/features/ai/application/workflows/bookkeeping/workers/i_bookkeeping_worker.dart';
-import 'package:equity_tracker/features/ai/domain/models/workflow_step_result.dart';
+import 'package:equity_tracker/features/ai/domain/workflows/workflow_step_result.dart';
 import 'package:equity_tracker/features/ai/infrastructure/agents/store_lookup_agent/store_lookup_agent.dart';
 import 'package:equity_tracker/features/ai/infrastructure/map/i_map_search_service.dart';
 

@@ -6,7 +6,7 @@ import 'package:equity_tracker/features/ai/domain/entities/ai_transaction_view_i
 import 'package:equity_tracker/features/ai/domain/entities/category_correction_item.dart';
 import 'package:equity_tracker/features/ai/domain/entities/ledger_report_card_data.dart';
 import 'package:equity_tracker/features/ai/domain/entities/title_correction_item.dart';
-import 'package:equity_tracker/features/ai/domain/models/chat_message.dart';
+import 'package:equity_tracker/features/ai/domain/entities/chat_message.dart';
 import 'package:equity_tracker/features/ai/presentation/widgets/ai_markdown_text.dart';
 import 'package:equity_tracker/features/ai/presentation/widgets/attachment_result_cards.dart';
 import 'package:equity_tracker/features/ai/presentation/widgets/ledger_report_card.dart';

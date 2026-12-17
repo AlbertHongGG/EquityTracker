@@ -2,7 +2,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:equity_tracker/core/currency/money.dart';
 import 'package:equity_tracker/core/enums/transaction_type.dart';
 import 'package:equity_tracker/features/category/data/category_model.dart';
-import 'package:equity_tracker/features/notion_sync/domain/notion_models.dart';
+import 'package:equity_tracker/features/notion_sync/data/notion_page_dto.dart';
+import 'package:equity_tracker/features/notion_sync/data/notion_transaction_mapper.dart';
 import 'package:equity_tracker/features/notion_sync/domain/notion_schema.dart';
 import 'package:equity_tracker/features/transaction/data/transaction_model.dart';
 

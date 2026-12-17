@@ -1,6 +1,6 @@
+import 'package:equity_tracker/features/ai/domain/entities/chat_message.dart';
 import 'package:equity_tracker/features/ai/domain/enums/ai_intent.dart';
-import 'package:equity_tracker/features/ai/domain/models/chat_message.dart';
-import 'package:equity_tracker/features/ai/domain/models/workflow_interaction_spec.dart';
+import 'package:equity_tracker/features/ai/domain/workflows/workflow_interaction_spec.dart';
 
 /// 工作流掛起時的使用者互動需求規格抽象基底
 abstract class WorkflowSuspendedState {

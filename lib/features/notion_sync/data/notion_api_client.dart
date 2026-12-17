@@ -5,9 +5,12 @@ import 'package:equity_tracker/core/logging/data/api_call_recorder.dart';
 import 'package:equity_tracker/core/logging/domain/api_log_category.dart';
 import 'package:equity_tracker/features/category/data/category_model.dart';
 import 'package:equity_tracker/features/notion_sync/data/notion_date_codec.dart';
+import 'package:equity_tracker/features/notion_sync/data/notion_page_dto.dart';
+import 'package:equity_tracker/features/notion_sync/data/notion_transaction_mapper.dart';
 import 'package:equity_tracker/features/notion_sync/data/request_rate_limiter.dart';
-import 'package:equity_tracker/features/notion_sync/domain/notion_models.dart';
+import 'package:equity_tracker/features/notion_sync/domain/notion_remote_record.dart';
 import 'package:equity_tracker/features/notion_sync/domain/notion_schema_validator.dart';
+import 'package:equity_tracker/features/notion_sync/domain/notion_write_outcome.dart';
 import 'package:equity_tracker/features/transaction/data/transaction_model.dart';
 
 class NotionApiClient {

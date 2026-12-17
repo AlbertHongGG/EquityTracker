@@ -43,35 +43,17 @@ String buildModificationProposalUserPrompt(ModificationProposalInput input) {
   };
 
   final editSpecJson = switch (input.editSpec) {
-    UniformModificationSpec s => {
+    UniformModificationSpec(:final changes) => {
         'mode': 'uniform',
-        if (s.title != null) 'title': s.title,
-        if (s.note != null) 'note': s.note,
-        if (s.clearNote) 'clear_note': true,
-        if (s.amount != null) 'amount': s.amount,
-        if (s.currencyCode != null) 'currency_code': s.currencyCode,
-        if (s.categoryId != null) 'category_id': s.categoryId,
-        if (s.date != null) 'date': s.date!.toIso8601String(),
-        'needs_category_inference': s.needsCategoryInference,
-        if (s.semanticHint != null) 'semantic_hint': s.semanticHint,
+        ...changes.toPromptJson(),
       },
-    OrderedModificationSpec s => {
+    OrderedModificationSpec(:final items) => {
         'mode': 'ordered_per_item',
-        'items': s.items
+        'items': items
             .map(
               (item) => {
                 'order_index': item.orderIndex,
-                if (item.title != null) 'title': item.title,
-                if (item.note != null) 'note': item.note,
-                if (item.clearNote) 'clear_note': true,
-                if (item.amount != null) 'amount': item.amount,
-                if (item.currencyCode != null)
-                  'currency_code': item.currencyCode,
-                if (item.categoryId != null) 'category_id': item.categoryId,
-                if (item.date != null) 'date': item.date!.toIso8601String(),
-                'needs_category_inference': item.needsCategoryInference,
-                if (item.semanticHint != null)
-                  'semantic_hint': item.semanticHint,
+                ...item.changes.toPromptJson(),
               },
             )
             .toList(),

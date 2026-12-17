@@ -1,8 +1,8 @@
 import 'package:equity_tracker/features/ai/domain/entities/ai_category_ref.dart';
 import 'package:equity_tracker/features/ai/domain/entities/ai_transaction_draft.dart';
 import 'package:equity_tracker/features/ai/domain/enums/ai_intent.dart';
-import 'package:equity_tracker/features/ai/domain/models/workflow_interaction_spec.dart';
-import 'package:equity_tracker/features/ai/domain/models/workflow_step_result.dart';
+import 'package:equity_tracker/features/ai/domain/workflows/workflow_interaction_spec.dart';
+import 'package:equity_tracker/features/ai/domain/workflows/workflow_step_result.dart';
 
 /// 待修正的使用者補充回答（強型別取代魔法字串字典）
 class PendingCorrection {

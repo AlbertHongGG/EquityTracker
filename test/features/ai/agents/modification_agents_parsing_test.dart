@@ -33,9 +33,9 @@ void main() {
       expect(plan.criteria.maxAmount, 280);
       expect(plan.editSpec, isA<UniformModificationSpec>());
       final spec = plan.editSpec as UniformModificationSpec;
-      expect(spec.title, '高鐵');
-      expect(spec.note, isNull);
-      expect(spec.needsCategoryInference, isTrue);
+      expect(spec.changes.title, '高鐵');
+      expect(spec.changes.note, isNull);
+      expect(spec.changes.needsCategoryInference, isTrue);
     });
 
     test('正確解析 ordered_per_item 模式與 limit', () {
@@ -70,10 +70,10 @@ void main() {
       expect(plan.editSpec, isA<OrderedModificationSpec>());
       final spec = plan.editSpec as OrderedModificationSpec;
       expect(spec.items, hasLength(2));
-      expect(spec.items[0].title, '全聯');
-      expect(spec.items[0].note, '舒跑');
-      expect(spec.items[1].title, '50嵐');
-      expect(spec.items[1].amount, 45);
+      expect(spec.items[0].changes.title, '全聯');
+      expect(spec.items[0].changes.note, '舒跑');
+      expect(spec.items[1].changes.title, '50嵐');
+      expect(spec.items[1].changes.amount, 45);
     });
   });
 

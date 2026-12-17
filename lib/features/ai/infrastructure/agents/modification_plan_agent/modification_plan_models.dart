@@ -1,6 +1,7 @@
 import 'package:equity_tracker/features/ai/domain/entities/ai_category_ref.dart';
 import 'package:equity_tracker/features/ai/domain/entities/transaction_modification_models.dart';
 import 'package:equity_tracker/features/ai/domain/entities/transaction_query_criteria.dart';
+import 'package:equity_tracker/features/ai/domain/utils/ai_json_parsers.dart';
 
 class ModificationPlanInput {
   final String userInput;
@@ -16,28 +17,27 @@ class ModificationPlanInput {
   });
 }
 
-num? _parseNullableNum(dynamic raw) {
-  if (raw is num) return raw;
-  if (raw is String) return num.tryParse(raw.trim());
-  return null;
-}
-
-String? _parseNullableString(dynamic raw) {
-  if (raw is! String) return null;
-  final trimmed = raw.trim();
-  return trimmed.isEmpty ? null : trimmed;
-}
-
-DateTime? _parseNullableDate(dynamic raw) {
-  if (raw is! String || raw.trim().isEmpty) return null;
-  return DateTime.tryParse(raw.trim());
+ModificationFieldChanges _parseFieldChanges(Map<String, dynamic> map) {
+  return ModificationFieldChanges(
+    title: AiJsonParsers.parseNonEmptyString(map['title']),
+    note: AiJsonParsers.parseNonEmptyString(map['note']),
+    clearNote: map['clear_note'] == true,
+    amount: AiJsonParsers.parseNum(map['amount']),
+    currencyCode: AiJsonParsers.parseNonEmptyString(map['currency_code']),
+    categoryId: AiJsonParsers.parseNonEmptyString(map['category_id']),
+    date: AiJsonParsers.parseDate(map['date']),
+    needsCategoryInference: map['needs_category_inference'] == true,
+    semanticHint: AiJsonParsers.parseNonEmptyString(map['semantic_hint']),
+  );
 }
 
 /// 決定論 JSON 反序列化為 [ModificationPlan]
 ModificationPlan parseModificationPlanJson(Map<String, dynamic> map) {
   final status = (map['status'] as String?)?.trim().toLowerCase();
   if (status == 'need_clarification') {
-    final question = _parseNullableString(map['clarification_question']) ??
+    final question = AiJsonParsers.parseNonEmptyString(
+          map['clarification_question'],
+        ) ??
         '請補充您想修改的帳務範圍與具體修改內容。';
     return ModificationPlan(
       criteria: const TransactionQueryCriteria(),
@@ -77,18 +77,8 @@ ModificationPlan parseModificationPlanJson(Map<String, dynamic> map) {
       if (entry is! Map<String, dynamic>) continue;
       items.add(
         OrderedModificationItem(
-          orderIndex: (entry['order_index'] is int)
-              ? entry['order_index'] as int
-              : i,
-          title: _parseNullableString(entry['title']),
-          note: _parseNullableString(entry['note']),
-          clearNote: entry['clear_note'] == true,
-          amount: _parseNullableNum(entry['amount']),
-          currencyCode: _parseNullableString(entry['currency_code']),
-          categoryId: _parseNullableString(entry['category_id']),
-          date: _parseNullableDate(entry['date']),
-          needsCategoryInference: entry['needs_category_inference'] == true,
-          semanticHint: _parseNullableString(entry['semantic_hint']),
+          orderIndex: AiJsonParsers.parseInt(entry['order_index']) ?? i,
+          changes: _parseFieldChanges(entry),
         ),
       );
     }
@@ -101,21 +91,8 @@ ModificationPlan parseModificationPlanJson(Map<String, dynamic> map) {
     );
   }
 
-  // 預設為 uniform 模式
-  final spec = UniformModificationSpec(
-    title: _parseNullableString(rawEdit['title']),
-    note: _parseNullableString(rawEdit['note']),
-    clearNote: rawEdit['clear_note'] == true,
-    amount: _parseNullableNum(rawEdit['amount']),
-    currencyCode: _parseNullableString(rawEdit['currency_code']),
-    categoryId: _parseNullableString(rawEdit['category_id']),
-    date: _parseNullableDate(rawEdit['date']),
-    needsCategoryInference: rawEdit['needs_category_inference'] == true,
-    semanticHint: _parseNullableString(rawEdit['semantic_hint']),
-  );
-
   return ModificationPlan(
     criteria: criteria,
-    editSpec: spec,
+    editSpec: UniformModificationSpec(changes: _parseFieldChanges(rawEdit)),
   );
 }

@@ -2,6 +2,7 @@ import 'package:equity_tracker/core/logging/domain/api_log_category.dart';
 import 'package:equity_tracker/core/logging/domain/i_api_logger.dart';
 import 'package:equity_tracker/features/ai/domain/entities/ai_category_ref.dart';
 import 'package:equity_tracker/features/ai/domain/entities/ai_transaction_summary.dart';
+import 'package:equity_tracker/features/ai/domain/utils/ai_json_parsers.dart';
 import 'package:equity_tracker/features/ai/infrastructure/agents/base_agent.dart';
 import 'package:equity_tracker/features/ai/infrastructure/agents/batch_categorization_agent/prompts.dart';
 import 'package:equity_tracker/features/ai/infrastructure/providers/ai_provider.dart';
@@ -70,18 +71,16 @@ class BatchCategorizationAgent
     final proposals = <CategorizedProposal>[];
     for (final raw in jsonList) {
       if (raw is! Map<String, dynamic>) continue;
-      final rawId = raw['id'];
-      final txId = rawId is num
-          ? rawId.toInt()
-          : (rawId is String ? int.tryParse(rawId.trim()) : null);
+      final txId = AiJsonParsers.parseInt(raw['id']);
       if (txId == null) continue;
 
-      final rawCode = (raw['c'] as String?)?.trim().toLowerCase();
+      final rawCode = AiJsonParsers.parseNonEmptyString(raw['c'])?.toLowerCase();
       final resolvedCategoryId = (rawCode != null &&
               codeToCategoryId.containsKey(rawCode))
           ? codeToCategoryId[rawCode]!
           : input.fallbackCategoryId;
 
+      // r (前置微推論短語) 刻意僅保留於 LLM 回應與 API Log，不滲入領域模型與 UI
       proposals.add(
         CategorizedProposal(
           transactionId: txId,

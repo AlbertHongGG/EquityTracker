@@ -25,7 +25,9 @@ void main() {
       final noFilter = validator.validate(
         const ModificationPlan(
           criteria: TransactionQueryCriteria(isExpense: true),
-          editSpec: UniformModificationSpec(title: '高鐵'),
+          editSpec: UniformModificationSpec(
+            changes: ModificationFieldChanges(title: '高鐵'),
+          ),
         ),
         validCategoryIds: categoryMap.keys.toSet(),
       );
@@ -34,7 +36,9 @@ void main() {
       final noEdit = validator.validate(
         const ModificationPlan(
           criteria: TransactionQueryCriteria(categoryIds: ['cat_cc'], limit: 2),
-          editSpec: UniformModificationSpec(),
+          editSpec: UniformModificationSpec(
+            changes: ModificationFieldChanges(),
+          ),
         ),
         validCategoryIds: categoryMap.keys.toSet(),
       );
@@ -45,7 +49,9 @@ void main() {
       final neg = validator.validate(
         const ModificationPlan(
           criteria: TransactionQueryCriteria(keyword: '蘇打餅乾'),
-          editSpec: UniformModificationSpec(amount: -10),
+          editSpec: UniformModificationSpec(
+            changes: ModificationFieldChanges(amount: -10),
+          ),
         ),
         validCategoryIds: categoryMap.keys.toSet(),
       );
@@ -59,8 +65,10 @@ void main() {
             maxAmount: 280,
           ),
           editSpec: UniformModificationSpec(
-            title: '高鐵',
-            categoryId: 'hallucinated_cat',
+            changes: ModificationFieldChanges(
+              title: '高鐵',
+              categoryId: 'hallucinated_cat',
+            ),
           ),
         ),
         validCategoryIds: categoryMap.keys.toSet(),
@@ -68,8 +76,8 @@ void main() {
       expect(unknownCat, isA<ModificationPlanValid>());
       final valid = unknownCat as ModificationPlanValid;
       final spec = valid.editSpec as UniformModificationSpec;
-      expect(spec.categoryId, isNull);
-      expect(spec.needsCategoryInference, isTrue);
+      expect(spec.changes.categoryId, isNull);
+      expect(spec.changes.needsCategoryInference, isTrue);
     });
   });
 
@@ -92,7 +100,9 @@ void main() {
     );
 
     test('範例 3：單純改金額 29→33 應走 0ms 確定論快路徑且不動其他欄位', () {
-      const spec = UniformModificationSpec(amount: 33);
+      const spec = UniformModificationSpec(
+        changes: ModificationFieldChanges(amount: 33),
+      );
       expect(
         engine.shouldUseProposalAgent(
           matched: [crackerTx],
@@ -127,7 +137,9 @@ void main() {
     });
 
     test('範例 1/2：信用卡帳目改為高鐵時自動授權智慧分類，且嚴格攔截 LLM 擅自修改 note', () {
-      const spec = UniformModificationSpec(title: '高鐵');
+      const spec = UniformModificationSpec(
+        changes: ModificationFieldChanges(title: '高鐵'),
+      );
       expect(
         engine.shouldUseProposalAgent(
           matched: [ccTx1],

@@ -1,6 +1,6 @@
 import 'dart:convert';
 import 'package:http/http.dart' as http;
-import 'package:equity_tracker/features/ai/domain/models/ai_provider_config.dart';
+import 'package:equity_tracker/features/ai/domain/entities/ai_provider_config.dart';
 import 'package:equity_tracker/features/ai/infrastructure/providers/ai_provider.dart';
 import 'package:equity_tracker/features/ai/infrastructure/providers/shared/gemini_sse_parser.dart';
 import 'package:equity_tracker/features/ai/domain/exceptions/ai_connection_error.dart';

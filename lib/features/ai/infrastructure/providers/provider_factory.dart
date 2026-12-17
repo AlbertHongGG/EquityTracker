@@ -1,4 +1,4 @@
-import 'package:equity_tracker/features/ai/domain/models/ai_provider_config.dart';
+import 'package:equity_tracker/features/ai/domain/entities/ai_provider_config.dart';
 import 'package:equity_tracker/features/ai/infrastructure/providers/ai_provider.dart';
 import 'package:equity_tracker/features/ai/infrastructure/providers/geminiflow/geminiflow_provider.dart';
 import 'package:equity_tracker/features/ai/infrastructure/providers/googleaistudio/googleaistudio_provider.dart';

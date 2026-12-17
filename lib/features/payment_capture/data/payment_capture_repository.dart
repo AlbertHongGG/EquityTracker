@@ -106,7 +106,7 @@ class PaymentCaptureRepository {
     await _prefs.setString(_keyRulesV2, jsonEncode(payload));
   }
 
-  Future<void> resetToDefaultRules() async {
+  Future<void> resetToDefaults() async {
     await _prefs.remove(_keyRulesV2);
     await saveRules(List<CaptureRule>.from(defaultCaptureRules));
     await resetGlobalKeywords();

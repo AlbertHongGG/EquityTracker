@@ -1,47 +1,5 @@
 import 'package:equity_tracker/core/currency/currency_registry.dart';
-
-DateTime? _parseCriteriaDate(dynamic raw, {required bool isEndOfDay}) {
-  if (raw is! String || raw.trim().isEmpty) return null;
-  final trimmed = raw.trim();
-  final parsed = DateTime.tryParse(trimmed);
-  if (parsed == null) return null;
-  final isDateOnly = !trimmed.contains('T') && !trimmed.contains(' ');
-  if (isDateOnly) {
-    return isEndOfDay
-        ? DateTime(parsed.year, parsed.month, parsed.day, 23, 59, 59, 999)
-        : DateTime(parsed.year, parsed.month, parsed.day, 0, 0, 0);
-  }
-  return parsed;
-}
-
-int? _parseCriteriaInt(dynamic raw) {
-  if (raw is int) return raw;
-  if (raw is num) return raw.toInt();
-  if (raw is String) return int.tryParse(raw.trim());
-  return null;
-}
-
-num? _parseCriteriaNum(dynamic raw) {
-  if (raw is num) return raw;
-  if (raw is String) return num.tryParse(raw.trim());
-  return null;
-}
-
-String? _parseCriteriaCurrencyCode(dynamic raw) {
-  if (raw is! String) return null;
-  final trimmed = raw.trim();
-  if (trimmed.isEmpty) return null;
-  return CurrencyRegistry.normalizeCode(trimmed);
-}
-
-List<String>? _parseNullableStringList(dynamic raw) {
-  if (raw is! List) return null;
-  return raw
-      .whereType<String>()
-      .map((e) => e.trim())
-      .where((e) => e.isNotEmpty)
-      .toList(growable: false);
-}
+import 'package:equity_tracker/features/ai/domain/utils/ai_json_parsers.dart';
 
 /// 查詢條件局部修訂補丁 (Value Object)
 ///
@@ -118,32 +76,28 @@ class TransactionQueryPatch {
   }
 
   factory TransactionQueryPatch.fromJson(Map<String, dynamic> json) {
-    final rawKeyword = json['keyword'];
-    final parsedKeyword =
-        rawKeyword is String && rawKeyword.trim().isNotEmpty
-            ? rawKeyword.trim()
-            : null;
-
     final rawIsExpense = json['is_expense'];
     final bool? parsedIsExpense = rawIsExpense is bool ? rawIsExpense : null;
 
     return TransactionQueryPatch(
-      startDate: _parseCriteriaDate(json['start_date'], isEndOfDay: false),
-      endDate: _parseCriteriaDate(json['end_date'], isEndOfDay: true),
+      startDate:
+          AiJsonParsers.parseDateBoundary(json['start_date'], isEndOfDay: false),
+      endDate:
+          AiJsonParsers.parseDateBoundary(json['end_date'], isEndOfDay: true),
       clearDateRange: json['clear_date_range'] == true,
-      categoryIds: _parseNullableStringList(json['category_ids']),
+      categoryIds: AiJsonParsers.parseStringList(json['category_ids']),
       clearCategories: json['clear_categories'] == true,
-      minAmount: _parseCriteriaNum(json['min_amount']),
+      minAmount: AiJsonParsers.parseNum(json['min_amount']),
       clearMinAmount: json['clear_min_amount'] == true,
-      maxAmount: _parseCriteriaNum(json['max_amount']),
+      maxAmount: AiJsonParsers.parseNum(json['max_amount']),
       clearMaxAmount: json['clear_max_amount'] == true,
-      keyword: parsedKeyword,
+      keyword: AiJsonParsers.parseNonEmptyString(json['keyword']),
       clearKeyword: json['clear_keyword'] == true,
       isExpense: parsedIsExpense,
       clearIsExpense: json['clear_is_expense'] == true,
-      currencyCode: _parseCriteriaCurrencyCode(json['currency_code']),
+      currencyCode: AiJsonParsers.parseCurrencyCode(json['currency_code']),
       clearCurrencyCode: json['clear_currency_code'] == true,
-      limit: _parseCriteriaInt(json['limit']),
+      limit: AiJsonParsers.parseInt(json['limit']),
       clearLimit: json['clear_limit'] == true,
     );
   }
@@ -220,7 +174,7 @@ class TransactionQueryCriteria {
         patch.clearIsExpense ? null : (patch.isExpense ?? isExpense);
     final String? nextCurrencyCode = patch.clearCurrencyCode
         ? null
-        : (_parseCriteriaCurrencyCode(patch.currencyCode) ?? currencyCode);
+        : (AiJsonParsers.parseCurrencyCode(patch.currencyCode) ?? currencyCode);
     final int? nextLimit = patch.clearLimit ? null : (patch.limit ?? limit);
 
     return TransactionQueryCriteria(
@@ -277,25 +231,22 @@ class TransactionQueryCriteria {
   }
 
   factory TransactionQueryCriteria.fromJson(Map<String, dynamic> json) {
-    final rawKeyword = json['keyword'];
-    final parsedKeyword =
-        rawKeyword is String && rawKeyword.trim().isNotEmpty
-            ? rawKeyword.trim()
-            : null;
-
     final rawIsExpense = json['is_expense'];
     final bool? parsedIsExpense = rawIsExpense is bool ? rawIsExpense : null;
 
     return TransactionQueryCriteria(
-      startDate: _parseCriteriaDate(json['start_date'], isEndOfDay: false),
-      endDate: _parseCriteriaDate(json['end_date'], isEndOfDay: true),
-      categoryIds: _parseNullableStringList(json['category_ids']) ?? const [],
-      minAmount: _parseCriteriaNum(json['min_amount']),
-      maxAmount: _parseCriteriaNum(json['max_amount']),
-      keyword: parsedKeyword,
+      startDate:
+          AiJsonParsers.parseDateBoundary(json['start_date'], isEndOfDay: false),
+      endDate:
+          AiJsonParsers.parseDateBoundary(json['end_date'], isEndOfDay: true),
+      categoryIds:
+          AiJsonParsers.parseStringList(json['category_ids']) ?? const [],
+      minAmount: AiJsonParsers.parseNum(json['min_amount']),
+      maxAmount: AiJsonParsers.parseNum(json['max_amount']),
+      keyword: AiJsonParsers.parseNonEmptyString(json['keyword']),
       isExpense: parsedIsExpense,
-      currencyCode: _parseCriteriaCurrencyCode(json['currency_code']),
-      limit: _parseCriteriaInt(json['limit']),
+      currencyCode: AiJsonParsers.parseCurrencyCode(json['currency_code']),
+      limit: AiJsonParsers.parseInt(json['limit']),
     );
   }
 

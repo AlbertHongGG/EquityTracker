@@ -4,8 +4,8 @@ import 'package:equity_tracker/features/ai/domain/entities/ai_transaction_summar
 import 'package:equity_tracker/features/ai/domain/entities/transaction_modification_models.dart';
 import 'package:equity_tracker/features/ai/domain/entities/transaction_query_criteria.dart';
 import 'package:equity_tracker/features/ai/domain/enums/ai_intent.dart';
-import 'package:equity_tracker/features/ai/domain/models/chat_message.dart';
-import 'package:equity_tracker/features/ai/domain/models/workflow_step_result.dart';
+import 'package:equity_tracker/features/ai/domain/entities/chat_message.dart';
+import 'package:equity_tracker/features/ai/domain/workflows/workflow_step_result.dart';
 import 'package:equity_tracker/features/ai/domain/ports/i_ledger_gateway.dart';
 import 'package:equity_tracker/features/ai/domain/services/criteria_label_formatter.dart';
 import 'package:equity_tracker/features/ai/domain/services/criteria_validator.dart';

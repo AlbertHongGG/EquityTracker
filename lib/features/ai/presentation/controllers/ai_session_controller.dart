@@ -2,11 +2,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:equity_tracker/features/ai/di/ai_providers.dart';
 import 'package:equity_tracker/features/ai/domain/exceptions/ai_connection_error.dart';
 import 'package:equity_tracker/features/ai/domain/exceptions/ai_parsing_error.dart';
-import 'package:equity_tracker/features/ai/domain/models/chat_message.dart';
-import 'package:equity_tracker/features/ai/domain/models/workflow_interaction_spec.dart';
-import 'package:equity_tracker/features/ai/domain/models/workflow_step_result.dart';
+import 'package:equity_tracker/features/ai/domain/entities/chat_message.dart';
+import 'package:equity_tracker/features/ai/domain/workflows/workflow_interaction_spec.dart';
+import 'package:equity_tracker/features/ai/domain/workflows/workflow_step_result.dart';
 
-export 'package:equity_tracker/features/ai/domain/models/chat_message.dart';
+export 'package:equity_tracker/features/ai/domain/entities/chat_message.dart';
 
 class AISessionState {
   final bool isProcessing;

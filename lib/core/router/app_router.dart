@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -5,6 +6,7 @@ import 'package:go_router/go_router.dart';
 import 'package:equity_tracker/core/enums/transaction_type.dart';
 import 'package:equity_tracker/core/logging/presentation/screens/api_log_viewer_screen.dart';
 import 'package:equity_tracker/core/logging/presentation/screens/system_notification_log_screen.dart';
+import 'package:equity_tracker/core/providers/repository_providers.dart';
 import 'package:equity_tracker/core/router/global_navigator.dart';
 import 'package:equity_tracker/features/app/screens/home_screen.dart';
 import 'package:equity_tracker/features/app/screens/splash_screen.dart';
@@ -27,6 +29,31 @@ Future<void> openTransactionEditor(
 ) {
   final route = transaction.isExchange ? '/add-exchange' : '/add-transaction';
   return context.push(route, extra: {'transaction': transaction});
+}
+
+/// 依交易 ID 由 SQLite 載入完整權威紀錄後開啟編輯頁
+///
+/// 避免由外部摘要卡片拼湊殘缺模型，防止覆寫 `notionId`、`type`、`merchantInfo`、`syncVersion` 等中繼欄位。
+/// 若 [popCurrentFirst] 為 true，將於載入成功後先關閉目前所在的 Modal/Sheet 再跳轉。
+Future<bool> openTransactionEditorById(
+  BuildContext context,
+  WidgetRef ref,
+  int transactionId, {
+  bool popCurrentFirst = false,
+}) async {
+  final navigator = Navigator.of(context);
+  final router = GoRouter.of(context);
+  final tx = await ref
+      .read(transactionRepositoryProvider)
+      .getTransactionById(transactionId);
+  if (tx == null) return false;
+
+  if (popCurrentFirst && navigator.canPop()) {
+    navigator.pop();
+  }
+  final route = tx.isExchange ? '/add-exchange' : '/add-transaction';
+  unawaited(router.push(route, extra: {'transaction': tx}));
+  return true;
 }
 
 final goRouterProvider = Provider<GoRouter>((ref) {

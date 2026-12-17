@@ -1,6 +1,7 @@
 import 'package:equity_tracker/features/ai/domain/entities/ai_category_ref.dart';
 import 'package:equity_tracker/features/ai/domain/entities/transaction_modification_models.dart';
 import 'package:equity_tracker/features/ai/domain/entities/transaction_query_criteria.dart';
+import 'package:equity_tracker/features/ai/domain/utils/ai_json_parsers.dart';
 
 class ModificationRevisionInput {
   final String userReply;
@@ -72,30 +73,6 @@ final class RevisionClarificationDecision extends ModificationRevisionDecision {
   const RevisionClarificationDecision(this.question);
 }
 
-int? _parseInt(dynamic raw) {
-  if (raw is int) return raw;
-  if (raw is num) return raw.toInt();
-  if (raw is String) return int.tryParse(raw.trim());
-  return null;
-}
-
-num? _parseNum(dynamic raw) {
-  if (raw is num) return raw;
-  if (raw is String) return num.tryParse(raw.trim());
-  return null;
-}
-
-String? _parseString(dynamic raw) {
-  if (raw is! String) return null;
-  final trimmed = raw.trim();
-  return trimmed.isEmpty ? null : trimmed;
-}
-
-DateTime? _parseDate(dynamic raw) {
-  if (raw is! String || raw.trim().isEmpty) return null;
-  return DateTime.tryParse(raw.trim());
-}
-
 ModificationRevisionDecision parseModificationRevisionJson(
   Map<String, dynamic> map,
 ) {
@@ -122,7 +99,7 @@ ModificationRevisionDecision parseModificationRevisionJson(
       final excludeIds = <int>[];
       if (rawExclude is List) {
         for (final item in rawExclude) {
-          final parsed = _parseInt(item);
+          final parsed = AiJsonParsers.parseInt(item);
           if (parsed != null) excludeIds.add(parsed);
         }
       }
@@ -132,18 +109,20 @@ ModificationRevisionDecision parseModificationRevisionJson(
       if (rawOverrides is List) {
         for (final item in rawOverrides) {
           if (item is! Map<String, dynamic>) continue;
-          final txId = _parseInt(item['transaction_id']);
+          final txId = AiJsonParsers.parseInt(item['transaction_id']);
           if (txId == null) continue;
           overrides.add(
             RawProposalPatch(
               transactionId: txId,
-              title: _parseString(item['title']),
-              note: _parseString(item['note']),
+              title: AiJsonParsers.parseNonEmptyString(item['title']),
+              note: AiJsonParsers.parseNonEmptyString(item['note']),
               clearNote: item['clear_note'] == true,
-              amount: _parseNum(item['amount']),
-              currencyCode: _parseString(item['currency_code']),
-              categoryId: _parseString(item['category_id']),
-              date: _parseDate(item['date']),
+              amount: AiJsonParsers.parseNum(item['amount']),
+              currencyCode:
+                  AiJsonParsers.parseNonEmptyString(item['currency_code']),
+              categoryId:
+                  AiJsonParsers.parseNonEmptyString(item['category_id']),
+              date: AiJsonParsers.parseDate(item['date']),
             ),
           );
         }
@@ -152,8 +131,8 @@ ModificationRevisionDecision parseModificationRevisionJson(
       (int, int)? swapPair;
       final rawSwap = map['swap_pair'];
       if (rawSwap is List && rawSwap.length == 2) {
-        final a = _parseInt(rawSwap[0]);
-        final b = _parseInt(rawSwap[1]);
+        final a = AiJsonParsers.parseInt(rawSwap[0]);
+        final b = AiJsonParsers.parseInt(rawSwap[1]);
         if (a != null && b != null && a != b) {
           swapPair = (a, b);
         }
@@ -169,13 +148,17 @@ ModificationRevisionDecision parseModificationRevisionJson(
         '請明確說明要排除哪一筆，或要將哪一筆的哪個欄位改成什麼。',
       );
     case 'replace_request':
-      final rewritten = _parseString(map['rewritten_prompt']);
+      final rewritten = AiJsonParsers.parseNonEmptyString(
+        map['rewritten_prompt'],
+      );
       if (rewritten != null) {
         return ReplaceModificationRequestDecision(rewritten);
       }
       return const RevisionClarificationDecision('請重新說明您想修改的帳務條件與目標。');
     default:
-      final question = _parseString(map['clarification_question']) ??
+      final question = AiJsonParsers.parseNonEmptyString(
+            map['clarification_question'],
+          ) ??
           '請問您是想調整篩選條件、微調某筆修改內容，還是點擊下方按鈕確認或取消？';
       return RevisionClarificationDecision(question);
   }

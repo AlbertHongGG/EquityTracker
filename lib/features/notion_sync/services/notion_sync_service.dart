@@ -10,8 +10,8 @@ import 'package:equity_tracker/features/notion_sync/controllers/notion_config_co
 import 'package:equity_tracker/features/notion_sync/controllers/sync_progress_controller.dart';
 import 'package:equity_tracker/features/notion_sync/data/notion_api_client.dart';
 import 'package:equity_tracker/features/notion_sync/data/notion_date_codec.dart';
-import 'package:equity_tracker/features/notion_sync/domain/notion_models.dart';
 import 'package:equity_tracker/features/notion_sync/domain/notion_sync_differ.dart';
+import 'package:equity_tracker/features/notion_sync/domain/notion_write_outcome.dart';
 import 'package:equity_tracker/features/notion_sync/domain/sync_progress_calculator.dart';
 import 'package:equity_tracker/features/notion_sync/domain/sync_state_repository.dart';
 import 'package:equity_tracker/features/transaction/data/transaction_model.dart';

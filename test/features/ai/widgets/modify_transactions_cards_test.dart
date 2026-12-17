@@ -7,8 +7,8 @@ import 'package:equity_tracker/features/ai/domain/entities/ai_transaction_summar
 import 'package:equity_tracker/features/ai/domain/entities/ai_transaction_update.dart';
 import 'package:equity_tracker/features/ai/domain/entities/transaction_modification_models.dart';
 import 'package:equity_tracker/features/ai/domain/entities/transaction_query_criteria.dart';
-import 'package:equity_tracker/features/ai/domain/models/chat_message.dart';
-import 'package:equity_tracker/features/ai/domain/models/workflow_interaction_spec.dart';
+import 'package:equity_tracker/features/ai/domain/entities/chat_message.dart';
+import 'package:equity_tracker/features/ai/domain/workflows/workflow_interaction_spec.dart';
 import 'package:equity_tracker/features/ai/presentation/widgets/action_prompt_cards.dart';
 import 'package:equity_tracker/features/ai/presentation/widgets/attachment_result_cards.dart';
 import 'package:equity_tracker/features/ai/presentation/widgets/clarification_status_pill.dart';
@@ -47,7 +47,9 @@ void main() {
     final state = ModificationConfirmationState(
       originalRequest: '修改信用卡為高鐵',
       criteria: const TransactionQueryCriteria(categoryIds: ['cat_cc']),
-      editSpec: const UniformModificationSpec(title: '高鐵'),
+      editSpec: const UniformModificationSpec(
+        changes: ModificationFieldChanges(title: '高鐵'),
+      ),
       scopeLabel: '「信用卡」分類、金額 \$280',
       lockedProposals: proposals,
       categories: const [
@@ -99,9 +101,10 @@ void main() {
     );
   });
 
-  testWidgets('ModifiedTransactionsAttachment 透過 AttachmentResultCards 正確渲染結果卡',
+  testWidgets('ModifiedTransactionsAttachment 透過 AttachmentResultCards 正確渲染並轉發點擊交易 ID',
       (tester) async {
-    final payload = ModifiedTransactionsAttachment([_makeProposal(1)]);
+    int? tappedTransactionId;
+    final payload = ModifiedTransactionsAttachment([_makeProposal(42)]);
 
     await tester.pumpWidget(
       MaterialApp(
@@ -109,6 +112,7 @@ void main() {
           body: AttachmentResultCards(
             payload: payload,
             isDark: false,
+            onTransactionTap: (id) => tappedTransactionId = id,
           ),
         ),
       ),
@@ -116,8 +120,11 @@ void main() {
 
     expect(find.text('帳務修改明細'), findsOneWidget);
     expect(find.text('共 1 筆'), findsOneWidget);
-    expect(find.text('高鐵 #1'), findsOneWidget);
+    expect(find.text('高鐵 #42'), findsOneWidget);
     expect(find.text('交通'), findsOneWidget);
+
+    await tester.tap(find.text('高鐵 #42'));
+    expect(tappedTransactionId, 42);
   });
 
   testWidgets('TextClarificationSpec 不再重複渲染橘色文字卡片（僅由上方 AI 氣泡呈現）',

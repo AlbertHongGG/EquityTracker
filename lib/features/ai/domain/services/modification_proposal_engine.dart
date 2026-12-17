@@ -34,55 +34,8 @@ class ModificationProposalEngine {
   }) {
     if (matched.isEmpty) return false;
 
-    return switch (editSpec) {
-      UniformModificationSpec s => _uniformNeedsAgent(
-          matched,
-          s,
-          categoryIdToName,
-        ),
-      OrderedModificationSpec s => _orderedNeedsAgent(
-          matched,
-          s,
-          categoryIdToName,
-        ),
-    };
-  }
-
-  bool _uniformNeedsAgent(
-    List<AITransactionSummary> matched,
-    UniformModificationSpec spec,
-    Map<String, String> categoryIdToName,
-  ) {
-    if (spec.needsCategoryInference) return true;
-    if (spec.categoryId != null) return false;
-
-    final specifiesConcreteContent =
-        (spec.title != null && spec.title!.trim().isNotEmpty) ||
-            (spec.note != null && spec.note!.trim().isNotEmpty);
-    if (!specifiesConcreteContent) return false;
-
-    return matched.any(
-      (tx) => isPlaceholderCategory(categoryIdToName[tx.categoryId]),
-    );
-  }
-
-  bool _orderedNeedsAgent(
-    List<AITransactionSummary> matched,
-    OrderedModificationSpec spec,
-    Map<String, String> categoryIdToName,
-  ) {
-    final count = matched.length < spec.items.length
-        ? matched.length
-        : spec.items.length;
-    for (var i = 0; i < count; i++) {
-      final item = spec.items[i];
-      if (item.needsCategoryInference) return true;
-      if (item.categoryId != null) continue;
-      final specifiesConcreteContent =
-          (item.title != null && item.title!.trim().isNotEmpty) ||
-              (item.note != null && item.note!.trim().isNotEmpty);
-      if (specifiesConcreteContent &&
-          isPlaceholderCategory(categoryIdToName[matched[i].categoryId])) {
+    for (final (tx, changes) in _pairTransactions(matched, editSpec)) {
+      if (_changesNeedAgentForTransaction(tx, changes, categoryIdToName)) {
         return true;
       }
     }
@@ -100,39 +53,15 @@ class ModificationProposalEngine {
   }) {
     final result = <int, Set<ModificationField>>{};
 
-    switch (editSpec) {
-      case UniformModificationSpec spec:
-        final baseFields = spec.explicitlyRequestedFields;
-        final specifiesConcreteContent =
-            baseFields.contains(ModificationField.title) ||
-                baseFields.contains(ModificationField.note);
-        for (final tx in matched) {
-          final allowed = Set<ModificationField>.from(baseFields);
-          if (specifiesConcreteContent &&
-              isPlaceholderCategory(categoryIdToName[tx.categoryId])) {
-            allowed.add(ModificationField.category);
-          }
-          result[tx.id] = allowed;
-        }
-      case OrderedModificationSpec spec:
-        final count = matched.length < spec.items.length
-            ? matched.length
-            : spec.items.length;
-        for (var i = 0; i < count; i++) {
-          final tx = matched[i];
-          final item = spec.items[i];
-          final allowed = Set<ModificationField>.from(
-            item.explicitlyRequestedFields,
-          );
-          final specifiesConcreteContent =
-              allowed.contains(ModificationField.title) ||
-                  allowed.contains(ModificationField.note);
-          if (specifiesConcreteContent &&
-              isPlaceholderCategory(categoryIdToName[tx.categoryId])) {
-            allowed.add(ModificationField.category);
-          }
-          result[tx.id] = allowed;
-        }
+    for (final (tx, changes) in _pairTransactions(matched, editSpec)) {
+      final allowed = Set<ModificationField>.from(
+        changes.explicitlyRequestedFields,
+      );
+      if (changes.specifiesConcreteContent &&
+          isPlaceholderCategory(categoryIdToName[tx.categoryId])) {
+        allowed.add(ModificationField.category);
+      }
+      result[tx.id] = allowed;
     }
 
     return result;
@@ -143,34 +72,39 @@ class ModificationProposalEngine {
     required List<AITransactionSummary> matched,
     required ModificationEditSpec editSpec,
   }) {
-    return switch (editSpec) {
-      UniformModificationSpec spec => matched
-          .map(
-            (tx) => RawProposalPatch(
-              transactionId: tx.id,
-              title: spec.title,
-              note: spec.note,
-              clearNote: spec.clearNote,
-              amount: spec.amount,
-              currencyCode: spec.currencyCode,
-              categoryId: spec.categoryId,
-              date: spec.date,
-            ),
-          )
-          .toList(growable: false),
-      OrderedModificationSpec spec => [
-          for (var i = 0; i < matched.length && i < spec.items.length; i++)
-            RawProposalPatch(
-              transactionId: matched[i].id,
-              title: spec.items[i].title,
-              note: spec.items[i].note,
-              clearNote: spec.items[i].clearNote,
-              amount: spec.items[i].amount,
-              currencyCode: spec.items[i].currencyCode,
-              categoryId: spec.items[i].categoryId,
-              date: spec.items[i].date,
-            ),
-        ],
-    };
+    return [
+      for (final (tx, changes) in _pairTransactions(matched, editSpec))
+        changes.toRawProposalPatch(tx.id),
+    ];
+  }
+
+  bool _changesNeedAgentForTransaction(
+    AITransactionSummary tx,
+    ModificationFieldChanges changes,
+    Map<String, String> categoryIdToName,
+  ) {
+    if (changes.needsCategoryInference) return true;
+    if (changes.categoryId != null) return false;
+    return changes.specifiesConcreteContent &&
+        isPlaceholderCategory(categoryIdToName[tx.categoryId]);
+  }
+
+  Iterable<(AITransactionSummary, ModificationFieldChanges)> _pairTransactions(
+    List<AITransactionSummary> matched,
+    ModificationEditSpec editSpec,
+  ) sync* {
+    switch (editSpec) {
+      case UniformModificationSpec(:final changes):
+        for (final tx in matched) {
+          yield (tx, changes);
+        }
+      case OrderedModificationSpec(:final items):
+        final count = matched.length < items.length
+            ? matched.length
+            : items.length;
+        for (var i = 0; i < count; i++) {
+          yield (matched[i], items[i].changes);
+        }
+    }
   }
 }

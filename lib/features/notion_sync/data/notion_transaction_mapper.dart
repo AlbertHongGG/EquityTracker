@@ -1,89 +1,14 @@
-import 'dart:convert';
 import 'package:equity_tracker/core/currency/currency_registry.dart';
 import 'package:equity_tracker/core/currency/money_input_parser.dart';
 import 'package:equity_tracker/core/enums/transaction_type.dart';
 import 'package:equity_tracker/features/category/data/category_model.dart';
 import 'package:equity_tracker/features/notion_sync/data/notion_date_codec.dart';
+import 'package:equity_tracker/features/notion_sync/data/notion_page_dto.dart';
+import 'package:equity_tracker/features/notion_sync/domain/notion_remote_record.dart';
 import 'package:equity_tracker/features/notion_sync/domain/notion_schema.dart';
 import 'package:equity_tracker/features/transaction/data/transaction_model.dart';
 
-/// Notion 單筆遠端寫入操作之語意化結果
-enum NotionWriteOutcome {
-  /// HTTP 200 正常完成
-  succeeded,
-
-  /// 遠端頁面已不存在 (404) 或已封存／進垃圾桶 (400 archived / in_trash)
-  remoteGoneOrArchived,
-
-  /// 暫態失敗（網路異常、429、5xx 或其他錯誤），應保留本地狀態待下次重試
-  transientFailure,
-}
-
-/// 決定論分類 Notion PATCH 回應語意（零 I/O 純函式）
-NotionWriteOutcome classifyNotionWriteResponse(
-  int statusCode,
-  String responseBody,
-) {
-  if (statusCode == 200) {
-    return NotionWriteOutcome.succeeded;
-  }
-  if (statusCode == 404) {
-    return NotionWriteOutcome.remoteGoneOrArchived;
-  }
-  if (statusCode == 400) {
-    final normalized = responseBody.toLowerCase();
-    try {
-      final decoded = jsonDecode(responseBody);
-      if (decoded is Map<String, dynamic>) {
-        final message = (decoded['message'] as String?)?.toLowerCase() ?? '';
-        if (message.contains('archived') || message.contains('in_trash')) {
-          return NotionWriteOutcome.remoteGoneOrArchived;
-        }
-      }
-    } catch (_) {
-      // 非 JSON 格式時退回純文字特徵檢查
-    }
-    if (normalized.contains('archived') || normalized.contains('in_trash')) {
-      return NotionWriteOutcome.remoteGoneOrArchived;
-    }
-  }
-  return NotionWriteOutcome.transientFailure;
-}
-
-class NotionPageDto {
-  final String id;
-  final DateTime? lastEditedTime;
-  final Map<String, dynamic> properties;
-
-  NotionPageDto({
-    required this.id,
-    this.lastEditedTime,
-    required this.properties,
-  });
-
-  factory NotionPageDto.fromJson(Map<String, dynamic> json) {
-    final rawEdited = json['last_edited_time'] as String?;
-    return NotionPageDto(
-      id: json['id'] as String,
-      lastEditedTime: rawEdited != null ? DateTime.tryParse(rawEdited) : null,
-      properties: json['properties'] as Map<String, dynamic>? ?? {},
-    );
-  }
-}
-
-/// 遠端 Notion 交易紀錄快照，附帶最後編輯時間與 Schema 欄位缺漏標記。
-class NotionRemoteRecord {
-  final TransactionModel transaction;
-  final DateTime? lastEditedTime;
-  final bool hasSchemaGaps;
-
-  const NotionRemoteRecord({
-    required this.transaction,
-    this.lastEditedTime,
-    this.hasSchemaGaps = false,
-  });
-}
-
+/// Notion Page DTO 與交易紀錄之雙向序列化對應器 (Data Layer Mapper)
 class NotionTransactionMapper {
   /// 將 [TransactionModel] 序列化為 Notion Page `properties` 負載。
   static Map<String, dynamic> toNotionProperties(

@@ -210,9 +210,9 @@ class PaymentCaptureNotifier extends AsyncNotifier<PaymentCaptureState> {
     );
   }
 
-  Future<void> resetRules() async {
+  Future<void> resetToDefaults() async {
     final repo = ref.read(paymentCaptureRepositoryProvider);
-    await repo.resetToDefaultRules();
+    await repo.resetToDefaults();
     final freshRules = await repo.getRules();
     final freshGlobal = await repo.getGlobalKeywords();
     _mutateState(

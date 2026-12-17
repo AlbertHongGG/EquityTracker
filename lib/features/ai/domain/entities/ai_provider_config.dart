@@ -1,4 +1,3 @@
-
 enum AIProviderType {
   geminiflow,
   ollama,
@@ -8,9 +7,9 @@ enum AIProviderType {
 
 abstract class ProviderConfig {
   final String modelName;
-  
+
   const ProviderConfig({required this.modelName});
-  
+
   Map<String, dynamic> toJson();
 }
 
@@ -34,7 +33,7 @@ class GeminiFlowConfig extends ProviderConfig {
       baseUrl: json['baseUrl'] ?? 'http://127.0.0.1:8000',
     );
   }
-  
+
   GeminiFlowConfig copyWith({String? modelName, String? baseUrl}) {
     return GeminiFlowConfig(
       modelName: modelName ?? this.modelName,
@@ -63,7 +62,7 @@ class OllamaConfig extends ProviderConfig {
       baseUrl: json['baseUrl'] ?? 'http://localhost:11434',
     );
   }
-  
+
   OllamaConfig copyWith({String? modelName, String? baseUrl}) {
     return OllamaConfig(
       modelName: modelName ?? this.modelName,
@@ -100,7 +99,7 @@ class VertexAIConfig extends ProviderConfig {
       accessToken: json['accessToken'] ?? '',
     );
   }
-  
+
   VertexAIConfig copyWith({
     String? modelName,
     String? projectId,
@@ -152,7 +151,9 @@ class GoogleAiStudioModel {
   ];
 
   static String getDisplayName(String id) {
-    final match = items.where((item) => item.id.toLowerCase() == id.trim().toLowerCase());
+    final match = items.where(
+      (item) => item.id.toLowerCase() == id.trim().toLowerCase(),
+    );
     return match.isNotEmpty ? match.first.displayName : id;
   }
 }
@@ -203,7 +204,8 @@ class GoogleAiStudioConfig extends ProviderConfig {
     return GoogleAiStudioConfig(
       modelName: json['modelName'] ?? GoogleAiStudioModel.flash38,
       apiKey: json['apiKey'] ?? '',
-      thinkingLevel: GeminiThinkingLevel.fromValue(json['thinkingLevel'] as String?),
+      thinkingLevel:
+          GeminiThinkingLevel.fromValue(json['thinkingLevel'] as String?),
     );
   }
 

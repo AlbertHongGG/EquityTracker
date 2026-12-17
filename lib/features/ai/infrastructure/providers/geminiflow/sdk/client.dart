@@ -131,8 +131,13 @@ class GeminiFlowClient {
                 );
               }
             }
-          } on FormatException {
-            // ignore incomplete JSON chunks if any
+          } on FormatException catch (e) {
+            final snippet = dataStr.length <= 500
+                ? dataStr
+                : '${dataStr.substring(0, 500)}...';
+            throw FormatException(
+              'Malformed GeminiFlow SSE JSON chunk ($e): $snippet',
+            );
           }
         }
       }

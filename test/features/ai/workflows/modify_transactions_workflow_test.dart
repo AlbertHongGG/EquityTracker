@@ -10,8 +10,8 @@ import 'package:equity_tracker/features/ai/domain/entities/ai_transaction_view_i
 import 'package:equity_tracker/features/ai/domain/entities/ledger_query_plan.dart';
 import 'package:equity_tracker/features/ai/domain/entities/transaction_modification_models.dart';
 import 'package:equity_tracker/features/ai/domain/entities/transaction_query_criteria.dart';
-import 'package:equity_tracker/features/ai/domain/models/chat_message.dart';
-import 'package:equity_tracker/features/ai/domain/models/workflow_step_result.dart';
+import 'package:equity_tracker/features/ai/domain/entities/chat_message.dart';
+import 'package:equity_tracker/features/ai/domain/workflows/workflow_step_result.dart';
 import 'package:equity_tracker/features/ai/domain/ports/i_ledger_gateway.dart';
 import 'package:equity_tracker/features/ai/infrastructure/agents/modification_plan_agent/modification_plan_agent.dart';
 import 'package:equity_tracker/features/ai/infrastructure/agents/modification_plan_agent/modification_plan_models.dart';
@@ -195,9 +195,11 @@ void main() {
             maxAmount: 280,
           ),
           editSpec: const UniformModificationSpec(
-            title: '高鐵',
-            needsCategoryInference: true,
-            semanticHint: '高鐵花費',
+            changes: ModificationFieldChanges(
+              title: '高鐵',
+              needsCategoryInference: true,
+              semanticHint: '高鐵花費',
+            ),
           ),
         ),
       );
@@ -256,7 +258,9 @@ void main() {
             minAmount: 29,
             maxAmount: 29,
           ),
-          editSpec: const UniformModificationSpec(amount: 33),
+          editSpec: const UniformModificationSpec(
+            changes: ModificationFieldChanges(amount: 33),
+          ),
         ),
       );
 
@@ -302,17 +306,21 @@ void main() {
             items: [
               OrderedModificationItem(
                 orderIndex: 0,
-                title: '全聯',
-                note: '舒跑',
-                amount: 25,
-                needsCategoryInference: true,
+                changes: ModificationFieldChanges(
+                  title: '全聯',
+                  note: '舒跑',
+                  amount: 25,
+                  needsCategoryInference: true,
+                ),
               ),
               OrderedModificationItem(
                 orderIndex: 1,
-                title: '50嵐',
-                note: '四季春',
-                amount: 45,
-                needsCategoryInference: true,
+                changes: ModificationFieldChanges(
+                  title: '50嵐',
+                  note: '四季春',
+                  amount: 45,
+                  needsCategoryInference: true,
+                ),
               ),
             ],
           ),
@@ -387,8 +395,14 @@ void main() {
           ),
           editSpec: OrderedModificationSpec(
             items: [
-              OrderedModificationItem(orderIndex: 0, title: '全聯', note: '舒跑'),
-              OrderedModificationItem(orderIndex: 1, title: '50嵐', note: '四季春'),
+              OrderedModificationItem(
+                orderIndex: 0,
+                changes: ModificationFieldChanges(title: '全聯', note: '舒跑'),
+              ),
+              OrderedModificationItem(
+                orderIndex: 1,
+                changes: ModificationFieldChanges(title: '50嵐', note: '四季春'),
+              ),
             ],
           ),
         ),
@@ -428,8 +442,10 @@ void main() {
             maxAmount: 280,
           ),
           editSpec: const UniformModificationSpec(
-            title: '高鐵',
-            needsCategoryInference: true,
+            changes: ModificationFieldChanges(
+              title: '高鐵',
+              needsCategoryInference: true,
+            ),
           ),
         ),
       ]);

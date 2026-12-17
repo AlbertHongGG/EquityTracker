@@ -1,20 +1,20 @@
 import 'package:flutter/material.dart';
 import 'package:equity_tracker/core/currency/currency_formatter.dart';
-import 'package:equity_tracker/core/router/app_router.dart';
 import 'package:equity_tracker/features/ai/domain/entities/ledger_report_card_data.dart';
-import 'package:equity_tracker/features/ai/domain/models/chat_message.dart';
+import 'package:equity_tracker/features/ai/domain/entities/chat_message.dart';
 import 'package:equity_tracker/features/ai/presentation/widgets/ai_result_card_shell.dart';
-import 'package:equity_tracker/features/transaction/data/transaction_model.dart';
 
 /// 帳本問答統一消費檔案卡（套用 AiResultCardShell）
 class LedgerReportCard extends StatelessWidget {
   final LedgerQueryResultAttachment data;
   final bool isDark;
+  final ValueChanged<int>? onTransactionTap;
 
   const LedgerReportCard({
     super.key,
     required this.data,
     required this.isDark,
+    this.onTransactionTap,
   });
 
   @override
@@ -236,18 +236,7 @@ class LedgerReportCard extends StatelessWidget {
     ];
     return InkWell(
       borderRadius: BorderRadius.circular(8),
-      onTap: () {
-        final model = TransactionModel.expense(
-          id: tx.id,
-          title: tx.title,
-          money: tx.money,
-          categoryId: tx.categoryId,
-          date: tx.date,
-          note: tx.note,
-        );
-        Navigator.of(context).pop();
-        openTransactionEditor(context, model);
-      },
+      onTap: onTransactionTap != null ? () => onTransactionTap!(tx.id) : null,
       child: Padding(
         padding: const EdgeInsets.symmetric(vertical: 7, horizontal: 2),
         child: Row(

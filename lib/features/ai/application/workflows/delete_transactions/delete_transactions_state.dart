@@ -1,8 +1,9 @@
 import 'package:equity_tracker/features/ai/domain/entities/ai_transaction_summary.dart';
 import 'package:equity_tracker/features/ai/domain/entities/transaction_query_criteria.dart';
 import 'package:equity_tracker/features/ai/domain/enums/ai_intent.dart';
-import 'package:equity_tracker/features/ai/domain/models/workflow_interaction_spec.dart';
-import 'package:equity_tracker/features/ai/domain/models/workflow_step_result.dart';
+import 'package:equity_tracker/features/ai/domain/services/money_summary_formatter.dart';
+import 'package:equity_tracker/features/ai/domain/workflows/workflow_interaction_spec.dart';
+import 'package:equity_tracker/features/ai/domain/workflows/workflow_step_result.dart';
 
 /// 範圍刪除確認卡片之確定性快捷指令常數
 abstract final class DeleteConfirmationActions {

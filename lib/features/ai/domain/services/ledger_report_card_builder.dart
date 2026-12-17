@@ -2,7 +2,7 @@ import 'package:equity_tracker/core/currency/currency_formatter.dart';
 import 'package:equity_tracker/features/ai/domain/entities/ai_transaction_summary.dart';
 import 'package:equity_tracker/features/ai/domain/entities/ledger_analytics_report.dart';
 import 'package:equity_tracker/features/ai/domain/entities/ledger_report_card_data.dart';
-import 'package:equity_tracker/features/ai/domain/models/chat_message.dart';
+import 'package:equity_tracker/features/ai/domain/entities/chat_message.dart';
 
 /// 統一消費檔案卡建構器 (Pure Domain Service)
 ///

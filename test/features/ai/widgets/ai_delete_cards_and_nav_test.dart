@@ -8,8 +8,8 @@ import 'package:equity_tracker/features/app/widgets/main_bottom_nav.dart';
 import 'package:equity_tracker/features/ai/application/workflows/delete_transactions/delete_transactions_state.dart';
 import 'package:equity_tracker/features/ai/domain/entities/ai_transaction_summary.dart';
 import 'package:equity_tracker/features/ai/domain/entities/transaction_query_criteria.dart';
-import 'package:equity_tracker/features/ai/domain/models/chat_message.dart';
-import 'package:equity_tracker/features/ai/domain/models/workflow_interaction_spec.dart';
+import 'package:equity_tracker/features/ai/domain/entities/chat_message.dart';
+import 'package:equity_tracker/features/ai/domain/workflows/workflow_interaction_spec.dart';
 import 'package:equity_tracker/features/ai/presentation/widgets/action_prompt_cards.dart';
 import 'package:equity_tracker/features/ai/presentation/widgets/attachment_result_cards.dart';
 

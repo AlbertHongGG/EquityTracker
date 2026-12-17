@@ -137,27 +137,96 @@ abstract class BaseAgent<TInput, TOutput> {
   }
 
   T extractJson<T>(String rawText, String expectedType) {
-    String cleaned = rawText
-        .replaceAll(RegExp(r'```json\s*'), '')
+    final cleaned = rawText
+        .replaceAll(RegExp(r'```json\s*', caseSensitive: false), '')
         .replaceAll(RegExp(r'\s*```'), '')
         .trim();
 
-    int startIdx =
-        expectedType == 'array' ? cleaned.indexOf('[') : cleaned.indexOf('{');
-    int endIdx = expectedType == 'array'
-        ? cleaned.lastIndexOf(']')
-        : cleaned.lastIndexOf('}');
-
-    if (startIdx == -1 || endIdx == -1 || endIdx < startIdx) {
+    if (cleaned.isEmpty) {
       throw AIParsingError(name, cleaned);
     }
 
-    cleaned = cleaned.substring(startIdx, endIdx + 1);
+    // 1. 快速路徑：回應本身已是合法 JSON 且符合預期型別
+    try {
+      final direct = jsonDecode(cleaned);
+      if (direct is T) return direct;
+    } catch (_) {
+      // 外層可能夾雜說明文字，改以字串感知的括號深度掃描擷取
+    }
+
+    final openChar = expectedType == 'array' ? '[' : '{';
+    final closeChar = expectedType == 'array' ? ']' : '}';
+    final candidate = _extractBalancedJsonBlock(cleaned, openChar, closeChar);
+    if (candidate == null) {
+      throw AIParsingError(name, cleaned);
+    }
 
     try {
-      return jsonDecode(cleaned) as T;
+      final decoded = jsonDecode(candidate);
+      if (decoded is T) return decoded;
+      throw AIParsingError(
+        name,
+        'Expected $expectedType but got ${decoded.runtimeType}: $candidate',
+      );
     } catch (e) {
-      throw AIParsingError(name, '$e: $cleaned');
+      if (e is AIParsingError) rethrow;
+      throw AIParsingError(name, '$e: $candidate');
     }
+  }
+
+  /// 字串與跳脫字元感知之頂層平衡 JSON 區塊掃描器
+  ///
+  /// 忽略 JSON 字串字面值內部的 `[`/`]`/`{`/`}`，避免內容含括號時誤切邊界。
+  String? _extractBalancedJsonBlock(
+    String text,
+    String openChar,
+    String closeChar,
+  ) {
+    var searchFrom = 0;
+    while (searchFrom < text.length) {
+      final startIdx = text.indexOf(openChar, searchFrom);
+      if (startIdx == -1) return null;
+
+      var depth = 0;
+      var inString = false;
+      var escaped = false;
+
+      for (var i = startIdx; i < text.length; i++) {
+        final ch = text[i];
+        if (inString) {
+          if (escaped) {
+            escaped = false;
+          } else if (ch == r'\') {
+            escaped = true;
+          } else if (ch == '"') {
+            inString = false;
+          }
+          continue;
+        }
+
+        if (ch == '"') {
+          inString = true;
+          continue;
+        }
+        if (ch == openChar) {
+          depth++;
+        } else if (ch == closeChar) {
+          depth--;
+          if (depth == 0) {
+            final slice = text.substring(startIdx, i + 1);
+            try {
+              jsonDecode(slice);
+              return slice;
+            } catch (_) {
+              // 例如說明文字中的 `[範例]` 不是合法 JSON，繼續往後找下一個起始括號
+              break;
+            }
+          }
+        }
+      }
+
+      searchFrom = startIdx + 1;
+    }
+    return null;
   }
 }

@@ -86,49 +86,18 @@ class ModificationPlanValidator {
     TransactionQueryCriteria criteria,
     Set<String> validCategoryIds,
   ) {
-    if (spec.amount != null && spec.amount! < 0) {
-      return const ModificationPlanInvalid('修改後的金額不能為負數，請重新確認。');
-    }
-
-    String? sanitizedCurrency;
-    if (spec.currencyCode != null && spec.currencyCode!.trim().isNotEmpty) {
-      final resolved = CurrencyRegistry.tryOf(spec.currencyCode!.trim());
-      if (resolved == null) {
-        return ModificationPlanInvalid(
-          '不支援的目標幣別「${spec.currencyCode}」，請重新確認。',
-        );
-      }
-      sanitizedCurrency = resolved.code;
-    }
-
-    final rawCat = spec.categoryId?.trim();
-    final hasValidCat = rawCat != null && validCategoryIds.contains(rawCat);
-    final shouldFallbackInfer =
-        rawCat != null && rawCat.isNotEmpty && !hasValidCat;
-
-    final sanitizedSpec = UniformModificationSpec(
-      title: _cleanNonEmpty(spec.title),
-      note: _cleanNonEmpty(spec.note),
-      clearNote: spec.clearNote,
-      amount: spec.amount,
-      currencyCode: sanitizedCurrency,
-      categoryId: hasValidCat ? rawCat : null,
-      date: spec.date,
-      needsCategoryInference:
-          spec.needsCategoryInference || shouldFallbackInfer,
-      semanticHint: _cleanNonEmpty(spec.semanticHint),
+    final (:changes, :error) = _validateChanges(
+      spec.changes,
+      validCategoryIds: validCategoryIds,
     );
+    if (error != null) return ModificationPlanInvalid(error);
 
+    final sanitizedSpec = UniformModificationSpec(changes: changes!);
     if (!sanitizedSpec.hasSubstantiveChange) {
-      return const ModificationPlanInvalid(
-        '請說明您希望修改的目標欄位與內容。',
-      );
+      return const ModificationPlanInvalid('請說明您希望修改的目標欄位與內容。');
     }
 
-    return ModificationPlanValid(
-      criteria: criteria,
-      editSpec: sanitizedSpec,
-    );
+    return ModificationPlanValid(criteria: criteria, editSpec: sanitizedSpec);
   }
 
   ModificationPlanValidationResult _validateOrdered(
@@ -142,57 +111,71 @@ class ModificationPlanValidator {
 
     final sanitizedItems = <OrderedModificationItem>[];
     for (var i = 0; i < spec.items.length; i++) {
-      final item = spec.items[i];
-      if (item.amount != null && item.amount! < 0) {
-        return ModificationPlanInvalid(
-          '第 ${i + 1} 筆修改後的金額不能為負數，請重新確認。',
-        );
-      }
-
-      String? sanitizedCurrency;
-      if (item.currencyCode != null && item.currencyCode!.trim().isNotEmpty) {
-        final resolved = CurrencyRegistry.tryOf(item.currencyCode!.trim());
-        if (resolved == null) {
-          return ModificationPlanInvalid(
-            '第 ${i + 1} 筆目標幣別「${item.currencyCode}」不支援，請重新確認。',
-          );
-        }
-        sanitizedCurrency = resolved.code;
-      }
-
-      final rawCat = item.categoryId?.trim();
-      final hasValidCat = rawCat != null && validCategoryIds.contains(rawCat);
-      final shouldFallbackInfer =
-          rawCat != null && rawCat.isNotEmpty && !hasValidCat;
+      final (:changes, :error) = _validateChanges(
+        spec.items[i].changes,
+        validCategoryIds: validCategoryIds,
+        itemPrefix: '第 ${i + 1} 筆',
+      );
+      if (error != null) return ModificationPlanInvalid(error);
 
       sanitizedItems.add(
-        OrderedModificationItem(
-          orderIndex: i,
-          title: _cleanNonEmpty(item.title),
-          note: _cleanNonEmpty(item.note),
-          clearNote: item.clearNote,
-          amount: item.amount,
-          currencyCode: sanitizedCurrency,
-          categoryId: hasValidCat ? rawCat : null,
-          date: item.date,
-          needsCategoryInference:
-              item.needsCategoryInference || shouldFallbackInfer,
-          semanticHint: _cleanNonEmpty(item.semanticHint),
-        ),
+        OrderedModificationItem(orderIndex: i, changes: changes!),
       );
     }
 
     final sanitizedSpec = OrderedModificationSpec(
       items: List<OrderedModificationItem>.unmodifiable(sanitizedItems),
     );
-
     if (!sanitizedSpec.hasSubstantiveChange) {
       return const ModificationPlanInvalid('請提供至少一項具體的修改內容。');
     }
 
-    return ModificationPlanValid(
-      criteria: criteria,
-      editSpec: sanitizedSpec,
+    return ModificationPlanValid(criteria: criteria, editSpec: sanitizedSpec);
+  }
+
+  ({ModificationFieldChanges? changes, String? error}) _validateChanges(
+    ModificationFieldChanges raw, {
+    required Set<String> validCategoryIds,
+    String itemPrefix = '',
+  }) {
+    if (raw.amount != null && raw.amount! < 0) {
+      return (
+        changes: null,
+        error: '$itemPrefix修改後的金額不能為負數，請重新確認。',
+      );
+    }
+
+    String? sanitizedCurrency;
+    if (raw.currencyCode != null && raw.currencyCode!.trim().isNotEmpty) {
+      final resolved = CurrencyRegistry.tryOf(raw.currencyCode!.trim());
+      if (resolved == null) {
+        final msg = itemPrefix.isEmpty
+            ? '不支援的目標幣別「${raw.currencyCode}」，請重新確認。'
+            : '$itemPrefix目標幣別「${raw.currencyCode}」不支援，請重新確認。';
+        return (changes: null, error: msg);
+      }
+      sanitizedCurrency = resolved.code;
+    }
+
+    final rawCat = raw.categoryId?.trim();
+    final hasValidCat = rawCat != null && validCategoryIds.contains(rawCat);
+    final shouldFallbackInfer =
+        rawCat != null && rawCat.isNotEmpty && !hasValidCat;
+
+    return (
+      changes: ModificationFieldChanges(
+        title: _cleanNonEmpty(raw.title),
+        note: _cleanNonEmpty(raw.note),
+        clearNote: raw.clearNote,
+        amount: raw.amount,
+        currencyCode: sanitizedCurrency,
+        categoryId: hasValidCat ? rawCat : null,
+        date: raw.date,
+        needsCategoryInference:
+            raw.needsCategoryInference || shouldFallbackInfer,
+        semanticHint: _cleanNonEmpty(raw.semanticHint),
+      ),
+      error: null,
     );
   }
 

@@ -1,6 +1,7 @@
 import 'package:equity_tracker/features/ai/domain/entities/ai_category_ref.dart';
 import 'package:equity_tracker/features/ai/domain/entities/ai_transaction_summary.dart';
 import 'package:equity_tracker/features/ai/domain/entities/transaction_modification_models.dart';
+import 'package:equity_tracker/features/ai/domain/utils/ai_json_parsers.dart';
 
 class ModificationProposalInput {
   final String originalRequest;
@@ -20,23 +21,6 @@ class ModificationProposalInput {
   });
 }
 
-num? _parseNum(dynamic raw) {
-  if (raw is num) return raw;
-  if (raw is String) return num.tryParse(raw.trim());
-  return null;
-}
-
-String? _parseString(dynamic raw) {
-  if (raw is! String) return null;
-  final trimmed = raw.trim();
-  return trimmed.isEmpty ? null : trimmed;
-}
-
-DateTime? _parseDate(dynamic raw) {
-  if (raw is! String || raw.trim().isEmpty) return null;
-  return DateTime.tryParse(raw.trim());
-}
-
 List<RawProposalPatch> parseModificationProposalJson(
   Map<String, dynamic> map,
 ) {
@@ -48,22 +32,19 @@ List<RawProposalPatch> parseModificationProposalJson(
   final patches = <RawProposalPatch>[];
   for (final item in rawList) {
     if (item is! Map<String, dynamic>) continue;
-    final rawId = item['transaction_id'];
-    final txId = rawId is int
-        ? rawId
-        : (rawId is String ? int.tryParse(rawId.trim()) : null);
+    final txId = AiJsonParsers.parseInt(item['transaction_id']);
     if (txId == null) continue;
 
     patches.add(
       RawProposalPatch(
         transactionId: txId,
-        title: _parseString(item['title']),
-        note: _parseString(item['note']),
+        title: AiJsonParsers.parseNonEmptyString(item['title']),
+        note: AiJsonParsers.parseNonEmptyString(item['note']),
         clearNote: item['clear_note'] == true,
-        amount: _parseNum(item['amount']),
-        currencyCode: _parseString(item['currency_code']),
-        categoryId: _parseString(item['category_id']),
-        date: _parseDate(item['date']),
+        amount: AiJsonParsers.parseNum(item['amount']),
+        currencyCode: AiJsonParsers.parseNonEmptyString(item['currency_code']),
+        categoryId: AiJsonParsers.parseNonEmptyString(item['category_id']),
+        date: AiJsonParsers.parseDate(item['date']),
       ),
     );
   }

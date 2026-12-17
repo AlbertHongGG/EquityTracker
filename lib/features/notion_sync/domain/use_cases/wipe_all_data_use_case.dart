@@ -25,8 +25,8 @@ class WipeAllDataUseCase {
     await _transactionRepository.clearAllTransactions();
     await _transactionRepository.clearAllRecurringTransactions();
 
-    // 3. Reset payment capture rules to default
-    await _paymentCaptureRepository?.resetToDefaultRules();
+    // 3. Reset payment capture rules & global keywords to defaults
+    await _paymentCaptureRepository?.resetToDefaults();
 
     // 4. Wipe runtime logs
     await _logFileStorage.clearAllLogs();

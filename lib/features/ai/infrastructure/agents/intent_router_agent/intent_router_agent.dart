@@ -52,18 +52,11 @@ class IntentRouterAgent
         buildIntentRouterSystemPrompt(input.availableWorkflows);
     final userPrompt = buildIntentRouterUserPrompt(input.userInput);
 
-    try {
-      final map = await executeJsonObject(
-        userPrompt,
-        systemPrompt,
-        onChunk: onChunk,
-      );
-      return IntentRouterResult.fromMap(map);
-    } catch (_) {
-      return const IntentRouterResult(
-        intent: AIIntent.unsupported,
-        explanation: '無法確定意圖',
-      );
-    }
+    final map = await executeJsonObject(
+      userPrompt,
+      systemPrompt,
+      onChunk: onChunk,
+    );
+    return IntentRouterResult.fromMap(map);
   }
 }

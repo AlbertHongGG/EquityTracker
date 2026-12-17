@@ -2,8 +2,8 @@ import 'package:equity_tracker/features/ai/domain/entities/ai_transaction_summar
 import 'package:equity_tracker/features/ai/domain/entities/ledger_match_group.dart';
 import 'package:equity_tracker/features/ai/domain/entities/ledger_query_plan.dart';
 import 'package:equity_tracker/features/ai/domain/enums/ai_intent.dart';
-import 'package:equity_tracker/features/ai/domain/models/workflow_interaction_spec.dart';
-import 'package:equity_tracker/features/ai/domain/models/workflow_step_result.dart';
+import 'package:equity_tracker/features/ai/domain/workflows/workflow_interaction_spec.dart';
+import 'package:equity_tracker/features/ai/domain/workflows/workflow_step_result.dart';
 
 /// 帳本問答工作流掛起狀態基底
 sealed class LedgerQuerySuspendedState extends WorkflowSuspendedState {

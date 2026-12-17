@@ -7,8 +7,8 @@ import 'package:equity_tracker/features/ai/domain/entities/ledger_report_card_da
 import 'package:equity_tracker/features/ai/domain/enums/ai_intent.dart';
 import 'package:equity_tracker/features/ai/domain/exceptions/ai_connection_error.dart';
 import 'package:equity_tracker/features/ai/domain/exceptions/ai_parsing_error.dart';
-import 'package:equity_tracker/features/ai/domain/models/workflow_interaction_spec.dart';
-import 'package:equity_tracker/features/ai/domain/models/workflow_step_result.dart';
+import 'package:equity_tracker/features/ai/domain/workflows/workflow_interaction_spec.dart';
+import 'package:equity_tracker/features/ai/domain/workflows/workflow_step_result.dart';
 import 'package:equity_tracker/features/ai/infrastructure/agents/intent_router_agent/intent_router_agent.dart';
 import 'package:equity_tracker/features/ai/infrastructure/providers/ai_provider.dart';
 import 'package:equity_tracker/features/ai/presentation/controllers/ai_session_controller.dart';

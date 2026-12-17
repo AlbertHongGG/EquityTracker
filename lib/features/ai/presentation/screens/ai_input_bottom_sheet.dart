@@ -1,8 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:equity_tracker/features/ai/presentation/controllers/ai_session_controller.dart';
-import 'package:equity_tracker/features/ai/domain/models/workflow_interaction_spec.dart';
+import 'package:equity_tracker/features/ai/domain/workflows/workflow_interaction_spec.dart';
 import 'package:equity_tracker/features/ai/presentation/controllers/ai_config_controller.dart';
+import 'package:equity_tracker/core/router/app_router.dart';
 import 'package:equity_tracker/core/theme/app_colors.dart';
 import 'package:equity_tracker/core/logging/presentation/screens/api_log_viewer_screen.dart';
 import 'package:equity_tracker/features/ai/presentation/widgets/thinking_orb.dart';
@@ -477,6 +478,14 @@ class _AiInputBottomSheetState extends ConsumerState<AiInputBottomSheet> {
         AttachmentResultCards(
           payload: payload,
           isDark: isDark,
+          onTransactionTap: (txId) {
+            openTransactionEditorById(
+              context,
+              ref,
+              txId,
+              popCurrentFirst: true,
+            );
+          },
         ),
       ],
     );
