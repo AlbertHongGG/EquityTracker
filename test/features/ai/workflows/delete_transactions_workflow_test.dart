@@ -24,6 +24,9 @@ class FakeAIProvider implements AIProvider {
   String get name => 'fake';
 
   @override
+  String get model => 'fake-model';
+
+  @override
   Future<GenerateResponse> generate(GenerateRequest request) async =>
       GenerateResponse(text: '{}');
 

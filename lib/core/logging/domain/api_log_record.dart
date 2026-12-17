@@ -126,12 +126,14 @@ class ApiLogRequest {
 class ApiLogResponse {
   final int? statusCode;
   final Map<String, String>? headers;
+  final Map<String, dynamic>? metadata;
   final dynamic body;
   final String? error;
 
   const ApiLogResponse({
     this.statusCode,
     this.headers,
+    this.metadata,
     this.body,
     this.error,
   });
@@ -140,6 +142,7 @@ class ApiLogResponse {
     final raw = {
       'statusCode': statusCode,
       'headers': LogSanitizer.sanitizeHeaders(headers),
+      'metadata': metadata,
       'body': body,
       'error': error,
     };

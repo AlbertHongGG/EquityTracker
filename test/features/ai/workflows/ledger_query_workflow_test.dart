@@ -24,6 +24,9 @@ import 'package:equity_tracker/features/ai/infrastructure/providers/ai_provider.
 class _DummyProvider extends AIProvider {
   @override
   String get name => 'Dummy';
+
+  @override
+  String get model => 'dummy-model';
   @override
   Future<GenerateResponse> generate(GenerateRequest request) async =>
       GenerateResponse(text: '');

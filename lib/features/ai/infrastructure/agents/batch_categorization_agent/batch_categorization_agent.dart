@@ -21,21 +21,11 @@ class BatchCategorizationInput {
 class CategorizedProposal {
   final int transactionId;
   final String categoryId;
-  final String reason;
 
   const CategorizedProposal({
     required this.transactionId,
     required this.categoryId,
-    required this.reason,
   });
-
-  factory CategorizedProposal.fromMap(Map<String, dynamic> map) {
-    return CategorizedProposal(
-      transactionId: (map['id'] as num).toInt(),
-      categoryId: (map['categoryId'] as String).trim(),
-      reason: (map['reason'] as String?) ?? '',
-    );
-  }
 }
 
 class BatchCategorizationAgent
@@ -55,16 +45,51 @@ class BatchCategorizationAgent
   }) async {
     if (input.items.isEmpty) return [];
 
+    // 建立雙向短代碼映射 (c1..cN <-> 真實 categoryId)，避免 LLM 抄寫 36 字元 UUID
+    final codeToCategoryId = <String, String>{};
+    final codedCategories = <({String code, String name})>[];
+    String? fallbackCode;
+
+    for (var i = 0; i < input.categories.length; i++) {
+      final cat = input.categories[i];
+      final code = 'c${i + 1}';
+      codeToCategoryId[code] = cat.id;
+      codedCategories.add((code: code, name: cat.name));
+      if (cat.id == input.fallbackCategoryId) {
+        fallbackCode = code;
+      }
+    }
+    fallbackCode ??= codedCategories.isNotEmpty ? codedCategories.first.code : 'c1';
+
     final jsonList = await executeJsonArray(
       buildBatchCategorizationUserPrompt(input.items),
-      buildBatchCategorizationSystemPrompt(
-        input.categories,
-        input.fallbackCategoryId,
-      ),
+      buildBatchCategorizationSystemPrompt(codedCategories, fallbackCode),
       onChunk: onChunk,
     );
-    return jsonList
-        .map((map) => CategorizedProposal.fromMap(map as Map<String, dynamic>))
-        .toList();
+
+    final proposals = <CategorizedProposal>[];
+    for (final raw in jsonList) {
+      if (raw is! Map<String, dynamic>) continue;
+      final rawId = raw['id'];
+      final txId = rawId is num
+          ? rawId.toInt()
+          : (rawId is String ? int.tryParse(rawId.trim()) : null);
+      if (txId == null) continue;
+
+      final rawCode = (raw['c'] as String?)?.trim().toLowerCase();
+      final resolvedCategoryId = (rawCode != null &&
+              codeToCategoryId.containsKey(rawCode))
+          ? codeToCategoryId[rawCode]!
+          : input.fallbackCategoryId;
+
+      proposals.add(
+        CategorizedProposal(
+          transactionId: txId,
+          categoryId: resolvedCategoryId,
+        ),
+      );
+    }
+
+    return proposals;
   }
 }

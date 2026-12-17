@@ -21,6 +21,9 @@ class _StubAIProvider extends AIProvider {
   String get name => 'Stub';
 
   @override
+  String get model => 'stub-model';
+
+  @override
   Future<GenerateResponse> generate(GenerateRequest request) async =>
       GenerateResponse(text: responseText);
 

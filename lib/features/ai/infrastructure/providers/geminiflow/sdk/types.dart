@@ -57,16 +57,24 @@ class GeminiFlowChatResponse {
 class GeminiFlowStreamData {
   final String text;
   final List<String>? images;
+  final String? finishReason;
+  final Map<String, dynamic>? usage;
 
   GeminiFlowStreamData({
     required this.text,
     this.images,
+    this.finishReason,
+    this.usage,
   });
 
   factory GeminiFlowStreamData.fromJson(Map<String, dynamic> json) {
     return GeminiFlowStreamData(
       text: json['text'] ?? json['chunk'] ?? json['response'] ?? json['content'] ?? '',
       images: json['images'] != null ? List<String>.from(json['images']) : null,
+      finishReason: (json['finish_reason'] ?? json['finishReason']) as String?,
+      usage: json['usage'] is Map<String, dynamic>
+          ? json['usage'] as Map<String, dynamic>
+          : null,
     );
   }
 }

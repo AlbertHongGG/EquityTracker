@@ -81,24 +81,58 @@ class GeminiFlowClient {
           .transform(utf8.decoder)
           .transform(const LineSplitter());
 
+      String? currentEvent;
       await for (final line in stream) {
         final trimmed = line.trim();
-        if (trimmed.isEmpty) continue;
-        if (trimmed.startsWith("event:")) continue;
-        
-        if (trimmed.startsWith("data:")) {
+        if (trimmed.isEmpty) {
+          currentEvent = null;
+          continue;
+        }
+        if (trimmed.startsWith('event:')) {
+          currentEvent = trimmed.substring(6).trim().toLowerCase();
+          continue;
+        }
+
+        if (trimmed.startsWith('data:')) {
           final dataStr = trimmed.substring(5).trim();
+          if (currentEvent == 'error') {
+            throw Exception('GeminiFlow SSE error: $dataStr');
+          }
+          if (dataStr.isEmpty || dataStr == '[DONE]') continue;
+
           try {
             final data = jsonDecode(dataStr);
-            // Handle variations in text field name based on typical SSE backends
-            final textContent = data['text'] ?? data['chunk'] ?? data['response'] ?? data['content'] ?? '';
-            
-            yield GeminiFlowStreamData(
-              text: textContent,
-              images: data['images'] != null ? List<String>.from(data['images']) : null,
-            );
-          } catch (e) {
-            // ignore JSON parse error for incomplete chunks if any
+            if (data is Map<String, dynamic>) {
+              if (data['error'] != null) {
+                throw Exception('GeminiFlow error: ${data['error']}');
+              }
+              final textContent = (data['text'] ??
+                      data['chunk'] ??
+                      data['response'] ??
+                      data['content'] ??
+                      '')
+                  .toString();
+              final finishReason =
+                  (data['finish_reason'] ?? data['finishReason']) as String?;
+              final usage = data['usage'] is Map<String, dynamic>
+                  ? data['usage'] as Map<String, dynamic>
+                  : null;
+
+              if (textContent.isNotEmpty ||
+                  finishReason != null ||
+                  usage != null) {
+                yield GeminiFlowStreamData(
+                  text: textContent,
+                  images: data['images'] != null
+                      ? List<String>.from(data['images'])
+                      : null,
+                  finishReason: finishReason,
+                  usage: usage,
+                );
+              }
+            }
+          } on FormatException {
+            // ignore incomplete JSON chunks if any
           }
         }
       }

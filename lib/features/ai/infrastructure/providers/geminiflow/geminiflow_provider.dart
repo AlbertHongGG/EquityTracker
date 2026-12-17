@@ -9,6 +9,9 @@ class GeminiFlowProvider implements AIProvider {
   final GeminiFlowClient _client;
   final String _model;
 
+  @override
+  String get model => _model;
+
   GeminiFlowProvider({
     required String modelName,
     required String baseUrl,
@@ -46,12 +49,37 @@ class GeminiFlowProvider implements AIProvider {
       );
 
       await for (final chunk in stream) {
-        yield GenerateResponse(text: chunk.text);
+        yield GenerateResponse(
+          text: chunk.text,
+          finishReason: chunk.finishReason,
+          usage: _parseUsage(chunk.usage),
+        );
       }
     } on UnimplementedError {
       rethrow;
     } catch (e) {
       throw AIConnectionError(name, e.toString());
     }
+  }
+
+  TokenUsage? _parseUsage(Map<String, dynamic>? raw) {
+    if (raw == null) return null;
+    final usage = TokenUsage(
+      promptTokens:
+          (raw['prompt_tokens'] ?? raw['promptTokens'] ?? raw['promptTokenCount'] as num?)
+              ?.toInt(),
+      outputTokens: (raw['completion_tokens'] ??
+              raw['output_tokens'] ??
+              raw['outputTokens'] ??
+              raw['candidatesTokenCount'] as num?)
+          ?.toInt(),
+      thoughtTokens:
+          (raw['thought_tokens'] ?? raw['thoughtTokens'] ?? raw['thoughtsTokenCount'] as num?)
+              ?.toInt(),
+      totalTokens:
+          (raw['total_tokens'] ?? raw['totalTokens'] ?? raw['totalTokenCount'] as num?)
+              ?.toInt(),
+    );
+    return usage.isEmpty ? null : usage;
   }
 }

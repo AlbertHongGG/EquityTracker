@@ -26,6 +26,9 @@ class _DummyProvider implements AIProvider {
   String get name => 'dummy';
 
   @override
+  String get model => 'dummy-model';
+
+  @override
   Future<GenerateResponse> generate(GenerateRequest request) async =>
       GenerateResponse(text: '');
 

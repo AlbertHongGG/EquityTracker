@@ -10,6 +10,9 @@ class OllamaProvider implements AIProvider {
   final String _model;
   final String _baseUrl;
 
+  @override
+  String get model => _model;
+
   OllamaProvider({
     required String modelName,
     required String baseUrl,
@@ -35,9 +38,11 @@ class OllamaProvider implements AIProvider {
         throw Exception('Ollama API error: ${response.statusCode}');
       }
 
-      final data = jsonDecode(utf8.decode(response.bodyBytes));
+      final data = jsonDecode(utf8.decode(response.bodyBytes)) as Map<String, dynamic>;
       return GenerateResponse(
-        text: data['response'] ?? '',
+        text: (data['response'] as String?) ?? '',
+        finishReason: _extractDoneReason(data),
+        usage: _extractUsage(data),
       );
     } catch (e) {
       throw AIConnectionError(name, e.toString());
@@ -64,22 +69,59 @@ class OllamaProvider implements AIProvider {
         throw Exception('Ollama API error: ${response.statusCode}');
       }
 
+      var receivedDone = false;
       await for (final line in response.stream.transform(utf8.decoder).transform(const LineSplitter())) {
         final trimmed = line.trim();
         if (trimmed.isEmpty) continue;
+        final dynamic decoded;
         try {
-          final data = jsonDecode(trimmed);
-          yield GenerateResponse(
-            text: data['response'] ?? '',
-          );
-        } catch (_) {
-          // Ignore parse errors on partial lines
+          decoded = jsonDecode(trimmed);
+        } catch (e) {
+          throw FormatException('Malformed Ollama stream JSON ($e): $trimmed');
         }
+        if (decoded is! Map<String, dynamic>) continue;
+        if (decoded['error'] != null) {
+          throw Exception('Ollama stream error: ${decoded['error']}');
+        }
+        if (decoded['done'] == true) {
+          receivedDone = true;
+        }
+        final text = (decoded['response'] as String?) ?? '';
+        final finishReason = _extractDoneReason(decoded);
+        final usage = _extractUsage(decoded);
+        if (text.isNotEmpty || finishReason != null || usage != null) {
+          yield GenerateResponse(
+            text: text,
+            finishReason: finishReason,
+            usage: usage,
+          );
+        }
+      }
+      if (!receivedDone) {
+        throw const FormatException('Ollama stream ended unexpectedly without done=true');
       }
     } catch (e) {
       throw AIConnectionError(name, e.toString());
     } finally {
       client.close();
     }
+  }
+
+  String? _extractDoneReason(Map<String, dynamic> data) {
+    final raw = data['done_reason'] as String?;
+    return (raw != null && raw.trim().isNotEmpty) ? raw.trim() : null;
+  }
+
+  TokenUsage? _extractUsage(Map<String, dynamic> data) {
+    final promptTokens = (data['prompt_eval_count'] as num?)?.toInt();
+    final outputTokens = (data['eval_count'] as num?)?.toInt();
+    if (promptTokens == null && outputTokens == null) return null;
+    return TokenUsage(
+      promptTokens: promptTokens,
+      outputTokens: outputTokens,
+      totalTokens: (promptTokens != null && outputTokens != null)
+          ? promptTokens + outputTokens
+          : null,
+    );
   }
 }

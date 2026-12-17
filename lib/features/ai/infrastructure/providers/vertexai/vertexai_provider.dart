@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'package:http/http.dart' as http;
 import 'package:equity_tracker/features/ai/infrastructure/providers/ai_provider.dart';
+import 'package:equity_tracker/features/ai/infrastructure/providers/shared/gemini_sse_parser.dart';
 import 'package:equity_tracker/features/ai/domain/exceptions/ai_connection_error.dart';
 
 class VertexAIProvider implements AIProvider {
@@ -11,6 +12,9 @@ class VertexAIProvider implements AIProvider {
   final String _projectId;
   final String _region;
   final String _accessToken;
+
+  @override
+  String get model => _model;
 
   VertexAIProvider({
     required String modelName,
@@ -59,19 +63,8 @@ class VertexAIProvider implements AIProvider {
         throw Exception('Vertex AI API error: ${response.statusCode} - ${response.body}');
       }
 
-      final data = jsonDecode(utf8.decode(response.bodyBytes));
-      
-      String text = '';
-      if (data['candidates'] != null && data['candidates'].isNotEmpty) {
-        final content = data['candidates'][0]['content'];
-        if (content != null && content['parts'] != null && content['parts'].isNotEmpty) {
-          text = content['parts'][0]['text'] ?? '';
-        }
-      }
-
-      return GenerateResponse(
-        text: text,
-      );
+      final data = jsonDecode(utf8.decode(response.bodyBytes)) as Map<String, dynamic>;
+      return GeminiSseParser.parseResponsePayload(data);
     } catch (e) {
       throw AIConnectionError(name, e.toString());
     }
@@ -113,32 +106,11 @@ class VertexAIProvider implements AIProvider {
         throw Exception('Vertex AI API error: ${response.statusCode}');
       }
 
-      await for (final line in response.stream.transform(utf8.decoder).transform(const LineSplitter())) {
-        final trimmed = line.trim();
-        if (trimmed.isEmpty) continue;
-        
-        if (trimmed.startsWith('data: ')) {
-          final jsonString = trimmed.substring(6).trim();
-          if (jsonString.isEmpty) continue;
-
-          try {
-            final data = jsonDecode(jsonString);
-            String text = '';
-            if (data['candidates'] != null && (data['candidates'] as List).isNotEmpty) {
-              final content = data['candidates'][0]['content'];
-              if (content != null && content['parts'] != null && (content['parts'] as List).isNotEmpty) {
-                text = content['parts'][0]['text'] ?? '';
-              }
-            }
-            if (text.isNotEmpty) {
-              yield GenerateResponse(text: text);
-            }
-          } catch (_) {
-            // Ignore parse errors on partial SSE chunks
-          }
-        }
-      }
+      final lines =
+          response.stream.transform(utf8.decoder).transform(const LineSplitter());
+      yield* GeminiSseParser.parseSseLines(lines);
     } catch (e) {
+      if (e is AIConnectionError) rethrow;
       throw AIConnectionError(name, e.toString());
     } finally {
       client.close();

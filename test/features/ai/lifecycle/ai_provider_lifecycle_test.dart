@@ -18,6 +18,9 @@ class MockAIProvider implements AIProvider {
   String get name => 'mock';
 
   @override
+  String get model => 'mock-model';
+
+  @override
   Future<GenerateResponse> generate(GenerateRequest request) async {
     // 模擬網路延遲
     await Future.delayed(const Duration(milliseconds: 50));

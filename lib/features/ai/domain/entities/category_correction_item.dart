@@ -10,7 +10,6 @@ class CategoryCorrectionItem {
   final String oldCategoryName;
   final String newCategoryId;
   final String newCategoryName;
-  final String? reason;
 
   const CategoryCorrectionItem({
     required this.transactionId,
@@ -22,7 +21,6 @@ class CategoryCorrectionItem {
     required this.oldCategoryName,
     required this.newCategoryId,
     required this.newCategoryName,
-    this.reason,
   });
 
   @override

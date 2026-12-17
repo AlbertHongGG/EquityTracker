@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'package:http/http.dart' as http;
 import 'package:equity_tracker/features/ai/domain/models/ai_provider_config.dart';
 import 'package:equity_tracker/features/ai/infrastructure/providers/ai_provider.dart';
+import 'package:equity_tracker/features/ai/infrastructure/providers/shared/gemini_sse_parser.dart';
 import 'package:equity_tracker/features/ai/domain/exceptions/ai_connection_error.dart';
 
 /// 原生 Google AI Studio (Gemini API) 供應商實作
@@ -17,6 +18,9 @@ class GoogleAiStudioProvider implements AIProvider {
   final String _apiKey;
   final String _modelName;
   final GeminiThinkingLevel _thinkingLevel;
+
+  @override
+  String get model => _modelName;
 
   GoogleAiStudioProvider({
     required String apiKey,
@@ -59,31 +63,6 @@ class GoogleAiStudioProvider implements AIProvider {
     return body;
   }
 
-  String _extractText(Map<String, dynamic> json) {
-    final candidates = json['candidates'] as List<dynamic>?;
-    if (candidates == null || candidates.isEmpty) return '';
-
-    final candidate = candidates[0] as Map<String, dynamic>?;
-    final content = candidate?['content'] as Map<String, dynamic>?;
-    final parts = content?['parts'] as List<dynamic>?;
-    if (parts == null || parts.isEmpty) return '';
-
-    final buffer = StringBuffer();
-    for (final part in parts) {
-      if (part is Map<String, dynamic>) {
-        if (part['thought'] == true) {
-          // 忽略思維鏈內部過程，僅保留最終文本
-          continue;
-        }
-        final text = part['text'] as String?;
-        if (text != null) {
-          buffer.write(text);
-        }
-      }
-    }
-    return buffer.toString();
-  }
-
   String _parseErrorMessage(String rawError, int statusCode) {
     try {
       final json = jsonDecode(rawError) as Map<String, dynamic>;
@@ -122,9 +101,7 @@ class GoogleAiStudioProvider implements AIProvider {
       }
 
       final data = jsonDecode(utf8.decode(response.bodyBytes)) as Map<String, dynamic>;
-      final text = _extractText(data);
-
-      return GenerateResponse(text: text);
+      return GeminiSseParser.parseResponsePayload(data);
     } catch (e) {
       if (e is AIConnectionError) rethrow;
       throw AIConnectionError(name, e.toString());
@@ -157,27 +134,9 @@ class GoogleAiStudioProvider implements AIProvider {
         throw Exception('Google AI Studio stream error (${response.statusCode}): $errorMsg');
       }
 
-      final stream = response.stream.transform(utf8.decoder).transform(const LineSplitter());
-
-      await for (final line in stream) {
-        final trimmed = line.trim();
-        if (trimmed.isEmpty) continue;
-
-        if (trimmed.startsWith('data: ')) {
-          final jsonString = trimmed.substring(6).trim();
-          if (jsonString.isEmpty || jsonString == '[DONE]') continue;
-
-          try {
-            final json = jsonDecode(jsonString) as Map<String, dynamic>;
-            final text = _extractText(json);
-            if (text.isNotEmpty) {
-              yield GenerateResponse(text: text);
-            }
-          } catch (_) {
-            // 忽略個別 JSON chunk 解析跳過
-          }
-        }
-      }
+      final lines =
+          response.stream.transform(utf8.decoder).transform(const LineSplitter());
+      yield* GeminiSseParser.parseSseLines(lines);
     } catch (e) {
       if (e is AIConnectionError) rethrow;
       throw AIConnectionError(name, e.toString());

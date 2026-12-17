@@ -118,7 +118,6 @@ class ReceiptReclassifyWorkflow implements IAIWorkflow {
           oldCategoryName: invoiceCat.name,
           newCategoryId: newCat.id,
           newCategoryName: newCat.name,
-          reason: prop.reason,
         ),
       );
     }

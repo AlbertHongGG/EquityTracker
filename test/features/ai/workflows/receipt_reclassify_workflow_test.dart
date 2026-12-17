@@ -19,6 +19,9 @@ class FakeAIProvider implements AIProvider {
   String get name => 'fake';
 
   @override
+  String get model => 'fake-model';
+
+  @override
   Future<GenerateResponse> generate(GenerateRequest request) async {
     return GenerateResponse(text: '[]');
   }
@@ -162,7 +165,6 @@ void main() {
         const CategorizedProposal(
           transactionId: 101,
           categoryId: 'cat_food',
-          reason: '生鮮食品消費',
         ),
       ];
 
@@ -207,7 +209,6 @@ void main() {
         const CategorizedProposal(
           transactionId: 102,
           categoryId: 'non_existent_uuid', // 幻覺 ID
-          reason: '未知消費',
         ),
       ];
 
